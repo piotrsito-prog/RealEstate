@@ -23,6 +23,7 @@ from .base import (
     fold,
     register,
     slugify,
+    split_street,
 )
 
 BASE = "https://www.otodom.pl"
@@ -125,12 +126,14 @@ def _locations(loc: dict[str, Any] | None) -> tuple[str | None, str | None]:
     return city, district
 
 
-def _street(loc: dict[str, Any] | None) -> str | None:
+def _street(loc: dict[str, Any] | None) -> tuple[str | None, str | None]:
+    """(ulica, numer budynku) z `location.address.street`."""
     st = (((loc or {}).get("address") or {}).get("street")) or {}
-    name, number = st.get("name"), st.get("number")
-    if not name:
-        return None
-    return f"{name} {number}" if number else name
+    return split_street(st.get("name"), st.get("number"))
+
+
+def _radius(loc: dict[str, Any] | None) -> float | None:
+    return _num(((loc or {}).get("mapDetails") or {}).get("radius"))
 
 
 def html_to_text(s: str | None) -> str | None:
@@ -231,6 +234,7 @@ class OtodomPortal:
         city, district = _locations(loc)
         dev = i.get("developmentId") or 0
         private = i.get("isPrivateOwner")
+        street, building_no = _street(loc)
         return ListingSummary(
             portal_id=str(i["id"]),
             url=f"{BASE}/pl/oferta/{i['slug']}",
@@ -241,7 +245,8 @@ class OtodomPortal:
             rooms=rooms_from(i.get("roomsNumber")),
             floor=floor_from(i.get("floorNumber")),
             admin_fee=_num(i.get("rentPrice")),
-            street=_street(loc),
+            street=street,
+            building_no=building_no,
             district=district,
             city=city,
             agency_name=(i.get("agency") or {}).get("name"),
@@ -249,6 +254,7 @@ class OtodomPortal:
             published_at=_dt(i.get("createdAtFirst") or i.get("dateCreated")),
             market=Market.PRIMARY if dev else None,
             promoted=bool(i.get("isPromoted")),
+            map_radius_m=_radius(loc),
         )
 
     def parse_detail(self, html: str) -> ListingDetail:
@@ -261,6 +267,7 @@ class OtodomPortal:
         coords = loc.get("coordinates") or {}
         city, district = _locations(loc)
         adv = str(ad.get("advertiserType") or "").lower()
+        street, building_no = _street(loc)
         return ListingDetail(
             portal_id=str(ad["id"]),
             title=ad.get("title"),
@@ -274,7 +281,9 @@ class OtodomPortal:
             build_year=_int(ch.get("build_year")),
             lat=_num(coords.get("latitude")),
             lon=_num(coords.get("longitude")),
-            street=_street(loc),
+            map_radius_m=_radius(loc),
+            street=street,
+            building_no=building_no,
             district=district,
             city=city,
             description=html_to_text(ad.get("description")),
