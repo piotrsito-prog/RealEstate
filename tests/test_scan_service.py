@@ -99,7 +99,6 @@ PROFILE = {
     "districts": ["Mokotów"], "price_max": 900_000, "area_min": 35, "area_max": 70,
     "rooms_min": 2, "rooms_max": 3, "max_age_days": 14, "max_pages": 2,
 }  # fmt: skip
-RENT = {"name": "rent", "transaction": "rent", "portals": ["otodom"]}
 
 
 @pytest.fixture
@@ -107,7 +106,7 @@ def make_cfg(tmp_path):
     def _make(profiles=None, **over):
         path = write_config(
             tmp_path,
-            {"search_profiles": profiles if profiles is not None else [PROFILE, RENT], **over},
+            {"search_profiles": profiles if profiles is not None else [PROFILE], **over},
         )
         return load_config(path)
 
@@ -143,11 +142,6 @@ def test_new_then_known_no_duplicates(session, cfg):
     assert lst.property.analysis_state is AnalysisState.PENDING
     assert lst.url == "https://www.otodom.pl/pl/oferta/oferta-ID1"
     assert lst.property.district == "Mokotów" and lst.property.rooms == 2
-
-
-def test_rent_profile_skipped(session, cfg):
-    r = scan(session, cfg, FakeFetcher(), now=NOW)
-    assert any("E1.3" in s for s in r.skipped_profiles)
 
 
 def test_disabled_profile_skipped_unless_named(session, make_cfg):

@@ -49,7 +49,8 @@ def test_db_upgrade_and_backup(config_file):
 
 
 def _scan_config(tmp_path):
-    from .test_scan_service import PROFILE, RENT
+    from .test_scan_rent import RENT
+    from .test_scan_service import PROFILE
 
     return write_config(tmp_path, {"search_profiles": [PROFILE, RENT]})
 
@@ -57,16 +58,19 @@ def _scan_config(tmp_path):
 def test_scan_command(tmp_path, monkeypatch):
     from realestate import cli
 
-    from .test_scan_service import FakeFetcher, item
+    from .test_scan_rent import FakeFetcher, FakeGeocoder, rent_item
+    from .test_scan_service import item
 
-    fake = FakeFetcher({"mokotow": [item(1), item(2)]})
+    fake = FakeFetcher([rent_item(100), rent_item(101, street=None)], sales=[item(1), item(2)])
     monkeypatch.setattr(cli, "make_fetcher", lambda cfg: fake)
+    monkeypatch.setattr(cli, "make_geocoder", lambda cfg: FakeGeocoder())
     path = _scan_config(tmp_path)
     r = runner.invoke(app, ["--config", str(path), "scan"])
     assert r.exit_code == 0, r.output
     assert "Nowe ogłoszenia: 2" in r.output
     assert "Szczegóły pobrane: 2 (w kolejce: 0)" in r.output
-    assert "E1.3" in r.output  # profil najmu pominięty
+    assert "Najem — nowe: 2" in r.output
+    assert "Najem — zlokalizowane: 2 (strony ofert: 1" in r.output
     r = runner.invoke(app, ["--config", str(path), "scan", "--profile", "sale"])
     assert r.exit_code == 0 and "Nowe ogłoszenia: 0" in r.output
 
@@ -75,11 +79,13 @@ def test_scan_errors_exit_1(tmp_path, monkeypatch):
     from realestate import cli
     from realestate.fetch import PortalBlocked
 
+    from .test_scan_rent import FakeGeocoder
     from .test_scan_service import FakeFetcher
 
     fake = FakeFetcher()
     fake.errors["/pl/wyniki/"] = PortalBlocked("otodom", "captcha")
     monkeypatch.setattr(cli, "make_fetcher", lambda cfg: fake)
+    monkeypatch.setattr(cli, "make_geocoder", lambda cfg: FakeGeocoder())
     r = runner.invoke(app, ["--config", str(_scan_config(tmp_path)), "scan"])
     assert r.exit_code == EXIT_ERROR
     assert "captcha" in r.output

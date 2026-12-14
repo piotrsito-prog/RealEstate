@@ -1,28 +1,37 @@
-"""Skan ofert sprzedaży (SCAN-02, SCAN-04, SCAN-05, SCAN-09, DATA-03, DATA-04).
+"""Skan ofert sprzedaży i najmu (SCAN-02..05, SCAN-09, DATA-03, DATA-04, RENT-01, RENT-02, GEO-01).
 
-Przebieg: dla każdego profilu `sale` i jego portali — strony wyników, filtr lokalny,
-zapis/aktualizacja ogłoszeń; potem kolejka szczegółów (ogłoszenia bez `details_fetched_at`,
-maks. `scan.max_details_per_run` na przebieg); na końcu dezaktywacja niewidzianych.
-Profile `rent` — E1.3.
+Przebieg: dla każdego profilu i jego portali — strony wyników, filtr lokalny, zapis/aktualizacja
+(`sale` → `listing`/`property`, `rent` → `rental`); potem kolejka szczegółów sprzedaży
+(ogłoszenia bez `details_fetched_at`, maks. `scan.max_details_per_run` na przebieg), lokalizacja
+ofert najmu (Nominatim, a dla ofert bez ulicy — mapa na stronie oferty); na końcu dezaktywacja
+niewidzianych.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
-from sqlalchemy import and_, exists, func, select, update
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig, SearchProfile
 from realestate.db.base import utcnow
-from realestate.db.models import AnalysisState, Listing, PriceHistory, Property
+from realestate.db.models import (
+    AnalysisState,
+    GeoPrecision,
+    Listing,
+    PriceHistory,
+    Property,
+    Rental,
+)
 from realestate.fetch import FetchError, NotFound, PortalBlocked
+from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 from realestate.portals import ListingDetail, ListingSummary, Portal, get_portal
 from realestate.portals.base import ParseError, fold
 
@@ -46,10 +55,31 @@ class ScanResult:
     skipped_profiles: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     blocked_portals: set[str] = field(default_factory=set)
+    # nieruchomości ze zmianą ceny (przeliczenie analizy — E1.5)
+    changed_property_ids: set[int] = field(default_factory=set)
+    # najem (RENT-01, RENT-02, GEO-01)
+    rentals_new: int = 0
+    rentals_updated: int = 0
+    rentals_price_changes: int = 0
+    rentals_deactivated: int = 0
+    rentals_located: int = 0
+    rentals_map_fetched: int = 0
+    rentals_locate_pending: int = 0
+    geocode_requests: int = 0
 
     @property
     def ok(self) -> bool:
         return not self.errors
+
+    @property
+    def rentals_changed(self) -> bool:
+        """Czy zmienił się zbiór ofert najmu (→ ponowne dopasowanie wszystkich)."""
+        return bool(
+            self.rentals_new
+            or self.rentals_price_changes
+            or self.rentals_deactivated
+            or self.rentals_located
+        )
 
 
 class UnknownProfile(ValueError):
@@ -112,6 +142,7 @@ def upsert_summary(
         prop = Property(
             title=s.title,
             street=s.street,
+            building_no=s.building_no,
             district=s.district,
             city=s.city,
             area_m2=s.area_m2,
@@ -158,6 +189,7 @@ def upsert_summary(
 DETAIL_PROPERTY_FIELDS = {
     "title": "title",
     "street": "street",
+    "building_no": "building_no",
     "district": "district",
     "city": "city",
     "area_m2": "area_m2",
@@ -213,35 +245,52 @@ def scan(
     fetcher: PageFetcher,
     profile: str | None = None,
     now: datetime | None = None,
+    geocoder: Geocoder | None = None,
 ) -> ScanResult:
     now = now or utcnow()
     res = ScanResult()
     seen: set[int] = set()
-    scanned_portals: set[str] = set()
-    portals_used: dict[str, Portal] = {}
+    seen_rentals: set[int] = set()
+    scanned: dict[str, set[str]] = {"sale": set(), "rent": set()}
+    sale_portals: dict[str, Portal] = {}
+    rent_portals: dict[str, Portal] = {}
 
     for prof in _profiles(cfg, profile):
-        if prof.transaction != "sale":
-            res.skipped_profiles.append(f"{prof.name}: najem — etap E1.3")
-            log.info("profil %s (najem) pominięty — E1.3", prof.name)
-            continue
         for pname in prof.portals:
             portal = get_portal(pname)
             if portal is None:
                 res.skipped_profiles.append(f"{prof.name}: portal {pname} — jeszcze nieobsługiwany")
                 continue
-            portals_used[pname] = portal
+            if prof.transaction == "sale":
+                sale_portals[pname] = portal
+
+                def store(items, prof=prof, pname=pname):
+                    _store_page(session, prof, pname, items, now, res, seen)
+            else:
+                rent_portals[pname] = portal
+
+                def store(items, prof=prof, pname=pname):
+                    _store_rentals(session, prof, pname, items, now, res, seen_rentals)
+
             if pname in res.blocked_portals:
                 continue
-            if _scan_profile(session, prof, portal, fetcher, now, res, seen):
-                scanned_portals.add(pname)
+            if _scan_profile(session, prof, portal, fetcher, res, store):
+                scanned[prof.transaction].add(pname)
 
-    for pname, portal in portals_used.items():
+    for pname, portal in sale_portals.items():
         if pname not in res.blocked_portals:
             _fetch_details(session, cfg, portal, fetcher, now, res)
         res.details_pending += _pending(session, pname)
 
-    res.deactivated = deactivate_stale(session, cfg, now, scanned_portals - res.blocked_portals)
+    if rent_portals:
+        locate_rentals(session, cfg, geocoder, fetcher, rent_portals, now, res)
+
+    res.deactivated = deactivate_stale(session, cfg, now, scanned["sale"] - res.blocked_portals)
+    res.rentals_deactivated = deactivate_stale_rentals(
+        session, cfg, now, scanned["rent"] - res.blocked_portals
+    )
+    if geocoder is not None:
+        res.geocode_requests = geocoder.requests
     session.commit()
     log.info("skan zakończony: %s", res)
     return res
@@ -252,9 +301,8 @@ def _scan_profile(
     prof: SearchProfile,
     portal: Portal,
     fetcher: PageFetcher,
-    now: datetime,
     res: ScanResult,
-    seen: set[int],
+    store: Callable[[list[ListingSummary]], None],
 ) -> bool:
     """Strony wyników profilu. True — co najmniej jedna strona pobrana poprawnie."""
     any_ok = False
@@ -280,7 +328,7 @@ def _scan_profile(
                 break
             any_ok = True
             res.pages += 1
-            _store_page(session, prof, portal.name, sp.items, now, res, seen)
+            store(sp.items)
             session.commit()  # przerwanie skanu nie traci zapisanych stron
             if not sp.items or sp.current_page >= sp.total_pages:
                 break
@@ -310,6 +358,8 @@ def _store_page(
         else:
             res.updated += 1
         res.price_changes += price_changed
+        if price_changed:
+            res.changed_property_ids.add(lst.property_id)
 
 
 def _queue(portal: str):
@@ -359,7 +409,9 @@ def _fetch_details(
             res.errors.append(f"szczegóły {lst.url}: {e}")
             log.error("szczegóły %s: %s", lst.url, e)
             continue
-        res.price_changes += apply_detail(lst, detail, now, cfg.snapshot_dir)
+        if apply_detail(lst, detail, now, cfg.snapshot_dir):
+            res.price_changes += 1
+            res.changed_property_ids.add(lst.property_id)
         res.details_fetched += 1
         session.commit()
 
@@ -387,3 +439,248 @@ def deactivate_stale(session: Session, cfg: AppConfig, now: datetime, portals: s
     session.execute(update(Property).values(active=has_active))
     session.expire_all()
     return count
+
+
+# --- najem (RENT-01, RENT-02) ----------------------------------------------------
+
+
+def upsert_rental(
+    session: Session, portal: str, s: ListingSummary, now: datetime
+) -> tuple[Rental, bool, bool]:
+    """(oferta, czy nowa, czy zmieniła się cena najmu) — RENT-01."""
+    r = session.scalar(
+        select(Rental).where(Rental.portal == portal, Rental.portal_id == s.portal_id)
+    )
+    if r is None:
+        r = Rental(
+            portal=portal,
+            portal_id=s.portal_id,
+            url=s.url,
+            title=s.title,
+            published_at=s.published_at,
+            first_seen_at=now,
+            last_seen_at=now,
+            active=True,
+            rent=s.price,
+            admin_fee=s.admin_fee,
+            area_m2=s.area_m2,
+            rooms=s.rooms,
+            street=s.street,
+            building_no=s.building_no,
+            district=s.district,
+            city=s.city,
+            is_business=s.is_business,
+            map_radius_m=s.map_radius_m,
+        )
+        session.add(r)
+        return r, True, False
+    r.last_seen_at = now
+    r.active = True
+    r.url = s.url
+    r.title = s.title or r.title
+    changed = s.price is not None and r.rent is not None and s.price != r.rent
+    if s.price is not None:
+        r.rent = s.price
+    if s.admin_fee is not None:
+        r.admin_fee = s.admin_fee
+    for col in ("area_m2", "rooms"):
+        if getattr(s, col) is not None:
+            setattr(r, col, getattr(s, col))
+    if (s.street, s.building_no, s.district) != (r.street, r.building_no, r.district):
+        # zmieniony adres → ponowna lokalizacja
+        r.street, r.building_no, r.district = s.street, s.building_no, s.district
+        r.map_radius_m = s.map_radius_m
+        r.geocoded_at = None
+        r.needs_map = False
+    return r, False, changed
+
+
+def _store_rentals(
+    session: Session,
+    prof: SearchProfile,
+    portal: str,
+    items: Iterable[ListingSummary],
+    now: datetime,
+    res: ScanResult,
+    seen: set[int],
+) -> None:
+    for s in items:
+        if not matches(prof, s, now):
+            res.filtered_out += 1
+            continue
+        r, is_new, changed = upsert_rental(session, portal, s, now)
+        session.flush()
+        if r.id in seen:
+            continue
+        seen.add(r.id)
+        if is_new:
+            res.rentals_new += 1
+        else:
+            res.rentals_updated += 1
+        res.rentals_price_changes += changed
+
+
+def rentals_for_average(cfg: AppConfig, now: datetime) -> ColumnElement[bool]:
+    """Warunek RENT-02: oferta liczy się do średniej — aktywna albo widziana w ostatnich
+    `rental.history_days` dniach — i nie jest ignorowana globalnie."""
+    cutoff = now - timedelta(days=cfg.rental.history_days)
+    return and_(
+        Rental.ignored.is_(False),
+        or_(Rental.active.is_(True), Rental.last_seen_at >= cutoff),
+    )
+
+
+def deactivate_stale_rentals(
+    session: Session, cfg: AppConfig, now: datetime, portals: set[str]
+) -> int:
+    """RENT-02: niewidziane ponad `rental.inactive_after_days` → nieaktywne (dane zostają).
+
+    Jak DATA-04 — tylko portale poprawnie przeskanowane w profilach najmu w tym przebiegu.
+    """
+    if not portals:
+        return 0
+    cutoff = now - timedelta(days=cfg.rental.inactive_after_days)
+    r = session.execute(
+        update(Rental)
+        .where(Rental.portal.in_(portals), Rental.active.is_(True), Rental.last_seen_at < cutoff)
+        .values(active=False)
+    )
+    session.expire_all()
+    return r.rowcount or 0
+
+
+# --- lokalizacja ofert najmu (GEO-01) -----------------------------------------------
+
+
+def _locate_queue():
+    return select(Rental).where(
+        Rental.geocoded_at.is_(None), Rental.needs_map.is_(False), Rental.active.is_(True)
+    )
+
+
+def _map_queue(portal: str):
+    return select(Rental).where(
+        Rental.portal == portal,
+        Rental.needs_map.is_(True),
+        Rental.geocoded_at.is_(None),
+        Rental.active.is_(True),
+    )
+
+
+def _set_location(r: Rental, lat, lon, precision, now: datetime) -> None:
+    r.lat, r.lon, r.geo_precision = lat, lon, precision
+    r.geocoded_at = now
+    r.needs_map = False
+
+
+def locate_rentals(
+    session: Session,
+    cfg: AppConfig,
+    geocoder: Geocoder | None,
+    fetcher: PageFetcher,
+    portals: dict[str, Portal],
+    now: datetime,
+    res: ScanResult,
+) -> None:
+    """Współrzędne ofert najmu.
+
+    1. Ulica (+ numer) → Nominatim (`building`/`street`).
+    2. Brak ulicy lub ulica nieznaleziona → strona oferty, pinezka z mapy portalu: promień
+       ≤ `geocode.portal_max_radius_m` → `street`; pinezka przybliżona (promień z wyników
+       większy niż limit — bez otwierania strony) lub brak → Nominatim dla dzielnicy (`district`).
+    Niedostępny Nominatim lub wyczerpany limit → reszta czeka na kolejny przebieg.
+    """
+    if geocoder is None:
+        log.info("geokodowanie ofert najmu pominięte (brak geokodera)")
+        res.rentals_locate_pending = _count_locate_pending(session)
+        return
+    max_r = cfg.geocode.portal_max_radius_m
+    stop = False
+    for r in session.scalars(_locate_queue().order_by(Rental.first_seen_at.desc(), Rental.id)):
+        try:
+            hit = None
+            if r.street:
+                hit = geocoder.geocode(
+                    session, street=r.street, building_no=r.building_no, city=r.city
+                )
+            if hit is not None:
+                _set_location(r, hit.lat, hit.lon, hit.precision, now)
+                res.rentals_located += 1
+            elif r.map_radius_m is not None and r.map_radius_m > max_r:
+                _locate_district(session, geocoder, r, now, res)
+            else:
+                r.needs_map = True  # spróbujemy z mapy na stronie oferty
+        except GeocodeBudgetExceeded as e:
+            log.info("geokodowanie: %s — reszta w kolejce", e)
+            stop = True
+        except GeocodeUnavailable as e:
+            res.errors.append(f"geokodowanie: {e}")
+            log.error("geokodowanie: %s", e)
+            stop = True
+        session.commit()
+        if stop:
+            break
+
+    budget = cfg.scan.max_rental_details_per_run
+    for pname, portal in portals.items():
+        if pname in res.blocked_portals or stop:
+            continue
+        for r in session.scalars(
+            _map_queue(pname).order_by(Rental.first_seen_at.desc(), Rental.id)
+        ).all():
+            if res.rentals_map_fetched >= budget:
+                break
+            try:
+                html = fetcher.get(r.url, portal=pname, expect=portal.page_marker)
+                d = portal.parse_detail(html)
+            except NotFound:
+                r.active = False
+                r.needs_map = False
+                session.commit()
+                continue
+            except PortalBlocked as e:
+                res.blocked_portals.add(pname)
+                res.errors.append(f"najem — strona oferty: {e}")
+                log.error("portal zablokowany: %s", e)
+                break
+            except (FetchError, ParseError) as e:
+                res.errors.append(f"najem — strona oferty {r.url}: {e}")
+                log.error("strona oferty najmu %s: %s", r.url, e)
+                continue
+            res.rentals_map_fetched += 1
+            radius = d.map_radius_m if d.map_radius_m is not None else r.map_radius_m
+            r.map_radius_m = radius
+            exact = radius is not None and radius <= max_r
+            try:
+                if d.lat is not None and d.lon is not None and exact:
+                    _set_location(r, d.lat, d.lon, GeoPrecision.STREET, now)
+                    res.rentals_located += 1
+                else:
+                    _locate_district(session, geocoder, r, now, res)
+            except (GeocodeBudgetExceeded, GeocodeUnavailable) as e:
+                log.info("geokodowanie dzielnicy: %s", e)
+                session.commit()
+                break
+            session.commit()
+
+    res.rentals_locate_pending = _count_locate_pending(session)
+
+
+def _locate_district(
+    session: Session, geocoder: Geocoder, r: Rental, now: datetime, res: ScanResult
+) -> None:
+    hit = geocoder.geocode(session, street=None, district=r.district, city=r.city)
+    if hit is None:
+        _set_location(r, None, None, None, now)  # nie da się zlokalizować — bez ponawiania
+    else:
+        _set_location(r, hit.lat, hit.lon, hit.precision, now)
+        res.rentals_located += 1
+
+
+def _count_locate_pending(session: Session) -> int:
+    q = (
+        select(func.count())
+        .select_from(Rental)
+        .where(Rental.geocoded_at.is_(None), Rental.active.is_(True))
+    )
+    return session.scalar(q) or 0

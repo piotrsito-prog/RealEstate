@@ -16,6 +16,7 @@ from realestate.config import AppConfig, ConfigError, load_config, load_secrets
 from realestate.logging_setup import setup_logging
 
 if TYPE_CHECKING:
+    from realestate.geo import Geocoder
     from realestate.services.scan import PageFetcher
 
 EXIT_ERROR = 1
@@ -96,6 +97,20 @@ def make_fetcher(cfg: AppConfig) -> PageFetcher:
     return Fetcher(cfg.scan, browser_factory=browser)
 
 
+def make_geocoder(cfg: AppConfig) -> Geocoder:
+    """Geokoder Nominatim (w testach podmieniany na atrapę)."""
+    from realestate.geo import Geocoder
+
+    return Geocoder(cfg.geocode)
+
+
+def _close(*objs: object) -> None:
+    for o in objs:
+        close = getattr(o, "close", None)
+        if close is not None:
+            close()
+
+
 def _not_implemented(command: str, stage: str) -> NoReturn:
     typer.echo(f"Komenda '{command}' nie jest jeszcze zaimplementowana — etap {stage}.", err=True)
     raise typer.Exit(EXIT_NOT_IMPLEMENTED)
@@ -144,7 +159,7 @@ def backup() -> None:
 def scan(
     profile: Annotated[str | None, typer.Option(help="Tylko ten profil.")] = None,
 ) -> None:
-    """Skan ofert sprzedaży wg profili (najem — E1.3)."""
+    """Skan ofert sprzedaży i najmu wg profili; lokalizacja ofert najmu."""
     cfg = _load()
     from realestate.db.session import engine_for, session_factory
     from realestate.services import db_admin
@@ -152,20 +167,19 @@ def scan(
     from realestate.services.scan import scan as do_scan
 
     fetcher = make_fetcher(cfg)
+    geocoder = make_geocoder(cfg)
     engine = engine_for(cfg)
     try:
         db_admin.upgrade(cfg.db_url)
         with session_factory(engine)() as session:
-            res = do_scan(session, cfg, fetcher, profile=profile)
+            res = do_scan(session, cfg, fetcher, profile=profile, geocoder=geocoder)
     except UnknownProfile as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(EXIT_CONFIG) from e
     except Exception as e:
         _fail(e)
     finally:
-        close = getattr(fetcher, "close", None)
-        if close is not None:
-            close()
+        _close(fetcher, geocoder)
         engine.dispose()
     typer.echo(
         f"Strony wyników: {res.pages}\n"
@@ -174,7 +188,11 @@ def scan(
         f"Zmiany cen: {res.price_changes}\n"
         f"Odrzucone przez filtr: {res.filtered_out}\n"
         f"Dezaktywowane: {res.deactivated}\n"
-        f"Szczegóły pobrane: {res.details_fetched} (w kolejce: {res.details_pending})"
+        f"Szczegóły pobrane: {res.details_fetched} (w kolejce: {res.details_pending})\n"
+        f"Najem — nowe: {res.rentals_new}, zaktualizowane: {res.rentals_updated}, "
+        f"zmiany cen: {res.rentals_price_changes}, dezaktywowane: {res.rentals_deactivated}\n"
+        f"Najem — zlokalizowane: {res.rentals_located} (strony ofert: {res.rentals_map_fetched}, "
+        f"zapytania Nominatim: {res.geocode_requests}, w kolejce: {res.rentals_locate_pending})"
     )
     for s in res.skipped_profiles:
         typer.echo(f"Pominięto: {s}")
