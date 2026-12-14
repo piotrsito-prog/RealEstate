@@ -55,4 +55,4 @@ Nowa migracja po zmianie modeli (`src/realestate/db/models.py`): wygeneruj autog
 ## Environment notes
 
 - Windows 11; shell is PowerShell 5.1 (Git Bash also available). Docelowo serwer Linux (Docker Compose).
-- `README.md` is currently encoded as UTF-16 LE (created via PowerShell `>` redirection), so git treats it as binary. Write text files as UTF-8 (e.g. `Set-Content -Encoding utf8`, or the Write tool) to keep diffs readable.
+- Pliki tekstowe zapisuj jako UTF-8 (PowerShell `>` tworzy UTF-16 — tak powstał pierwotny README, już przekonwertowany). Skrypty `.ps1` z polskimi znakami: UTF-8 z BOM.
