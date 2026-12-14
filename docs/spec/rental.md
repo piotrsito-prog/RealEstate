@@ -11,16 +11,22 @@ Oferty najmu są zbierane **zbiorczo** (osobne profile skanowania z `transaction
 
 ### RENT-01 — Zbiorczy skan najmu
 Profile `rent` skanują oferty najmu z obszaru (domyślnie cała Warszawa). Dla każdej oferty zapisywane: data publikacji, cena najmu, czynsz administracyjny, ogrzewanie/inne opłaty (jeśli podane), metraż, pokoje, lokalizacja (geokodowana, GEO-01), link. Nowa oferta → nowy `rental`; znana → aktualizacja `last_seen_at` i ceny.
+
+Dane pochodzą z listy wyników (strony ofert nie są otwierane — wyjątek: lokalizacja z mapy, niżej). Ogrzewanie nie występuje w wynikach Otodom (`heating_fee` puste). Lokalizacja oferty ([decyzja 0007](../decisions/0007-lokalizacja-ofert-najmu.md)):
+1. ulica (+ numer) → Nominatim, wynik musi leżeć w dzielnicy z ogłoszenia (`building`/`street`);
+2. brak ulicy lub ulica nieznaleziona → strona oferty, pinezka z mapy portalu; promień przybliżenia ≤ `geocode.portal_max_radius_m` (500 m) → `street`;
+3. pinezka przybliżona lub brak → środek dzielnicy (`district`) — **nie jest dopasowywana** do nieruchomości (RENT-03).
+Limity na przebieg: `geocode.max_requests_per_run`, `scan.max_rental_details_per_run`; reszta czeka na kolejny przebieg.
 - Akceptacja: test na zapisanych stronach wyników najmu Otodom.
-- Etap: E1.3 · Status: planned
+- Etap: E1.3 · Status: done (2026-12-14)
 
 ### RENT-02 — Aktywność ofert najmu
 Oferta widziana w ostatnim skanie: aktywna. Niewidziana przez `rental.inactive_after_days` (7) dni: nieaktywna, ale zostaje w bazie. Do średniej liczą się oferty aktywne oraz nieaktywne, których `last_seen_at` mieści się w `rental.history_days` (90) dniach.
 - Akceptacja: test z podstawionym czasem.
-- Etap: E1.3 · Status: planned
+- Etap: E1.3 · Status: done (2026-12-14; dezaktywacja tylko dla portali poprawnie przeskanowanych w profilach `rent`; warunek średniej — `services.scan.rentals_for_average`)
 
 ### RENT-03 — Dopasowanie do nieruchomości
-Dla nieruchomości z ustalonymi współrzędnymi system wiąże (`property_rental`, `auto = true`) oferty najmu spełniające: odległość ≤ `radius_m` (1000), metraż ±`area_tolerance_pct` (20 %), liczba pokoi ±`rooms_tolerance` (1), nieignorowane globalnie, liczące się do średniej (RENT-02). Dopasowania są odświeżane po każdym skanie najmu i po zmianie danych nieruchomości.
+Dla nieruchomości z ustalonymi współrzędnymi system wiąże (`property_rental`, `auto = true`) oferty najmu spełniające: odległość ≤ `radius_m` (1000), metraż ±`area_tolerance_pct` (20 %), liczba pokoi ±`rooms_tolerance` (1), lokalizacja z precyzją `building` lub `street`, nieignorowane globalnie, liczące się do średniej (RENT-02). Dopasowania są odświeżane po każdym skanie najmu i po zmianie danych nieruchomości.
 - Akceptacja: test z syntetycznymi współrzędnymi — oferta 900 m dalej jest dopasowana, 1100 m nie.
 - Etap: E1.5 · Status: planned
 

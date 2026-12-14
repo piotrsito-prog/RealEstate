@@ -2,7 +2,7 @@
 type: concept
 title: Otodom — dane i zachowanie portalu
 updated: 2026-12-14
-sources: [../sources/research-2026-12-14.md, ../sources/otodom-fixtures-2026-12-14.md]
+sources: [../sources/research-2026-12-14.md, ../sources/otodom-fixtures-2026-12-14.md, ../sources/otodom-rent-nominatim-2026-12-14.md]
 ---
 
 # Otodom
@@ -49,8 +49,18 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 - **Telefon nie jest w danych strony** (`phones: []`, `hasPhoneNumber: true`) — „pokaż numer” to osobne zapytanie (E3, SCAN-06).
 - Pełna strona ogłoszenia ≈ 0,5 MB; snapshot `ad` (JSON) zapisywany do `paths.snapshot_dir`.
 
+## Najem (zweryfikowane 2026-12-14, E1.3)
+
+- URL jak sprzedaż, segment `wynajem`; struktura `searchAds` ta sama. Cała Warszawa: ok. 7,5 tys. ofert (210 stron po 36). Przy `max_pages: 20` skan widzi ~720 najnowszych dziennie — starsze, wciąż wystawione, po 7 dniach stają się nieaktywne, ale liczą się do średniej przez `rental.history_days` (RENT-02).
+- `totalPrice{value}` = **najem miesięczny**, `rentPrice{value}` = **czynsz administracyjny** (bywa `0` albo brak).
+- **Brak współrzędnych** w wynikach. `location.mapDetails.radius` — promień przybliżenia pinezki (0 = dokładna, widziane 100, 7500).
+- Ulica `location.address.street.name` w ~90 %; `number` praktycznie zawsze `null`, numer i lokal bywają w nazwie (`Jana Kazimierza 33A/18`); prefiksy `ul.`, `Aleja …` — normalizacja `split_street` (`portals/base.py`).
+- Na stronie 1 trafia się pozycja z ID `9000…` będąca kopią innej oferty — zapisywana jako osobna oferta (do rozważenia przy dopasowaniu).
+- Strona oferty: `ad.location.coordinates{latitude,longitude}` i `ad.location.mapDetails{radius,zoom}`; `characteristics` mają `deposit` (kaucja), bez ogrzewania.
+
 ## Do ustalenia
 
 - Endpoint „pokaż numer” (E3).
 - Wygląd strony wyzwania/CAPTCHA Otodom (jeszcze nie wystąpiła).
 - Ogłoszenie prywatne (pola `owner`/`contactDetails` przy `advertiserType: private`).
+- Czy pozycje z ID `9000…` w wynikach najmu to zawsze kopie (deduplikacja ofert najmu).

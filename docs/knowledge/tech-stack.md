@@ -43,4 +43,6 @@ updated: 2026-12-14
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
 
+E1.3 bez nowych zależności: Nominatim przez httpx (`MockTransport` w testach), odległości — własny haversine.
+
 FastAPI i pyproj dochodzą w krokach, które ich używają (E1.6, E2).

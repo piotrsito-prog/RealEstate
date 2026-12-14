@@ -57,6 +57,7 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `scan.delay_s` | [2, 5] | losowe opóźnienie między zapytaniami |
 | `scan.fetch_phones` | true | pobieranie telefonów dla nowych ogłoszeń sprzedaży |
 | `scan.max_details_per_run` | 150 | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); do 2026-12-14 tymczasowo 10 |
+| `scan.max_rental_details_per_run` | 100 | limit stron ofert najmu otwieranych w przebiegu (lokalizacja z mapy, RENT-01) |
 | `scan.timeout_s` | 30 | limit czasu zapytania / ładowania strony |
 | `scan.max_retries` | 3 | ponowienia przy błędzie przejściowym |
 | `scan.user_agent` | nagłówek Chrome | User-Agent zwykłych zapytań HTTP |
@@ -65,6 +66,10 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `llm.max_per_run` | 100 | limit analiz na przebieg |
 | `geocode.min_interval_s` | 1 | limit Nominatim (min. 1) |
 | `geocode.user_agent` | `realestate-personal-tool` | nagłówek dla Nominatim, bez danych osobowych |
+| `geocode.base_url` | `https://nominatim.openstreetmap.org` | adres usługi Nominatim |
+| `geocode.timeout_s` | 20 | limit czasu zapytania |
+| `geocode.max_requests_per_run` | 1000 | zapytania sieciowe na przebieg (trafienia z pamięci podręcznej się nie liczą) |
+| `geocode.portal_max_radius_m` | 500 | pinezka portalu o większym promieniu przybliżenia = tylko dzielnica |
 | `ui.new_badge_days` | 3 | plakietka „nowa” |
 | `report.top_n` | 10 | top N na sekcję |
 | `report.recipients` | [] | odbiorcy raportu |

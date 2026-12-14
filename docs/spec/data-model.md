@@ -19,7 +19,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | `price_history` | listing_id, observed_at, price |
 | `property_override` | property_id, field, value, created_at — ręczne nadpisania |
 | `merge_candidate` | property_a, property_b, score, reasons[], group_color, state (open/merged/dismissed) |
-| `rental` | id, portal, portal_id, url, published_at, first_seen_at, last_seen_at, active, rent, admin_fee, heating_fee, area_m2, rooms, street, district, lat, lon, ignored (global) |
+| `rental` | id, portal, portal_id, url, title, published_at, first_seen_at, last_seen_at, active, rent, admin_fee, heating_fee, area_m2, rooms, street, building_no, district, city, is_business, lat, lon, geo_precision, geocoded_at (NULL = kolejka lokalizacji), needs_map (lokalizacja z mapy strony oferty), map_radius_m, ignored (global) |
 | `property_rental` | property_id, rental_id, distance_m, auto (bool), excluded (bool), manual (bool) — relacja wiele-do-wielu |
 | `analysis` | property_id, computed_at, inputs (JSON), total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, discount_vs_rcn_pct, rcn_sample_size, is_opportunity |
 | `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |

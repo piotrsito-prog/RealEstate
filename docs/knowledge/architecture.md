@@ -2,19 +2,19 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.2 zrealizowany (skan sprzedaży Otodom); dalsze warstwy — projekt
+status: E1.3 zrealizowany (skan sprzedaży i najmu Otodom, geokodowanie ofert najmu); dalsze warstwy — projekt
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.2)
+## Stan faktyczny (po E1.3)
 
 ```
 src/realestate/
   cli.py              Typer — tylko interfejs; kody wyjścia 0/1/2(konfiguracja)/3(niezaimplementowane);
-                      make_fetcher(cfg) — punkt podmiany pobierania w testach
+                      make_fetcher(cfg), make_geocoder(cfg) — punkty podmiany w testach
   config.py           AppConfig (pydantic, extra=forbid) z config.yaml; Secrets (pydantic-settings) z .env/środowiska
   logging_setup.py    plik z rotacją + konsola (WARNING+), SecretMaskingFilter
   db/
@@ -22,7 +22,7 @@ src/realestate/
     models.py         14 tabel z docs/spec/data-model.md; enumy jako tekst + CHECK
     session.py        engine (SQLite: foreign_keys=ON, WAL), sessionmaker
   migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
-    versions/0001_initial.py, 0002_listing_details.py
+    versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -30,14 +30,22 @@ src/realestate/
                       browser_login (widoczne okno)
     blocking.py       detect_block, wyjątki FetchError / NotFound / PortalBlocked
   portals/            (E1.2)
-    base.py           Portal (Protocol), ListingSummary, ListingDetail, SearchPage, rejestr, fold/slugify
-    otodom.py         adresy wyszukiwania, parsowanie __NEXT_DATA__ (wyniki, ogłoszenie)
+    base.py           Portal (Protocol), ListingSummary, ListingDetail, SearchPage, rejestr,
+                      fold/slugify, split_street (ulica bez „ul.”, numer budynku z nazwy)
+    otodom.py         adresy wyszukiwania (sprzedaż/najem), parsowanie __NEXT_DATA__ (wyniki, ogłoszenie,
+                      promień pinezki mapDetails.radius)
+  geo/                (E1.3)
+    distance.py       haversine_m, bbox (filtr wstępny w SQL)
+    nominatim.py      Geocoder: budynek → ulica → dzielnica, wynik z dzielnicy ogłoszenia, odstęp ≥ 1 s,
+                      geocode_cache (także puste wyniki), limit zapytań na przebieg
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
     properties.py     effective_value / set_override / clear_override / current_price
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
     scan.py           scan(): profile sale → strony wyników → filtr lokalny → upsert → kolejka
-                      szczegółów (limit) → dezaktywacja niewidzianych; ScanResult
+                      szczegółów (limit); profile rent → rental (upsert) → lokalizacja ofert
+                      (Nominatim, mapa strony oferty, dzielnica) → dezaktywacja niewidzianych
+                      (ogłoszenia i oferty najmu); rentals_for_average(); ScanResult
 scripts/windows/register-tasks.ps1   Harmonogram zadań: run i backup codziennie, rcn-sync miesięcznie
 scripts/capture_fixture.py           zapis przyciętej strony portalu do tests/fixtures/
 tests/                              pytest; baza tymczasowa na migracjach (conftest.write_config)
@@ -57,6 +65,11 @@ Zasady wprowadzone w E1.2:
 - **Dezaktywacja** tylko dla portali poprawnie przeskanowanych w przebiegu; `property.active` liczone jednym UPDATE z EXISTS.
 - **Snapshoty** ogłoszeń: `paths.snapshot_dir/<portal>/<portal_id>.json`, ścieżka względna w `listing.raw_snapshot_ref`.
 - Współrzędne z portalu zapisywane w `property.lat/lon` bez `geo_precision` (ustali geokodowanie, E1.3/E1.4).
+
+Zasady wprowadzone w E1.3:
+- **Oferty najmu** tylko z listy wyników; strona oferty otwierana wyłącznie po pinezkę z mapy, gdy brak ulicy lub ulica nieznaleziona (decyzja 0007). Kolejki: `rental.geocoded_at IS NULL` (lokalizacja), `rental.needs_map` (strona oferty).
+- **Geokoder** jest wspólny (najem teraz, nieruchomości w E1.4); limit `geocode.max_requests_per_run` liczy tylko zapytania sieciowe. Niedostępny Nominatim = błąd przebiegu, kolejka czeka; wyczerpany limit = nie błąd.
+- `ScanResult.changed_property_ids` i `rentals_changed` — wejście dla przeliczeń (E1.5).
 
 ## Docelowo — warstwy
 
