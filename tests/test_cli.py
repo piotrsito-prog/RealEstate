@@ -73,6 +73,7 @@ def test_scan_command(tmp_path, monkeypatch):
     assert "Najem — zlokalizowane: 2 (strony ofert: 1" in r.output
     r = runner.invoke(app, ["--config", str(path), "scan", "--profile", "sale"])
     assert r.exit_code == 0 and "Nowe ogłoszenia: 0" in r.output
+    assert "Najem" not in r.output
 
 
 def test_scan_errors_exit_1(tmp_path, monkeypatch):

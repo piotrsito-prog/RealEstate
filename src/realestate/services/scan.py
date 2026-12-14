@@ -58,6 +58,7 @@ class ScanResult:
     # nieruchomości ze zmianą ceny (przeliczenie analizy — E1.5)
     changed_property_ids: set[int] = field(default_factory=set)
     # najem (RENT-01, RENT-02, GEO-01)
+    rent_scanned: bool = False
     rentals_new: int = 0
     rentals_updated: int = 0
     rentals_price_changes: int = 0
@@ -283,6 +284,7 @@ def scan(
         res.details_pending += _pending(session, pname)
 
     if rent_portals:
+        res.rent_scanned = True
         locate_rentals(session, cfg, geocoder, fetcher, rent_portals, now, res)
 
     res.deactivated = deactivate_stale(session, cfg, now, scanned["sale"] - res.blocked_portals)

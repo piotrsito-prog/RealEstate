@@ -196,12 +196,16 @@ def scan(
         f"Zmiany cen: {res.price_changes}\n"
         f"Odrzucone przez filtr: {res.filtered_out}\n"
         f"Dezaktywowane: {res.deactivated}\n"
-        f"Szczegóły pobrane: {res.details_fetched} (w kolejce: {res.details_pending})\n"
-        f"Najem — nowe: {res.rentals_new}, zaktualizowane: {res.rentals_updated}, "
-        f"zmiany cen: {res.rentals_price_changes}, dezaktywowane: {res.rentals_deactivated}\n"
-        f"Najem — zlokalizowane: {res.rentals_located} (strony ofert: {res.rentals_map_fetched}, "
-        f"zapytania Nominatim: {res.geocode_requests}, w kolejce: {res.rentals_locate_pending})"
+        f"Szczegóły pobrane: {res.details_fetched} (w kolejce: {res.details_pending})"
     )
+    if res.rent_scanned:
+        typer.echo(
+            f"Najem — nowe: {res.rentals_new}, zaktualizowane: {res.rentals_updated}, "
+            f"zmiany cen: {res.rentals_price_changes}, dezaktywowane: {res.rentals_deactivated}\n"
+            f"Najem — zlokalizowane: {res.rentals_located} "
+            f"(strony ofert: {res.rentals_map_fetched}, zapytania Nominatim: "
+            f"{res.geocode_requests}, w kolejce: {res.rentals_locate_pending})"
+        )
     for s in res.skipped_profiles:
         typer.echo(f"Pominięto: {s}")
     if res.errors:

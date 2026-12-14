@@ -23,7 +23,7 @@ from realestate.llm.prompt import MAX_DESCRIPTION_CHARS, SYSTEM_PROMPT, build_te
 from realestate.llm.registry import make_providers
 
 FIX = Path(__file__).parent / "fixtures" / "llm"
-OK_FIXTURE = "claude_ok.json" if (FIX / "claude_ok.json").exists() else "claude_envelope_probe.json"
+OK_FIXTURE = "claude_ok.json"
 
 
 def recorded(name: str) -> str:
