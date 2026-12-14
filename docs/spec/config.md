@@ -56,7 +56,7 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `rcn.teryt` | ["1465"] | powiaty (1465 = Warszawa) |
 | `scan.delay_s` | [2, 5] | losowe opóźnienie między zapytaniami |
 | `scan.fetch_phones` | true | pobieranie telefonów dla nowych ogłoszeń sprzedaży |
-| `scan.max_details_per_run` | 10 (**tymczasowo**) | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); po sprawdzeniu E1.2 zwiększyć (rekomendacja 150) |
+| `scan.max_details_per_run` | 150 | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); do 2026-12-14 tymczasowo 10 |
 | `scan.timeout_s` | 30 | limit czasu zapytania / ładowania strony |
 | `scan.max_retries` | 3 | ponowienia przy błędzie przejściowym |
 | `scan.user_agent` | nagłówek Chrome | User-Agent zwykłych zapytań HTTP |

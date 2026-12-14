@@ -144,8 +144,7 @@ DEFAULT_USER_AGENT = (
 class Scan(_Strict):
     delay_s: tuple[NonNeg, NonNeg] = (2, 5)
     fetch_phones: bool = True
-    # TYMCZASOWO 10 — na czas sprawdzania E1.2 (docs/index.md, „Do zmiany”)
-    max_details_per_run: Annotated[int, Field(ge=0)] = 10
+    max_details_per_run: Annotated[int, Field(ge=0)] = 150
     timeout_s: Annotated[float, Field(gt=0)] = 30
     max_retries: Annotated[int, Field(ge=0, le=10)] = 3
     user_agent: str = DEFAULT_USER_AGENT

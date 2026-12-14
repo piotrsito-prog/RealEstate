@@ -79,7 +79,7 @@ rcn:
 scan:
   delay_s: [2, 5]
   fetch_phones: true
-  max_details_per_run: 10   # TYMCZASOWO — po sprawdzeniu E1.2 zwiększyć (np. 150)
+  max_details_per_run: 150   # stron ogłoszeń otwieranych w przebiegu
   timeout_s: 30
   max_retries: 3
   # user_agent: "Mozilla/5.0 ..."   # domyślnie nagłówek zwykłej przeglądarki

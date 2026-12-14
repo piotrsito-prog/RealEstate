@@ -7,6 +7,9 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-14 — limit szczegółów
+- `scan.max_details_per_run`: 10 → 150 (decyzja użytkownika po skanie próbnym); usunięto przypomnienie z `index.md`.
+
 ## 2026-12-14 — E1.2 skan sprzedaży Otodom (done)
 - Zrealizowano plan [E1.2](plans/E1.2.md): `fetch/` (httpx + Playwright, wykrywanie blokad), `portals/` (interfejs, Otodom), `services/scan.py`, komendy `scan` i `browser-login`, migracja `0002` (`listing.description`, `listing.details_fetched_at`, `property.build_year`); 109 testów.
 - Statusy: done — SCAN-01, SCAN-02, SCAN-03, SCAN-04, SCAN-05, SCAN-07, SCAN-08, SCAN-09, DATA-04, CFG-02; in-progress — DATA-03 (przeliczenie po obniżce: E1.5), CLI-01.

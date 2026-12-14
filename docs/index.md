@@ -53,7 +53,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 
 ## Do zmiany (przypomnienia)
 
-- **`scan.max_details_per_run` = 10** — wartość tymczasowa na czas sprawdzania E1.2 (decyzja użytkownika 2026-12-14). Skan próbny 2026-12-14 działał poprawnie (2 przebiegi, 0 blokad). Po potwierdzeniu przez użytkownika zwiększyć (rekomendacja: 150) w `config.py`, `config.example.yaml` i `spec/config.md`. Przypomniano przy zamknięciu E1.2; przypomnieć przy planowaniu E1.3.
+- (brak)
 
 ## Wiedza
 
