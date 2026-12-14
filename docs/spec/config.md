@@ -10,17 +10,17 @@ updated: 2026-12-14
 ### CFG-01 — Pliki konfiguracji
 Konfiguracja w `config.yaml` (wersjonowany przykład `config.example.yaml`), sekrety w `.env` (poza repo). Ścieżka konfiguracji podawana opcją `--config` lub zmienną środowiskową. Konfiguracja jest walidowana przy starcie (czytelny błąd przy złej wartości).
 - Akceptacja: błędna wartość (np. ujemny koszt remontu) zatrzymuje program z komunikatem wskazującym pole.
-- Etap: E1.1 · Status: planned
+- Etap: E1.1 · Status: done
 
 ### CFG-02 — Profile skanowania
 Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, miasto, dzielnice, przedziały ceny, ceny/m², metrażu, liczby pokoi, maksymalny wiek ogłoszenia, limit stron, włączony/wyłączony. Profile skanowania są niezależne od zapisanych kryteriów widoku.
 - Akceptacja: dwa profile skanują niezależnie; wyłączony profil jest pomijany.
-- Etap: E1.2 · Status: planned
+- Etap: E1.2 · Status: in-progress (model i walidacja profili: E1.1; użycie w skanie: E1.2)
 
 ### CFG-03 — Sekrety
 `.env`: hasło aplikacji Gmail, klucze API (Anthropic, Google), `CLAUDE_CODE_OAUTH_TOKEN`. Sekrety nie trafiają do logów ani do bazy.
 - Akceptacja: test — log przebiegu nie zawiera wartości sekretów.
-- Etap: E1.1 · Status: planned
+- Etap: E1.1 · Status: done
 
 ## Wartości domyślne (do zmiany w `config.yaml`)
 
@@ -32,7 +32,8 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `costs.renovation_per_m2.developer` | 2500 zł | wykończenie stanu deweloperskiego |
 | `costs.furnishing.fixed` | 30 000 zł | umeblowanie — ryczałt (tylko nieumeblowane) |
 | `costs.furnishing.per_m2` | 300 zł | umeblowanie — za m² |
-| `costs.broker_fee_default_pct` | 1,5 % + VAT 23 % (= 1,845 %) | gdy pośrednik, a LLM nie znalazł prowizji |
+| `costs.broker_fee_default_pct` | 1,5 % | prowizja netto, gdy pośrednik, a LLM nie znalazł prowizji |
+| `costs.broker_fee_vat_pct` | 23 % | VAT doliczany do prowizji domyślnej (razem 1,845 %) |
 | `costs.pcc_pct` | 2 % | tylko rynek wtórny |
 | `costs.notary_pct` | 1,5 % | notariusz + opłaty sądowe |
 | `income.vacancy_weeks` | 1 | pustostan w roku |
@@ -58,9 +59,18 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `llm.provider` | `claude_cli` | `claude_cli` / `anthropic_api` / `google` |
 | `llm.fallback_provider` | brak | zapasowy dostawca |
 | `llm.max_per_run` | 100 | limit analiz na przebieg |
-| `geocode.min_interval_s` | 1 | limit Nominatim |
+| `geocode.min_interval_s` | 1 | limit Nominatim (min. 1) |
+| `geocode.user_agent` | `realestate-personal-tool` | nagłówek dla Nominatim, bez danych osobowych |
 | `ui.new_badge_days` | 3 | plakietka „nowa” |
 | `report.top_n` | 10 | top N na sekcję |
 | `report.recipients` | [] | odbiorcy raportu |
+| `report.criteria_files` | [] | pliki kryteriów = sekcje raportu |
+| `report.send_empty` | true | wysyłaj raport także bez nowości (REP-03) |
 | `backup.dir` | `./backups` | katalog kopii |
 | `backup.keep_daily` / `keep_monthly` | 14 / 6 | rotacja kopii |
+| `paths.db_path` | `data/realestate.db` | baza |
+| `paths.log_dir` | `logs` | logi |
+| `paths.browser_profile_dir` | `browser-profile` | trwały profil Playwright |
+| `paths.criteria_dir` | `criteria` | zapisane kryteria widoku |
+
+Ścieżki względne liczone są względem katalogu pliku konfiguracji. Nieznane klucze są błędem (literówki nie przechodzą po cichu).

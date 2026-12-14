@@ -22,8 +22,23 @@ updated: 2026-12-14
 | Konfiguracja | YAML (`config.yaml`) + `.env`, walidacja pydantic | czytelna dla człowieka, walidacja typów | TOML/JSON — równoważne, YAML wygodniejszy dla list profili |
 | E-mail | SMTP Gmail + hasło aplikacji | proste, bez OAuth | Gmail API — więcej konfiguracji |
 | CLI | Typer | mało kodu, czytelna pomoc | argparse |
+| Lint / format | ruff | jedno szybkie narzędzie do lintu i formatowania | flake8 + black + isort |
 | Testy | pytest, nagrane odpowiedzi (fixtures) | testy bez sieci, deterministyczne | testy na żywych portalach |
 | Wdrożenie | Docker Compose, cron | powtarzalne środowisko na serwerze Linux | systemd bez kontenera |
 | Harmonogram dev | Harmonogram zadań Windows | środowisko testowe | — |
 
-Wersje bibliotek ustala plan E1.1 i zapisuje tu po instalacji.
+## Zainstalowane wersje (uv.lock, E1.1)
+
+| Pakiet | Wersja |
+|---|---|
+| Python | 3.14.7 |
+| uv | 0.12.23 |
+| SQLAlchemy | 2.1.10 |
+| Alembic | 1.20.1 |
+| pydantic / pydantic-settings | 2.14.4 / 2.16.4 |
+| PyYAML | 6.0.4 |
+| Typer | 0.29.3 |
+| pytest | 9.2.0 |
+| ruff | 0.17.7 |
+
+httpx, Playwright, FastAPI i pyproj dochodzą w krokach, które ich używają (E1.2, E1.3, E1.6, E2).

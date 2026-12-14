@@ -34,12 +34,12 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 ### DATA-01 — Nieruchomość i ogłoszenia
 Jedna nieruchomość ma wiele ogłoszeń (różne portale, ponowne wystawienia). Analiza, nadpisania, status, notatki i dopasowania najmu należą do nieruchomości; cena, link, portal i dane kontaktowe — do ogłoszenia. Bieżąca cena nieruchomości = najniższa cena aktywnego ogłoszenia.
 - Akceptacja: test — dwa ogłoszenia scalone w jedną nieruchomość; analiza liczona raz, z niższą ceną.
-- Etap: E1.1 · Status: planned
+- Etap: E1.1 · Status: done
 
 ### DATA-02 — Nadpisania ręczne
 Edycja pola na ekranie zapisuje `property_override`. Wartość efektywna = nadpisanie, jeśli istnieje, w przeciwnym razie wartość ze skanu/LLM. Skan i LLM nigdy nie zmieniają nadpisań. Interfejs oznacza wartości pochodzące z nadpisań i pozwala je usunąć.
 - Akceptacja: test — po nadpisaniu `renovation` i ponownej analizie LLM wartość efektywna pozostaje ręczna.
-- Etap: E1.1 (model), E1.7 (UI) · Status: planned
+- Etap: E1.1 (model), E1.7 (UI) · Status: in-progress (model i usługa: E1.1; UI: E1.7)
 
 ### DATA-03 — Historia cen
 Każda zmiana ceny ogłoszenia zapisuje wpis w `price_history`. Spadek ceny powoduje ponowne przeliczenie analizy i oznaczenie „obniżka” dla raportu.
@@ -69,4 +69,4 @@ Po każdym skanie system wyszukuje pary nieruchomości będące prawdopodobnie t
 ### DATA-08 — Migracje
 Każda zmiana schematu ma migrację Alembic; baza jest tworzona i aktualizowana wyłącznie przez migracje.
 - Akceptacja: `alembic upgrade head` na pustej bazie daje aktualny schemat.
-- Etap: E1.1 · Status: planned
+- Etap: E1.1 · Status: done

@@ -63,12 +63,12 @@ Identyfikatory w kodzie, bazie, CLI i API są po angielsku; dokumentacja po pols
 ### GEN-01 — Jedna warstwa logiki
 Cała logika biznesowa jest w warstwie usług, z której korzystają CLI, strona WWW i REST API. Żaden interfejs nie implementuje logiki samodzielnie.
 - Akceptacja: każda operacja dostępna w CLI ma odpowiednik w API wywołujący tę samą funkcję usługi.
-- Etap: E1.1 · Status: planned
+- Etap: E1.1 · Status: in-progress (warstwa `services/` i zasada od E1.1; akceptacja możliwa od E1.6, gdy powstanie API)
 
 ### GEN-02 — Niezależność od systemu operacyjnego
 Aplikacja działa na Windows 11 (rozwój, testy) i Linux (serwer). Ścieżki, harmonogram i sekrety nie zależą od systemu.
 - Akceptacja: testy przechodzą na Windows i w kontenerze Linux.
-- Etap: E1.1 (Windows), E4 (Linux) · Status: planned
+- Etap: E1.1 (Windows), E4 (Linux) · Status: in-progress (Windows: E1.1; Linux: E4)
 
 ### GEN-03 — Prywatność danych
 Dane osobowe (imiona agentów, telefony) są przechowywane wyłącznie lokalnie, na użytek własny. Raport e-mail nie zawiera telefonów.

@@ -39,7 +39,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 
 | Etap | Zakres | Status |
 |---|---|---|
-| E1.1 | Szkielet: projekt, konfiguracja, modele + migracje, szkielet CLI, kopie bazy | planned |
+| E1.1 | Szkielet: projekt, konfiguracja, modele + migracje, szkielet CLI, kopie bazy | **done** — [plan](plans/E1.1.md) |
 | E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | planned |
 | E1.3 | Skan najmu Otodom, geokodowanie Nominatim, reguły aktywności | planned |
 | E1.4 | Analiza ogłoszeń przez LLM (`claude -p`, interfejs dostawców) | planned |
@@ -60,3 +60,4 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 - [costs-and-taxes.md](knowledge/costs-and-taxes.md) — koszty zakupu i podatki
 - [claude-headless.md](knowledge/claude-headless.md) — Claude Code bez okna na serwerze
 - [dev-workflow.md](knowledge/dev-workflow.md) — sposób pracy
+- [dev-environment.md](knowledge/dev-environment.md) — środowisko deweloperskie, pułapki Windows

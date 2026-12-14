@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Faza: specyfikacja gotowa, brak kodu. Następny krok: **E1.1** (szkielet). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet). Następny krok: **E1.2** (skan sprzedaży Otodom). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -34,10 +34,23 @@ Każdy plik w `docs/` ma nagłówek YAML z polem `type` (Open Knowledge Format).
 - Dokumentacja po polsku; identyfikatory w kodzie, bazie, CLI i API po angielsku.
 - Scraping wg [decyzji 0005](docs/decisions/0005-zasady-scrapingu.md): bez automatycznego rozwiązywania CAPTCHA i technik ukrywania automatu.
 - Sekrety tylko w `.env` (poza repo), nigdy w logach.
+- Kody wyjścia CLI: 0 OK, 1 błąd, 2 konfiguracja, 3 niezaimplementowane.
+- Czas w bazie: naiwny UTC (`realestate.db.utcnow`).
+- Pułapki środowiska Windows: [docs/knowledge/dev-environment.md](docs/knowledge/dev-environment.md).
 
 ## Commands
 
-Brak — do uzupełnienia w E1.1 (instalacja, testy, lint, uruchomienie).
+```
+uv sync                                   # środowisko i zależności
+uv run pytest                             # testy (bez sieci)
+uv run pytest tests/test_config.py::test_missing_file   # pojedynczy test
+uv run ruff check . && uv run ruff format --check .     # lint i format
+uv run realestate --help                  # CLI (konfiguracja: --config / REALESTATE_CONFIG / ./config.yaml)
+uv run realestate config check
+uv run realestate db upgrade              # migracje
+```
+
+Nowa migracja po zmianie modeli (`src/realestate/db/models.py`): wygeneruj autogenerate przez `realestate.services.db_admin.alembic_config(url)` + `alembic.command.revision(..., autogenerate=True)` na bazie po `upgrade`, przejrzyj plik w `src/realestate/migrations/versions/`; test `test_models_match_migrations` wykrywa brak migracji.
 
 ## Environment notes
 
