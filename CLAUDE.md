@@ -1,0 +1,58 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprzedaży mieszkań (Warszawa), licząca opłacalność zakupu pod wynajem i raportująca okazje. Dla jednego użytkownika; CLI + lokalna strona WWW + REST API.
+
+## Status
+
+Zrobione: **E1.1** (szkielet). Następny krok: **E1.2** (skan sprzedaży Otodom). Stan etapów: [docs/index.md](docs/index.md).
+
+## Dokumentacja — czytaj przed pracą
+
+- [docs/index.md](docs/index.md) — spis, etapy i ich stan.
+- `docs/spec/` — wymagania z ID (np. `SCAN-04`) — **jedyne źródło prawdy o tym, co aplikacja robi**. Czytaj pliki obszarów dotyczących bieżącego kroku.
+- `docs/plans/E?.?.md` — plan bieżącego kroku.
+- `docs/knowledge/` — wiki: architektura, stos technologiczny, portale, RCN, podatki, Claude bez okna.
+- `docs/decisions/` — decyzje (ADR). Nie łam ich bez nowej decyzji.
+
+## Sposób pracy (szczegóły: docs/knowledge/dev-workflow.md)
+
+1. Każdy krok (E1.1 … E5) na osobnej gałęzi, np. `e1.2-otodom-sale`.
+2. Plan kroku w trybie planowania → zapisz jako `docs/plans/E?.?.md` wg `docs/plans/_template.md`.
+3. Implementacja z testami; testy bez sieci (fixtures w `tests/fixtures/`).
+4. Commity małe, z ID wymagań w opisie.
+5. Wymaganie okazało się złe → popraw `docs/spec/`, nie tylko kod.
+6. **Na koniec każdego kroku (obowiązkowo):** statusy wymagań w `docs/spec/`, aktualizacja `docs/knowledge/architecture.md` i `docs/knowledge/tech-stack.md`, stron tematycznych o nowe ustalenia (z datą i źródłem), surowe materiały do `docs/sources/`, nowe decyzje do `docs/decisions/`, wpis w `docs/log.md`, stan w `docs/index.md`.
+
+Każdy plik w `docs/` ma nagłówek YAML z polem `type` (Open Knowledge Format).
+
+## Konwencje
+
+- Dokumentacja po polsku; identyfikatory w kodzie, bazie, CLI i API po angielsku.
+- Scraping wg [decyzji 0005](docs/decisions/0005-zasady-scrapingu.md): bez automatycznego rozwiązywania CAPTCHA i technik ukrywania automatu.
+- Sekrety tylko w `.env` (poza repo), nigdy w logach.
+- Kody wyjścia CLI: 0 OK, 1 błąd, 2 konfiguracja, 3 niezaimplementowane.
+- Czas w bazie: naiwny UTC (`realestate.db.utcnow`).
+- Pułapki środowiska Windows: [docs/knowledge/dev-environment.md](docs/knowledge/dev-environment.md).
+
+## Commands
+
+```
+uv sync                                   # środowisko i zależności
+uv run pytest                             # testy (bez sieci)
+uv run pytest tests/test_config.py::test_missing_file   # pojedynczy test
+uv run ruff check . && uv run ruff format --check .     # lint i format
+uv run realestate --help                  # CLI (konfiguracja: --config / REALESTATE_CONFIG / ./config.yaml)
+uv run realestate config check
+uv run realestate db upgrade              # migracje
+```
+
+Nowa migracja po zmianie modeli (`src/realestate/db/models.py`): wygeneruj autogenerate przez `realestate.services.db_admin.alembic_config(url)` + `alembic.command.revision(..., autogenerate=True)` na bazie po `upgrade`, przejrzyj plik w `src/realestate/migrations/versions/`; test `test_models_match_migrations` wykrywa brak migracji.
+
+## Environment notes
+
+- Windows 11; shell is PowerShell 5.1 (Git Bash also available). Docelowo serwer Linux (Docker Compose).
+- Pliki tekstowe zapisuj jako UTF-8 (PowerShell `>` tworzy UTF-16 — tak powstał pierwotny README, już przekonwertowany). Skrypty `.ps1` z polskimi znakami: UTF-8 z BOM.

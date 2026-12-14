@@ -1,0 +1,103 @@
+# Konfiguracja RealEstate — skopiuj do config.yaml.
+# Opis kluczy: docs/spec/config.md. Sekrety NIE tutaj, tylko w .env.
+
+paths:
+  db_path: data/realestate.db
+  log_dir: logs
+  browser_profile_dir: browser-profile
+  criteria_dir: criteria
+
+search_profiles:
+  - name: warszawa-sprzedaz-2-3-pokoje
+    portals: [otodom]
+    transaction: sale
+    city: Warszawa
+    districts: [Mokotów, Wola, Ochota]
+    price_max: 900000
+    price_m2_max: 18000
+    area_min: 35
+    area_max: 70
+    rooms_min: 2
+    rooms_max: 3
+    max_age_days: 14
+    max_pages: 5
+    enabled: true
+  - name: warszawa-najem
+    portals: [otodom]
+    transaction: rent
+    city: Warszawa
+    districts: []          # pusta lista = całe miasto
+    max_pages: 20
+    enabled: true
+
+costs:
+  renovation_per_m2:
+    full: 3000
+    partial: 1200
+    ready: 0
+    developer: 2500
+  furnishing:
+    fixed: 30000
+    per_m2: 300
+  broker_fee_default_pct: 1.5
+  broker_fee_vat_pct: 23
+  pcc_pct: 2
+  notary_pct: 1.5
+
+income:
+  vacancy_weeks: 1
+  rental_tax_pct: 8.5
+
+loan:
+  down_payment_pct: 20
+  interest_pct: 7.0
+  years: 25
+
+rental_match:
+  radius_m: 1000
+  area_tolerance_pct: 20
+  rooms_tolerance: 1
+  min_samples: 3
+
+rental:
+  inactive_after_days: 7
+  history_days: 90
+
+listing_inactive_after_days: 7
+
+opportunity:
+  discount_threshold_pct: 10
+
+rcn:
+  teryt: ["1465"]
+  radius_steps_m: [500, 1000]
+  months: 24
+  area_tolerance_pct: 30
+  min_samples: 5
+
+scan:
+  delay_s: [2, 5]
+  fetch_phones: true
+
+llm:
+  provider: claude_cli          # claude_cli | anthropic_api | google
+  fallback_provider: null
+  max_per_run: 100
+
+geocode:
+  min_interval_s: 1
+  user_agent: realestate-personal-tool
+
+ui:
+  new_badge_days: 3
+
+report:
+  top_n: 10
+  recipients: []
+  criteria_files: []
+  send_empty: true
+
+backup:
+  dir: backups
+  keep_daily: 14
+  keep_monthly: 6

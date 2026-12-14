@@ -1,0 +1,72 @@
+---
+type: spec
+title: Model danych
+area: DATA
+updated: 2026-12-14
+---
+
+# Model danych
+
+Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe późniejsze przejście na PostgreSQL bez zmian w kodzie). Nazwy po angielsku.
+
+## Encje (zarys — szczegóły ustala plan E1.1)
+
+| Encja | Najważniejsze pola |
+|---|---|
+| `search_profile` | name, portal(e), transaction (sale/rent), city, districts[], price_min/max, price_m2_min/max, area_min/max, rooms_min/max, max_age_days, max_pages, enabled — źródło: plik konfiguracji |
+| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at |
+| `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone, is_business, raw_snapshot_ref |
+| `price_history` | listing_id, observed_at, price |
+| `property_override` | property_id, field, value, created_at — ręczne nadpisania |
+| `merge_candidate` | property_a, property_b, score, reasons[], group_color, state (open/merged/dismissed) |
+| `rental` | id, portal, portal_id, url, published_at, first_seen_at, last_seen_at, active, rent, admin_fee, heating_fee, area_m2, rooms, street, district, lat, lon, ignored (global) |
+| `property_rental` | property_id, rental_id, distance_m, auto (bool), excluded (bool), manual (bool) — relacja wiele-do-wielu |
+| `analysis` | property_id, computed_at, inputs (JSON), total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, discount_vs_rcn_pct, rcn_sample_size, is_opportunity |
+| `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |
+| `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool) |
+| `geocode_cache` | query, lat, lon, precision, created_at |
+| `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[] |
+| `job_lock` | kind, holder_run_id, acquired_at |
+| `report_sent` | sent_at, criteria_files[], recipients[], success |
+
+## Wymagania
+
+### DATA-01 — Nieruchomość i ogłoszenia
+Jedna nieruchomość ma wiele ogłoszeń (różne portale, ponowne wystawienia). Analiza, nadpisania, status, notatki i dopasowania najmu należą do nieruchomości; cena, link, portal i dane kontaktowe — do ogłoszenia. Bieżąca cena nieruchomości = najniższa cena aktywnego ogłoszenia.
+- Akceptacja: test — dwa ogłoszenia scalone w jedną nieruchomość; analiza liczona raz, z niższą ceną.
+- Etap: E1.1 · Status: done
+
+### DATA-02 — Nadpisania ręczne
+Edycja pola na ekranie zapisuje `property_override`. Wartość efektywna = nadpisanie, jeśli istnieje, w przeciwnym razie wartość ze skanu/LLM. Skan i LLM nigdy nie zmieniają nadpisań. Interfejs oznacza wartości pochodzące z nadpisań i pozwala je usunąć.
+- Akceptacja: test — po nadpisaniu `renovation` i ponownej analizie LLM wartość efektywna pozostaje ręczna.
+- Etap: E1.1 (model), E1.7 (UI) · Status: in-progress (model i usługa: E1.1; UI: E1.7)
+
+### DATA-03 — Historia cen
+Każda zmiana ceny ogłoszenia zapisuje wpis w `price_history`. Spadek ceny powoduje ponowne przeliczenie analizy i oznaczenie „obniżka” dla raportu.
+- Akceptacja: test — skan z niższą ceną tworzy wpis historii i nową analizę.
+- Etap: E1.2 · Status: planned
+
+### DATA-04 — Aktywność ogłoszeń sprzedaży
+Ogłoszenie widziane w skanie: `last_seen_at = teraz`, `active = true`. Ogłoszenie niewidziane przez `listing_inactive_after_days` (domyślnie 7) dni: `active = false`. Nieruchomość jest aktywna, gdy ma co najmniej jedno aktywne ogłoszenie. Dane nigdy nie są usuwane.
+- Akceptacja: test z podstawionym czasem.
+- Etap: E1.2 · Status: planned
+
+### DATA-05 — Statusy i notatki
+Nieruchomość ma status nadawany ręcznie: `new`, `watched`, `contact`, `rejected`, oraz pole notatek. Odrzucone są domyślnie ukryte w widokach i raportach.
+- Akceptacja: filtr domyślny listy nie zwraca `rejected`.
+- Etap: E1.6 · Status: planned
+
+### DATA-06 — „Nowa” nieruchomość
+Nieruchomość jest „nowa w raporcie”, gdy `first_seen_at` > data ostatniego udanego `report_sent`. W UI plakietka „nowa” przez `new_badge_days` (domyślnie 3) dni od `first_seen_at`.
+- Akceptacja: test obu reguł.
+- Etap: E1.6 (plakietka), E2 (raport) · Status: planned
+
+### DATA-07 — Kandydaci do scalenia
+Po każdym skanie system wyszukuje pary nieruchomości będące prawdopodobnie tym samym mieszkaniem i zapisuje `merge_candidate` z powodami. Kryteria (konfigurowalne): ten sam telefon **lub** ta sama nazwa biura/agenta, oraz metraż ±0,5 m², cena ±3 %, ta sama liczba pokoi i piętro, odległość ≤ 150 m. Grupy kandydatów mają wspólny kolor w UI. **Scalenie zawsze wymaga ręcznego zatwierdzenia**; możliwe też „rozdziel” i „to nie duplikat”.
+- Akceptacja: test — dwie nieruchomości spełniające kryteria tworzą kandydata z listą powodów; bez zatwierdzenia nie są scalane.
+- Etap: E3 · Status: planned
+
+### DATA-08 — Migracje
+Każda zmiana schematu ma migrację Alembic; baza jest tworzona i aktualizowana wyłącznie przez migracje.
+- Akceptacja: `alembic upgrade head` na pustej bazie daje aktualny schemat.
+- Etap: E1.1 · Status: done

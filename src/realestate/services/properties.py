@@ -1,0 +1,89 @@
+"""Nieruchomości: wartości efektywne z nadpisaniami (DATA-02) i bieżąca cena (DATA-01)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from realestate.db.models import Property, PropertyOverride
+
+# Pola wejściowe analizy, które użytkownik może nadpisać ręcznie.
+OVERRIDABLE_FIELDS: frozenset[str] = frozenset(
+    {
+        "title",
+        "street",
+        "building_no",
+        "district",
+        "city",
+        "lat",
+        "lon",
+        "area_m2",
+        "rooms",
+        "floor",
+        "floors_total",
+        "market",
+        "renovation",
+        "furnished",
+        "broker",
+        "broker_fee_pct",
+        "monthly_admin_fee",
+        "key_money",
+        "utilities_desc",
+        # wartości liczone, które także można nadpisać
+        "price",
+        "monthly_rent_estimate",
+    }
+)
+
+_MISSING = object()
+
+
+def _check_field(field: str) -> None:
+    if field not in OVERRIDABLE_FIELDS:
+        raise ValueError(f"Pole {field!r} nie może być nadpisane")
+
+
+def get_override(prop: Property, field: str) -> Any:
+    for o in prop.overrides:
+        if o.field == field:
+            return o.value
+    return _MISSING
+
+
+def has_override(prop: Property, field: str) -> bool:
+    return get_override(prop, field) is not _MISSING
+
+
+def current_price(prop: Property) -> float | None:
+    """Najniższa cena aktywnego ogłoszenia (DATA-01)."""
+    prices = [lst.price for lst in prop.listings if lst.active and lst.price is not None]
+    return min(prices) if prices else None
+
+
+def effective_value(prop: Property, field: str) -> Any:
+    """Nadpisanie ręczne, jeśli istnieje; w przeciwnym razie wartość ze skanu/LLM."""
+    _check_field(field)
+    ov = get_override(prop, field)
+    if ov is not _MISSING:
+        return ov
+    if field == "price":
+        return current_price(prop)
+    return getattr(prop, field, None)
+
+
+def set_override(session: Session, prop: Property, field: str, value: Any) -> None:
+    _check_field(field)
+    for o in prop.overrides:
+        if o.field == field:
+            o.value = value
+            break
+    else:
+        prop.overrides.append(PropertyOverride(field=field, value=value))
+    session.flush()
+
+
+def clear_override(session: Session, prop: Property, field: str) -> None:
+    _check_field(field)
+    prop.overrides[:] = [o for o in prop.overrides if o.field != field]
+    session.flush()

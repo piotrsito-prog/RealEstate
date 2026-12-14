@@ -1,0 +1,366 @@
+"""Model danych (docs/spec/data-model.md). Czas zawsze UTC (naiwny)."""
+
+from __future__ import annotations
+
+import enum
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .base import Base, utcnow
+
+
+def _enum(cls: type[enum.Enum], name: str) -> Enum:
+    """Enum przechowywany jako tekst z ograniczeniem CHECK (przenośne SQLite/PostgreSQL)."""
+    return Enum(
+        cls,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        values_callable=lambda e: [m.value for m in e],
+        length=20,
+    )
+
+
+class Market(enum.StrEnum):
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+
+
+class Renovation(enum.StrEnum):
+    FULL = "full"
+    PARTIAL = "partial"
+    READY = "ready"
+    DEVELOPER = "developer"
+
+
+class PropertyStatus(enum.StrEnum):
+    NEW = "new"
+    WATCHED = "watched"
+    CONTACT = "contact"
+    REJECTED = "rejected"
+
+
+class AnalysisState(enum.StrEnum):
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class GeoPrecision(enum.StrEnum):
+    BUILDING = "building"
+    STREET = "street"
+    DISTRICT = "district"
+
+
+class MergeState(enum.StrEnum):
+    OPEN = "open"
+    MERGED = "merged"
+    DISMISSED = "dismissed"
+
+
+class JobKind(enum.StrEnum):
+    SCAN = "scan"
+    ANALYZE = "analyze"
+    RECALC = "recalc"
+    RCN_SYNC = "rcn-sync"
+    REPORT = "report"
+    RUN = "run"
+    BACKUP = "backup"
+
+
+class JobTrigger(enum.StrEnum):
+    CLI = "cli"
+    CRON = "cron"
+    WEB = "web"
+
+
+class JobState(enum.StrEnum):
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+class Property(Base):
+    """Fizyczne mieszkanie; ma jedno lub wiele ogłoszeń (DATA-01)."""
+
+    __tablename__ = "property"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str | None] = mapped_column(String(500))
+    street: Mapped[str | None] = mapped_column(String(200))
+    building_no: Mapped[str | None] = mapped_column(String(20))
+    district: Mapped[str | None] = mapped_column(String(100), index=True)
+    city: Mapped[str | None] = mapped_column(String(100))
+    lat: Mapped[float | None] = mapped_column(Float)
+    lon: Mapped[float | None] = mapped_column(Float)
+    geo_precision: Mapped[GeoPrecision | None] = mapped_column(_enum(GeoPrecision, "geo_precision"))
+    area_m2: Mapped[float | None] = mapped_column(Float)
+    rooms: Mapped[int | None] = mapped_column(Integer)
+    floor: Mapped[int | None] = mapped_column(Integer)
+    floors_total: Mapped[int | None] = mapped_column(Integer)
+    market: Mapped[Market | None] = mapped_column(_enum(Market, "market"))
+    renovation: Mapped[Renovation | None] = mapped_column(_enum(Renovation, "renovation"))
+    furnished: Mapped[bool | None] = mapped_column(Boolean)
+    broker: Mapped[bool | None] = mapped_column(Boolean)
+    broker_fee_pct: Mapped[float | None] = mapped_column(Float)
+    monthly_admin_fee: Mapped[float | None] = mapped_column(Float)
+    key_money: Mapped[float | None] = mapped_column(Float)
+    utilities_desc: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[PropertyStatus] = mapped_column(
+        _enum(PropertyStatus, "property_status"), default=PropertyStatus.NEW
+    )
+    notes: Mapped[str | None] = mapped_column(Text)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    analysis_state: Mapped[AnalysisState] = mapped_column(
+        _enum(AnalysisState, "analysis_state"), default=AnalysisState.PENDING, index=True
+    )
+    analyzed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    listings: Mapped[list[Listing]] = relationship(back_populates="property")
+    overrides: Mapped[list[PropertyOverride]] = relationship(
+        back_populates="property", cascade="all, delete-orphan"
+    )
+    rental_links: Mapped[list[PropertyRental]] = relationship(
+        back_populates="property", cascade="all, delete-orphan"
+    )
+    analyses: Mapped[list[Analysis]] = relationship(
+        back_populates="property", cascade="all, delete-orphan"
+    )
+
+
+class Listing(Base):
+    """Ogłoszenie sprzedaży na portalu."""
+
+    __tablename__ = "listing"
+    __table_args__ = (UniqueConstraint("portal", "portal_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), index=True)
+    portal: Mapped[str] = mapped_column(String(30))
+    portal_id: Mapped[str] = mapped_column(String(100))
+    url: Mapped[str] = mapped_column(String(1000))
+    title: Mapped[str | None] = mapped_column(String(500))
+    price: Mapped[float | None] = mapped_column(Float)
+    price_m2: Mapped[float | None] = mapped_column(Float)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    agency_name: Mapped[str | None] = mapped_column(String(200))
+    agent_name: Mapped[str | None] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    is_business: Mapped[bool | None] = mapped_column(Boolean)
+    raw_snapshot_ref: Mapped[str | None] = mapped_column(String(500))
+
+    property: Mapped[Property] = relationship(back_populates="listings")
+    price_history: Mapped[list[PriceHistory]] = relationship(
+        back_populates="listing", cascade="all, delete-orphan"
+    )
+
+
+class PriceHistory(Base):
+    __tablename__ = "price_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listing.id"), index=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    price: Mapped[float] = mapped_column(Float)
+
+    listing: Mapped[Listing] = relationship(back_populates="price_history")
+
+
+class PropertyOverride(Base):
+    """Ręczne nadpisanie pola nieruchomości (DATA-02). Wartość jako JSON (zachowuje typ)."""
+
+    __tablename__ = "property_override"
+    __table_args__ = (UniqueConstraint("property_id", "field"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    field: Mapped[str] = mapped_column(String(50))
+    value: Mapped[Any] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    property: Mapped[Property] = relationship(back_populates="overrides")
+
+
+class MergeCandidate(Base):
+    __tablename__ = "merge_candidate"
+    __table_args__ = (UniqueConstraint("property_a_id", "property_b_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    property_a_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    property_b_id: Mapped[int] = mapped_column(ForeignKey("property.id"))
+    score: Mapped[float] = mapped_column(Float)
+    reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
+    group_color: Mapped[str | None] = mapped_column(String(20))
+    state: Mapped[MergeState] = mapped_column(
+        _enum(MergeState, "merge_state"), default=MergeState.OPEN
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Rental(Base):
+    """Oferta najmu (zbierana zbiorczo, RENT-01)."""
+
+    __tablename__ = "rental"
+    __table_args__ = (UniqueConstraint("portal", "portal_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    portal: Mapped[str] = mapped_column(String(30))
+    portal_id: Mapped[str] = mapped_column(String(100))
+    url: Mapped[str] = mapped_column(String(1000))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    rent: Mapped[float | None] = mapped_column(Float)
+    admin_fee: Mapped[float | None] = mapped_column(Float)
+    heating_fee: Mapped[float | None] = mapped_column(Float)
+    area_m2: Mapped[float | None] = mapped_column(Float)
+    rooms: Mapped[int | None] = mapped_column(Integer)
+    street: Mapped[str | None] = mapped_column(String(200))
+    district: Mapped[str | None] = mapped_column(String(100))
+    lat: Mapped[float | None] = mapped_column(Float)
+    lon: Mapped[float | None] = mapped_column(Float)
+    ignored: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    property_links: Mapped[list[PropertyRental]] = relationship(back_populates="rental")
+
+
+class PropertyRental(Base):
+    """Powiązanie nieruchomość ↔ oferta najmu (wiele-do-wielu, RENT-03/05)."""
+
+    __tablename__ = "property_rental"
+
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), primary_key=True)
+    rental_id: Mapped[int] = mapped_column(ForeignKey("rental.id"), primary_key=True)
+    distance_m: Mapped[float | None] = mapped_column(Float)
+    auto: Mapped[bool] = mapped_column(Boolean, default=True)
+    excluded: Mapped[bool] = mapped_column(Boolean, default=False)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    property: Mapped[Property] = relationship(back_populates="rental_links")
+    rental: Mapped[Rental] = relationship(back_populates="property_links")
+
+
+class Analysis(Base):
+    """Wynik analizy opłacalności (CALC). Najnowszy wpis = bieżący."""
+
+    __tablename__ = "analysis"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), index=True)
+    computed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    inputs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    total_investment: Mapped[float | None] = mapped_column(Float)
+    annual_rent_gross: Mapped[float | None] = mapped_column(Float)
+    annual_rent_net: Mapped[float | None] = mapped_column(Float)
+    roi_pct: Mapped[float | None] = mapped_column(Float)
+    loan_amount: Mapped[float | None] = mapped_column(Float)
+    loan_monthly_payment: Mapped[float | None] = mapped_column(Float)
+    annual_cash_flow: Mapped[float | None] = mapped_column(Float)
+    cash_on_cash_pct: Mapped[float | None] = mapped_column(Float)
+    rent_sample_size: Mapped[int | None] = mapped_column(Integer)
+    low_data: Mapped[bool] = mapped_column(Boolean, default=False)
+    discount_vs_offers_pct: Mapped[float | None] = mapped_column(Float)
+    discount_vs_rcn_pct: Mapped[float | None] = mapped_column(Float)
+    rcn_sample_size: Mapped[int | None] = mapped_column(Integer)
+    is_opportunity: Mapped[bool] = mapped_column(Boolean, default=False)
+    opportunity_source: Mapped[str | None] = mapped_column(String(20))
+
+    property: Mapped[Property] = relationship(back_populates="analyses")
+
+
+class RcnTransaction(Base):
+    """Transakcja z Rejestru Cen Nieruchomości (RCN-01/02)."""
+
+    __tablename__ = "rcn_transaction"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    teryt: Mapped[str] = mapped_column(String(10), index=True)
+    deed_date: Mapped[date | None] = mapped_column(Date, index=True)
+    price_gross: Mapped[float | None] = mapped_column(Float)
+    unit_price_gross: Mapped[float | None] = mapped_column(Float)
+    area_m2: Mapped[float | None] = mapped_column(Float)
+    rooms: Mapped[int | None] = mapped_column(Integer)
+    floor: Mapped[int | None] = mapped_column(Integer)
+    market: Mapped[Market | None] = mapped_column(_enum(Market, "rcn_market"))
+    share: Mapped[float | None] = mapped_column(Float)
+    street: Mapped[str | None] = mapped_column(String(200))
+    building_no: Mapped[str | None] = mapped_column(String(20))
+    lat: Mapped[float | None] = mapped_column(Float)
+    lon: Mapped[float | None] = mapped_column(Float)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    first_fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class LlmResult(Base):
+    __tablename__ = "llm_result"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(30))
+    model: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    raw_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    valid: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class GeocodeCache(Base):
+    __tablename__ = "geocode_cache"
+
+    query: Mapped[str] = mapped_column(String(500), primary_key=True)
+    lat: Mapped[float | None] = mapped_column(Float)
+    lon: Mapped[float | None] = mapped_column(Float)
+    precision: Mapped[GeoPrecision | None] = mapped_column(_enum(GeoPrecision, "cache_precision"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class JobRun(Base):
+    __tablename__ = "job_run"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[JobKind] = mapped_column(_enum(JobKind, "job_kind"), index=True)
+    trigger: Mapped[JobTrigger] = mapped_column(_enum(JobTrigger, "job_trigger"))
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    state: Mapped[JobState] = mapped_column(_enum(JobState, "job_state"), default=JobState.RUNNING)
+    progress: Mapped[float] = mapped_column(Float, default=0.0)
+    log: Mapped[str] = mapped_column(Text, default="")
+    errors: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+
+class JobLock(Base):
+    __tablename__ = "job_lock"
+
+    kind: Mapped[JobKind] = mapped_column(_enum(JobKind, "lock_kind"), primary_key=True)
+    holder_run_id: Mapped[int] = mapped_column(ForeignKey("job_run.id"))
+    acquired_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ReportSent(Base):
+    __tablename__ = "report_sent"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    criteria_files: Mapped[list[str]] = mapped_column(JSON, default=list)
+    recipients: Mapped[list[str]] = mapped_column(JSON, default=list)
+    success: Mapped[bool] = mapped_column(Boolean, default=True)
