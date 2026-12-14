@@ -43,7 +43,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | **done** — [plan](plans/E1.2.md) |
 | E1.3 | Skan najmu Otodom, geokodowanie Nominatim, reguły aktywności | **done** — [plan](plans/E1.3.md) |
 | E1.4 | Analiza ogłoszeń przez LLM (`claude -p`, interfejs dostawców) | **done** — [plan](plans/E1.4.md) |
-| E1.5 | Dopasowanie najmu, ROI, scenariusz kredytowy, rabat vs mediana ofert, okazje | planned |
+| E1.5 | Dopasowanie najmu, ROI, scenariusz kredytowy, rabat vs mediana ofert, okazje | **done** — [plan](plans/E1.5.md) |
 | E1.6 | WWW: lista, filtry, sortowanie, zapisane kryteria, statusy | planned |
 | E1.7 | WWW: szczegóły, edycja, wykluczenia, przeliczanie, uruchamianie zadań | planned |
 | E2 | Raport e-mail, Rejestr Cen Nieruchomości | planned |

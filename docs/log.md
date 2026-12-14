@@ -7,6 +7,13 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-14 — E1.5 dopasowanie najmu i opłacalność (done)
+- Zrealizowano [E1.5](plans/E1.5.md): `services/calc.py`, `matching.py`, `recalc.py`, komendy `recalc` i `run` (bez raportu), przeliczanie po `scan`/`analyze`, migracja `0005` (rozbicie kosztów w `analysis`); 218 testów.
+- Statusy: done — RENT-03, RENT-04, CALC-01, CALC-02, CALC-03, CALC-05, CALC-06; in-progress — CALC-04 (E5), CALC-07 (RCN: E2), CALC-08 (edycja: E1.7, RCN: E2), DATA-03 („obniżka”: E2), GEO-02 (edycja: E1.7), CLI-01.
+- Spec: CALC-01 (założenia), CALC-06 (min. próba), CALC-08 (jedna bieżąca analiza), CLI-01 (`recalc` bez opcji = wszystkie, `run` mimo błędów); `config.md` — `opportunity.min_offer_samples`; `data-model.md` — kolumny `analysis`.
+- Wiki: `costs-and-taxes.md` (założenia, ograniczenie rabatu vs oferty), `dev-environment.md` (cp1250), `architecture.md`, `tech-stack.md`; źródło `sources/recalc-check-2026-12-14.md`.
+- Weryfikacja: `recalc --all` na bazie testowej, ręczne przeliczenie jednej nieruchomości zgodne co do grosza; poprawiony błąd kodowania konsoli (U+2212).
+
 ## 2026-12-14 — E1.4 analiza LLM (done)
 - Zrealizowano [E1.4](plans/E1.4.md): pakiet `llm/` (interfejs, schemat `ListingFacts`, `claude_cli`), `services/analyze.py` (kolejka, przełączanie dostawców, geokodowanie nieruchomości), komenda `analyze`, migracja `0004` (`llm_result.attempts/error`, `property.geocoded_at`); 189 testów.
 - Statusy: done — LLM-02, LLM-03, LLM-05, GEO-01; in-progress — LLM-01 (`anthropic_api`/`google`: E4), LLM-04 (historia/raport/serwer), GEO-02, CLI-01.

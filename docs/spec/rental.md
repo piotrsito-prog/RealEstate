@@ -28,12 +28,12 @@ Oferta widziana w ostatnim skanie: aktywna. Niewidziana przez `rental.inactive_a
 ### RENT-03 — Dopasowanie do nieruchomości
 Dla nieruchomości z ustalonymi współrzędnymi system wiąże (`property_rental`, `auto = true`) oferty najmu spełniające: odległość ≤ `radius_m` (1000), metraż ±`area_tolerance_pct` (20 %), liczba pokoi ±`rooms_tolerance` (1), lokalizacja z precyzją `building` lub `street`, nieignorowane globalnie, liczące się do średniej (RENT-02). Dopasowania są odświeżane po każdym skanie najmu i po zmianie danych nieruchomości.
 - Akceptacja: test z syntetycznymi współrzędnymi — oferta 900 m dalej jest dopasowana, 1100 m nie.
-- Etap: E1.5 · Status: planned
+- Etap: E1.5 · Status: done (2026-12-14; nieznany metraż oferty — nie pasuje, nieznane pokoje — nie odrzucają; odświeżanie przy każdym `recalc`)
 
 ### RENT-04 — Szacowany najem
 Szacowany miesięczny najem nieruchomości = **mediana** cen najmu (bez czynszu administracyjnego) dopasowanych, niewykluczonych ofert. Gdy próbka < `min_samples` (3), analiza ma flagę „mało danych” (nadal jest liczona, jeśli próbka > 0). Wartość można nadpisać ręcznie (DATA-02).
 - Akceptacja: test — mediana z [3000, 3400, 3500, 9000] = 3450; próbka 2 → `low_data = true`.
-- Etap: E1.5 · Status: planned
+- Etap: E1.5 · Status: done (2026-12-14; nadpisanie `monthly_rent_estimate`)
 
 ### RENT-05 — Wykluczanie ofert najmu
 Na ekranie edycji nieruchomości użytkownik może:

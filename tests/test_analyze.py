@@ -134,7 +134,7 @@ def test_auth_error_switches_to_fallback(session, cfg):
     backup = FakeProvider(FACTS)
     r = analyze(session, cfg, [main, backup], now=NOW)
     assert r.analyzed == 2 and len(main.calls) == 1 and len(backup.calls) == 2
-    assert r.provider_switches == ["claude_cli → fake"]
+    assert r.provider_switches == ["claude_cli -> fake"]
     assert any("401" in e for e in r.errors)
     assert {x.provider for x in session.scalars(select(LlmResult))} == {"fake"}
 

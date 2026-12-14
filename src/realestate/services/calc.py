@@ -1,0 +1,162 @@
+"""Obliczenia opłacalności — czyste funkcje bez bazy (CALC-01..05, CALC-07, RENT-04).
+
+Wzory: docs/spec/analysis.md. Kwoty w zł bez zaokrągleń; wskaźniki w procentach.
+"""
+
+from __future__ import annotations
+
+import statistics
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from realestate.config import AppConfig
+
+# założenia (flaga „założenie”)
+A_RENOVATION = "renovation_unknown_partial"
+A_FURNISHED = "furnished_unknown_unfurnished"
+A_MARKET = "market_unknown_secondary"
+A_BROKER = "broker_unknown_default_fee"
+A_NO_LOCATION = "no_location"
+A_NO_RENT = "no_rent_data"
+
+
+@dataclass
+class CalcInputs:
+    price: float
+    area_m2: float
+    market: str | None = None  # primary / secondary
+    renovation: str | None = None  # full / partial / ready / developer
+    furnished: bool | None = None
+    broker: bool | None = None
+    broker_fee_pct: float | None = None
+    monthly_rent: float | None = None
+
+
+@dataclass
+class CalcResult:
+    renovation_cost: float
+    broker_cost: float
+    pcc_cost: float
+    notary_cost: float
+    furnishing_cost: float
+    total_investment: float
+    loan_amount: float
+    loan_monthly_payment: float
+    own_funds: float
+    annual_rent_gross: float | None = None
+    rental_tax: float | None = None
+    annual_rent_net: float | None = None
+    roi_pct: float | None = None
+    annual_cash_flow: float | None = None
+    cash_on_cash_pct: float | None = None
+    assumptions: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def median(values: Iterable[float]) -> float | None:
+    vals = [v for v in values if v is not None]
+    return statistics.median(vals) if vals else None
+
+
+def loan_payment(principal: float, annual_pct: float, years: int) -> float:
+    """Rata równa: kredyt × r / (1 − (1 + r)^−n), r = oprocentowanie/12, n = lata × 12."""
+    n = years * 12
+    r = annual_pct / 100 / 12
+    if principal <= 0:
+        return 0.0
+    if r == 0:
+        return principal / n
+    return principal * r / (1 - (1 + r) ** -n)
+
+
+def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
+    c, inc, loan = cfg.costs, cfg.income, cfg.loan
+    assumptions: list[str] = []
+
+    renovation = inp.renovation
+    if renovation is None:
+        renovation = "partial"
+        assumptions.append(A_RENOVATION)
+    renovation_cost = inp.area_m2 * getattr(c.renovation_per_m2, renovation)
+
+    if inp.broker is False:
+        fee_pct = 0.0
+    elif inp.broker_fee_pct is not None:
+        fee_pct = inp.broker_fee_pct  # z ogłoszenia — kwota końcowa
+    else:
+        fee_pct = c.broker_fee_default_pct * (1 + c.broker_fee_vat_pct / 100)
+        if inp.broker is None:
+            assumptions.append(A_BROKER)
+    broker_cost = inp.price * fee_pct / 100
+
+    market = inp.market
+    if market is None:
+        market = "secondary"
+        assumptions.append(A_MARKET)
+    pcc_cost = inp.price * c.pcc_pct / 100 if market == "secondary" else 0.0
+    notary_cost = inp.price * c.notary_pct / 100
+
+    furnished = inp.furnished
+    if furnished is None:
+        furnished = False
+        assumptions.append(A_FURNISHED)
+    furnishing_cost = 0.0 if furnished else c.furnishing.fixed + c.furnishing.per_m2 * inp.area_m2
+
+    total = inp.price + renovation_cost + broker_cost + pcc_cost + notary_cost + furnishing_cost
+    loan_amount = inp.price * (1 - loan.down_payment_pct / 100)
+    payment = loan_payment(loan_amount, loan.interest_pct, loan.years)
+    own_funds = total - loan_amount
+
+    res = CalcResult(
+        renovation_cost=renovation_cost,
+        broker_cost=broker_cost,
+        pcc_cost=pcc_cost,
+        notary_cost=notary_cost,
+        furnishing_cost=furnishing_cost,
+        total_investment=total,
+        loan_amount=loan_amount,
+        loan_monthly_payment=payment,
+        own_funds=own_funds,
+        assumptions=assumptions,
+    )
+    if inp.monthly_rent is not None:
+        gross = inp.monthly_rent * 12 * (52 - inc.vacancy_weeks) / 52
+        tax = gross * inc.rental_tax_pct / 100
+        net = gross - tax
+        res.annual_rent_gross = gross
+        res.rental_tax = tax
+        res.annual_rent_net = net
+        res.roi_pct = net / total * 100 if total else None
+        res.annual_cash_flow = net - 12 * payment
+        res.cash_on_cash_pct = res.annual_cash_flow / own_funds * 100 if own_funds > 0 else None
+    return res
+
+
+def discount_pct(price_m2: float | None, median_m2: float | None) -> float | None:
+    """Rabat względem mediany (CALC-06): 1 − cena_m2 / mediana, w procentach."""
+    if price_m2 is None or not median_m2:
+        return None
+    return (1 - price_m2 / median_m2) * 100
+
+
+def opportunity(
+    discount_vs_offers_pct: float | None,
+    discount_vs_rcn_pct: float | None,
+    rcn_sample_size: int | None,
+    cfg: AppConfig,
+) -> tuple[bool, str | None]:
+    """CALC-07: rabat RCN, gdy próba RCN ≥ rcn.min_samples, inaczej rabat vs oferty."""
+    if (
+        discount_vs_rcn_pct is not None
+        and rcn_sample_size is not None
+        and rcn_sample_size >= cfg.rcn.min_samples
+    ):
+        disc, source = discount_vs_rcn_pct, "rcn"
+    elif discount_vs_offers_pct is not None:
+        disc, source = discount_vs_offers_pct, "offers"
+    else:
+        return False, None
+    return disc >= cfg.opportunity.discount_threshold_pct, source
