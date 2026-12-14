@@ -163,32 +163,35 @@ def backup() -> None:
     typer.echo(f"Kopia: {res.created} (usunięto starych: {len(res.removed)})")
 
 
-@app.command()
-def scan(
-    profile: Annotated[str | None, typer.Option(help="Tylko ten profil.")] = None,
-) -> None:
-    """Skan ofert sprzedaży i najmu wg profili; lokalizacja ofert najmu."""
-    cfg = _load()
+# --- kroki przebiegu (wspólne dla komend i `run`) --------------------------------
+
+
+def _session(cfg: AppConfig):
+    """Silnik i fabryka sesji po migracjach."""
     from realestate.db.session import engine_for, session_factory
     from realestate.services import db_admin
-    from realestate.services.scan import UnknownProfile
+
+    engine = engine_for(cfg)
+    db_admin.upgrade(cfg.db_url)
+    return engine, session_factory(engine)
+
+
+def _print_errors(errors: list[str]) -> None:
+    if errors:
+        typer.echo(f"Błędy ({len(errors)}):", err=True)
+        for e in errors:
+            typer.echo(f"  {e}", err=True)
+
+
+def _scan_step(session, cfg: AppConfig, profile: str | None):
     from realestate.services.scan import scan as do_scan
 
     fetcher = make_fetcher(cfg)
     geocoder = make_geocoder(cfg)
-    engine = engine_for(cfg)
     try:
-        db_admin.upgrade(cfg.db_url)
-        with session_factory(engine)() as session:
-            res = do_scan(session, cfg, fetcher, profile=profile, geocoder=geocoder)
-    except UnknownProfile as e:
-        typer.echo(str(e), err=True)
-        raise typer.Exit(EXIT_CONFIG) from e
-    except Exception as e:
-        _fail(e)
+        res = do_scan(session, cfg, fetcher, profile=profile, geocoder=geocoder)
     finally:
         _close(fetcher, geocoder)
-        engine.dispose()
     typer.echo(
         f"Strony wyników: {res.pages}\n"
         f"Nowe ogłoszenia: {res.new}\n"
@@ -208,10 +211,85 @@ def scan(
         )
     for s in res.skipped_profiles:
         typer.echo(f"Pominięto: {s}")
-    if res.errors:
-        typer.echo(f"Błędy ({len(res.errors)}):", err=True)
-        for e in res.errors:
-            typer.echo(f"  {e}", err=True)
+    _print_errors(res.errors)
+    return res
+
+
+def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force: bool = False):
+    from realestate.llm.claude_cli import token_expiry_warning
+    from realestate.services.analyze import analyze as do_analyze
+
+    created = load_secrets(cfg.base_dir / ".env").claude_token_created
+    warning = token_expiry_warning(created, _today())
+    if warning:
+        typer.echo(f"Uwaga: {warning}", err=True)
+    providers = make_llm_providers(cfg)
+    geocoder = make_geocoder(cfg)
+    try:
+        res = do_analyze(session, cfg, providers, geocoder, property_id=property_id, force=force)
+    finally:
+        _close(geocoder)
+    typer.echo(
+        f"Przeanalizowane: {res.analyzed}\n"
+        f"Odpowiedź niepoprawna (do ręcznego uzupełnienia): {res.failed}\n"
+        f"W kolejce: {res.pending} (czekają na szczegóły ze skanu: {res.waiting_for_details})\n"
+        f"Zlokalizowane: {res.geocoded} (zapytania Nominatim: {res.geocode_requests}, "
+        f"bez lokalizacji: {res.no_location})"
+    )
+    for sw in res.provider_switches:
+        typer.echo(f"Przełączono dostawcę LLM: {sw}")
+    _print_errors(res.errors)
+    return res
+
+
+def _recalc_step(session, cfg: AppConfig, ids=None, *, any_state: bool = False):
+    from realestate.services.recalc import recalc as do_recalc
+
+    res = do_recalc(session, cfg, ids, any_state=any_state)
+    typer.echo(
+        f"Przeliczone: {res.computed} (bez ceny/metrażu: {res.skipped}), "
+        f"okazje: {res.opportunities}, dopasowania najmu: +{res.links_added}/−{res.links_removed}"
+    )
+    _print_errors(res.errors)
+    return res
+
+
+def _ids_after_scan(res) -> list[int] | None:
+    """CALC-08: zmiana ofert najmu → wszystkie; zmiana cen → te nieruchomości."""
+    return None if res.rentals_changed else sorted(res.changed_property_ids)
+
+
+def _today():
+    from datetime import date
+
+    return date.today()
+
+
+@app.command()
+def scan(
+    profile: Annotated[str | None, typer.Option(help="Tylko ten profil.")] = None,
+) -> None:
+    """Skan ofert sprzedaży i najmu wg profili, lokalizacja najmu, przeliczenie zmienionych."""
+    cfg = _load()
+    from realestate.services.scan import UnknownProfile
+
+    ok = True
+    engine = None
+    try:
+        engine, factory = _session(cfg)
+        with factory() as session:
+            res = _scan_step(session, cfg, profile)
+            rec = _recalc_step(session, cfg, _ids_after_scan(res))
+            ok = res.ok and not rec.errors
+    except UnknownProfile as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(EXIT_CONFIG) from e
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if not ok:
         raise typer.Exit(EXIT_ERROR)
 
 
@@ -247,66 +325,64 @@ def analyze(
     property: Annotated[int | None, typer.Option("--property", help="ID nieruchomości.")] = None,
     force: Annotated[bool, typer.Option(help="Wymuś ponowną analizę (z --property).")] = False,
 ) -> None:
-    """Analiza ogłoszeń przez LLM i geokodowanie nieruchomości."""
+    """Analiza ogłoszeń przez LLM, geokodowanie i przeliczenie przeanalizowanych."""
     cfg = _load()
     if force and property is None:
         typer.echo("--force wymaga --property ID", err=True)
         raise typer.Exit(EXIT_CONFIG)
-    from realestate.db.session import engine_for, session_factory
-    from realestate.llm.claude_cli import token_expiry_warning
-    from realestate.services import db_admin
     from realestate.services.analyze import NotPending, UnknownProperty
-    from realestate.services.analyze import analyze as do_analyze
 
-    warning = token_expiry_warning(
-        load_secrets(cfg.base_dir / ".env").claude_token_created, _today()
-    )
-    if warning:
-        typer.echo(f"Uwaga: {warning}", err=True)
-    providers = make_llm_providers(cfg)
-    geocoder = make_geocoder(cfg)
-    engine = engine_for(cfg)
+    engine = None
     try:
-        db_admin.upgrade(cfg.db_url)
-        with session_factory(engine)() as session:
-            res = do_analyze(session, cfg, providers, geocoder, property_id=property, force=force)
+        engine, factory = _session(cfg)
+        with factory() as session:
+            res = _analyze_step(session, cfg, property, force)
+            rec = _recalc_step(session, cfg, sorted(res.analyzed_ids))
     except (UnknownProperty, NotPending) as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(EXIT_CONFIG) from e
     except Exception as e:
         _fail(e)
     finally:
-        _close(geocoder)
-        engine.dispose()
-    typer.echo(
-        f"Przeanalizowane: {res.analyzed}\n"
-        f"Odpowiedź niepoprawna (do ręcznego uzupełnienia): {res.failed}\n"
-        f"W kolejce: {res.pending} (czekają na szczegóły ze skanu: {res.waiting_for_details})\n"
-        f"Zlokalizowane: {res.geocoded} (zapytania Nominatim: {res.geocode_requests}, "
-        f"bez lokalizacji: {res.no_location})"
-    )
-    for sw in res.provider_switches:
-        typer.echo(f"Przełączono dostawcę LLM: {sw}")
-    if res.errors:
-        typer.echo(f"Błędy ({len(res.errors)}):", err=True)
-        for e in res.errors:
-            typer.echo(f"  {e}", err=True)
+        if engine is not None:
+            engine.dispose()
+    if res.errors or rec.errors:
         raise typer.Exit(EXIT_ERROR)
-
-
-def _today():
-    from datetime import date
-
-    return date.today()
 
 
 @app.command()
 def recalc(
     property: Annotated[int | None, typer.Option("--property", help="ID nieruchomości.")] = None,
-    all_: Annotated[bool, typer.Option("--all", help="Wszystkie nieruchomości.")] = False,
+    all_: Annotated[bool, typer.Option("--all", help="Wszystkie (domyślnie).")] = False,
 ) -> None:
-    """Przeliczenie opłacalności."""
-    _not_implemented("recalc", "E1.5")
+    """Przeliczenie opłacalności: dopasowanie najmu, ROI, kredyt, rabat, okazje."""
+    cfg = _load()
+    if property is not None and all_:
+        typer.echo("Podaj --property albo --all", err=True)
+        raise typer.Exit(EXIT_CONFIG)
+    from realestate.db.models import Property
+
+    engine = None
+    missing = False
+    try:
+        engine, factory = _session(cfg)
+        with factory() as session:
+            if property is not None and session.get(Property, property) is None:
+                missing = True
+            elif property is not None:
+                res = _recalc_step(session, cfg, [property], any_state=True)
+            else:
+                res = _recalc_step(session, cfg, None)
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if missing:
+        typer.echo(f"Brak nieruchomości {property}", err=True)
+        raise typer.Exit(EXIT_CONFIG)
+    if res.errors:
+        raise typer.Exit(EXIT_ERROR)
 
 
 @app.command("rcn-sync")
@@ -328,8 +404,37 @@ def report(
 
 @app.command()
 def run() -> None:
-    """Całość: scan → analyze → recalc → report."""
-    _not_implemented("run", "E1.5/E2")
+    """Całość: scan → analyze → recalc --all (raport — E2). Kroki wykonują się mimo błędów."""
+    cfg = _load()
+    ok = True
+    engine = None
+    try:
+        engine, factory = _session(cfg)
+        with factory() as session:
+            steps = [
+                ("scan", lambda: _scan_step(session, cfg, None)),
+                ("analyze", lambda: _analyze_step(session, cfg)),
+                ("recalc", lambda: _recalc_step(session, cfg, None)),
+            ]
+            for title, step in steps:
+                typer.echo(f"== {title} ==")
+                try:
+                    res = step()
+                except Exception as e:
+                    log.exception("krok %s", title)
+                    typer.echo(f"Błąd kroku {title}: {e}", err=True)
+                    session.rollback()
+                    ok = False
+                    continue
+                ok = ok and not res.errors
+            typer.echo("== report == pominięty — etap E2")
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if not ok:
+        raise typer.Exit(EXIT_ERROR)
 
 
 @app.command()

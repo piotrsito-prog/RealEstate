@@ -168,3 +168,84 @@ def test_analyze_token_warning(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "_today", lambda: date(2026, 12, 14))
     r = runner.invoke(app, ["--config", str(path), "analyze"])
     assert r.exit_code == 0 and "wygasa 2027-01-10" in r.output
+
+
+def _seed_for_recalc(tmp_path):
+    from realestate.config import load_config
+    from realestate.db.session import engine_for, session_factory
+    from realestate.services import db_admin
+
+    from .test_matching import make_rental
+    from .test_recalc import sale
+
+    path = write_config(tmp_path)
+    cfg = load_config(path)
+    engine = engine_for(cfg)
+    db_admin.upgrade(cfg.db_url)
+    with session_factory(engine)() as s:
+        sale(s, 1)
+        for i, rent in enumerate([3000, 3400, 3500, 9000]):
+            make_rental(s, i, rent=rent)
+        s.commit()
+    engine.dispose()
+    return path
+
+
+def test_recalc_command(tmp_path):
+    path = _seed_for_recalc(tmp_path)
+    r = runner.invoke(app, ["--config", str(path), "recalc"])
+    assert r.exit_code == 0, r.output
+    assert "Przeliczone: 1" in r.output and "dopasowania najmu: +4/−0" in r.output
+    r = runner.invoke(app, ["--config", str(path), "recalc", "--property", "1"])
+    assert r.exit_code == 0 and "Przeliczone: 1" in r.output
+    r = runner.invoke(app, ["--config", str(path), "recalc", "--property", "99"])
+    assert r.exit_code == EXIT_CONFIG
+    r = runner.invoke(app, ["--config", str(path), "recalc", "--all", "--property", "1"])
+    assert r.exit_code == EXIT_CONFIG
+
+
+def test_analyze_then_recalc(tmp_path, monkeypatch):
+    from .test_analyze import FACTS
+    from .test_llm_claude_cli import FakeProvider
+
+    path = _analyze_setup(tmp_path, monkeypatch, FakeProvider(FACTS))
+    r = runner.invoke(app, ["--config", str(path), "analyze"])
+    assert r.exit_code == 0 and "Przeliczone: 1" in r.output
+
+
+def test_run_command(tmp_path, monkeypatch):
+    from realestate import cli
+
+    from .test_analyze import FACTS
+    from .test_llm_claude_cli import FakeProvider
+    from .test_scan_rent import FakeFetcher, FakeGeocoder, rent_item
+    from .test_scan_service import item
+
+    fake = FakeFetcher([rent_item(100)], sales=[item(1), item(2)])
+    monkeypatch.setattr(cli, "make_fetcher", lambda cfg: fake)
+    monkeypatch.setattr(cli, "make_geocoder", lambda cfg: FakeGeocoder())
+    monkeypatch.setattr(cli, "make_llm_providers", lambda cfg: [FakeProvider(FACTS)])
+    r = runner.invoke(app, ["--config", str(_scan_config(tmp_path)), "run"])
+    assert r.exit_code == 0, r.output
+    for part in ["== scan ==", "Nowe ogłoszenia: 2", "== analyze ==", "Przeanalizowane: 2",
+                 "== recalc ==", "Przeliczone: 2", "report == pominięty"]:  # fmt: skip
+        assert part in r.output
+
+
+def test_run_continues_after_failed_step(tmp_path, monkeypatch):
+    from realestate import cli
+    from realestate.fetch import PortalBlocked
+    from realestate.llm import ProviderUnavailable
+
+    from .test_llm_claude_cli import FakeProvider
+    from .test_scan_rent import FakeFetcher, FakeGeocoder
+
+    fake = FakeFetcher()
+    fake.errors["/pl/wyniki/"] = PortalBlocked("otodom", "captcha")
+    monkeypatch.setattr(cli, "make_fetcher", lambda cfg: fake)
+    monkeypatch.setattr(cli, "make_geocoder", lambda cfg: FakeGeocoder())
+    monkeypatch.setattr(
+        cli, "make_llm_providers", lambda cfg: [FakeProvider(ProviderUnavailable("x"))]
+    )
+    r = runner.invoke(app, ["--config", str(_scan_config(tmp_path)), "run"])
+    assert r.exit_code == EXIT_ERROR and "== recalc ==" in r.output and "captcha" in r.output
