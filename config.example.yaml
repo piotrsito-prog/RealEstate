@@ -6,6 +6,7 @@ paths:
   log_dir: logs
   browser_profile_dir: browser-profile
   criteria_dir: criteria
+  snapshot_dir: data/snapshots   # surowe dane ogłoszeń (JSON)
 
 search_profiles:
   - name: warszawa-sprzedaz-2-3-pokoje
@@ -78,6 +79,10 @@ rcn:
 scan:
   delay_s: [2, 5]
   fetch_phones: true
+  max_details_per_run: 10   # TYMCZASOWO — po sprawdzeniu E1.2 zwiększyć (np. 150)
+  timeout_s: 30
+  max_retries: 3
+  # user_agent: "Mozilla/5.0 ..."   # domyślnie nagłówek zwykłej przeglądarki
 
 llm:
   provider: claude_cli          # claude_cli | anthropic_api | google
