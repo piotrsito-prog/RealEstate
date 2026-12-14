@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from realestate.db.models import Property, PropertyOverride
+from realestate.db.models import Property, PropertyOverride, PropertyStatus
 
 # Pola wejściowe analizy, które użytkownik może nadpisać ręcznie.
 OVERRIDABLE_FIELDS: frozenset[str] = frozenset(
@@ -92,3 +92,14 @@ def clear_override(session: Session, prop: Property, field: str) -> None:
 def has_location(prop: Property) -> bool:
     """Czy nieruchomość ma efektywne współrzędne (GEO-02)."""
     return effective_value(prop, "lat") is not None and effective_value(prop, "lon") is not None
+
+
+def set_status(session: Session, prop: Property, status: PropertyStatus | str) -> None:
+    """Status nadawany ręcznie (DATA-05); nie wpływa na analizę."""
+    prop.status = PropertyStatus(status)
+    session.flush()
+
+
+def set_notes(session: Session, prop: Property, notes: str | None) -> None:
+    prop.notes = (notes or "").strip() or None
+    session.flush()

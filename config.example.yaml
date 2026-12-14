@@ -104,6 +104,12 @@ geocode:
 
 ui:
   new_badge_days: 3
+  price_drop_days: 14   # flaga „obniżka” na liście
+  page_size: 50
+
+web:
+  host: 127.0.0.1       # 0.0.0.0 = dostęp z innych urządzeń w sieci lokalnej (bez logowania!)
+  port: 8000
 
 report:
   top_n: 10
