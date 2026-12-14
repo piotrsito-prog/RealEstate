@@ -7,13 +7,16 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
 
 from realestate import __version__
 from realestate.config import AppConfig, ConfigError, load_config, load_secrets
 from realestate.logging_setup import setup_logging
+
+if TYPE_CHECKING:
+    from realestate.services.scan import PageFetcher
 
 EXIT_ERROR = 1
 EXIT_CONFIG = 2
@@ -80,6 +83,19 @@ def _fail(e: Exception) -> NoReturn:
     raise typer.Exit(EXIT_ERROR) from e
 
 
+def make_fetcher(cfg: AppConfig) -> PageFetcher:
+    """Pobieranie stron dla skanu (w testach podmieniane na atrapę)."""
+    from realestate.fetch import Fetcher
+    from realestate.fetch.browser import BrowserFetcher, profile_dir_for
+
+    def browser(portal: str) -> BrowserFetcher:
+        return BrowserFetcher(
+            profile_dir_for(cfg.browser_profile_dir, portal), timeout_s=cfg.scan.timeout_s
+        )
+
+    return Fetcher(cfg.scan, browser_factory=browser)
+
+
 def _not_implemented(command: str, stage: str) -> NoReturn:
     typer.echo(f"Komenda '{command}' nie jest jeszcze zaimplementowana — etap {stage}.", err=True)
     raise typer.Exit(EXIT_NOT_IMPLEMENTED)
@@ -124,15 +140,76 @@ def backup() -> None:
     typer.echo(f"Kopia: {res.created} (usunięto starych: {len(res.removed)})")
 
 
-# --- komendy kolejnych etapów -------------------------------------------------
-
-
 @app.command()
 def scan(
     profile: Annotated[str | None, typer.Option(help="Tylko ten profil.")] = None,
 ) -> None:
-    """Skan ofert sprzedaży i najmu wg profili."""
-    _not_implemented("scan", "E1.2/E1.3")
+    """Skan ofert sprzedaży wg profili (najem — E1.3)."""
+    cfg = _load()
+    from realestate.db.session import engine_for, session_factory
+    from realestate.services import db_admin
+    from realestate.services.scan import UnknownProfile
+    from realestate.services.scan import scan as do_scan
+
+    fetcher = make_fetcher(cfg)
+    engine = engine_for(cfg)
+    try:
+        db_admin.upgrade(cfg.db_url)
+        with session_factory(engine)() as session:
+            res = do_scan(session, cfg, fetcher, profile=profile)
+    except UnknownProfile as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(EXIT_CONFIG) from e
+    except Exception as e:
+        _fail(e)
+    finally:
+        close = getattr(fetcher, "close", None)
+        if close is not None:
+            close()
+        engine.dispose()
+    typer.echo(
+        f"Strony wyników: {res.pages}\n"
+        f"Nowe ogłoszenia: {res.new}\n"
+        f"Zaktualizowane: {res.updated}\n"
+        f"Zmiany cen: {res.price_changes}\n"
+        f"Odrzucone przez filtr: {res.filtered_out}\n"
+        f"Dezaktywowane: {res.deactivated}\n"
+        f"Szczegóły pobrane: {res.details_fetched} (w kolejce: {res.details_pending})"
+    )
+    for s in res.skipped_profiles:
+        typer.echo(f"Pominięto: {s}")
+    if res.errors:
+        typer.echo(f"Błędy ({len(res.errors)}):", err=True)
+        for e in res.errors:
+            typer.echo(f"  {e}", err=True)
+        raise typer.Exit(EXIT_ERROR)
+
+
+@app.command("browser-login")
+def browser_login(
+    portal: Annotated[str, typer.Option(help="Portal.")] = "otodom",
+) -> None:
+    """Widoczna przeglądarka z trwałym profilem — ręczne przejście testu (SCAN-09).
+
+    Okno otwiera stronę portalu; po przejściu testu lub akceptacji cookies zamknij okno.
+    """
+    cfg = _load()
+    from realestate.fetch.browser import PORTAL_HOME, profile_dir_for
+    from realestate.fetch.browser import browser_login as do_login
+
+    if portal not in PORTAL_HOME:
+        typer.echo(f"Nieznany portal: {portal} (znane: {', '.join(PORTAL_HOME)})", err=True)
+        raise typer.Exit(EXIT_CONFIG)
+    profile_dir = profile_dir_for(cfg.browser_profile_dir, portal)
+    typer.echo(f"Otwieram przeglądarkę (profil: {profile_dir}). Zamknij okno, gdy skończysz.")
+    try:
+        do_login(profile_dir, portal)
+    except Exception as e:
+        _fail(e)
+    typer.echo("Zamknięto przeglądarkę — profil zapisany.")
+
+
+# --- komendy kolejnych etapów -------------------------------------------------
 
 
 @app.command()
@@ -183,14 +260,6 @@ def serve(
 ) -> None:
     """Strona WWW i REST API."""
     _not_implemented("serve", "E1.6")
-
-
-@app.command("browser-login")
-def browser_login(
-    portal: Annotated[str, typer.Option(help="Portal.")] = "otodom",
-) -> None:
-    """Widoczna przeglądarka z trwałym profilem — ręczne przejście testu (SCAN-09)."""
-    _not_implemented("browser-login", "E1.2")
 
 
 if __name__ == "__main__":

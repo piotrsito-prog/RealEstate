@@ -44,6 +44,7 @@ class Paths(_Strict):
     log_dir: Path = Path("logs")
     browser_profile_dir: Path = Path("browser-profile")
     criteria_dir: Path = Path("criteria")
+    snapshot_dir: Path = Path("data/snapshots")
 
 
 class SearchProfile(_Strict):
@@ -134,9 +135,19 @@ class Rcn(_Strict):
     min_samples: PosInt = 5
 
 
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+
 class Scan(_Strict):
     delay_s: tuple[NonNeg, NonNeg] = (2, 5)
     fetch_phones: bool = True
+    max_details_per_run: Annotated[int, Field(ge=0)] = 150
+    timeout_s: Annotated[float, Field(gt=0)] = 30
+    max_retries: Annotated[int, Field(ge=0, le=10)] = 3
+    user_agent: str = DEFAULT_USER_AGENT
 
     @model_validator(mode="after")
     def _delay(self) -> Self:
@@ -224,6 +235,14 @@ class AppConfig(_Strict):
     @property
     def backup_dir(self) -> Path:
         return self.resolve(self.backup.dir)
+
+    @property
+    def snapshot_dir(self) -> Path:
+        return self.resolve(self.paths.snapshot_dir)
+
+    @property
+    def browser_profile_dir(self) -> Path:
+        return self.resolve(self.paths.browser_profile_dir)
 
 
 class Secrets(BaseSettings):

@@ -12,8 +12,8 @@ updated: 2026-12-14
 | Środowisko / zależności | uv (`pyproject.toml` + `uv.lock`) | szybkie, plik blokady wersji, proste w Dockerze | pip + venv — brak blokady wersji |
 | Baza | SQLite | jeden użytkownik, zero administracji, łatwe kopie | PostgreSQL — niepotrzebny teraz; droga otwarta dzięki SQLAlchemy |
 | ORM / migracje | SQLAlchemy 2 + Alembic | przenośność bazy, wersjonowany schemat | surowe SQL — brak migracji |
-| HTTP | httpx | async, HTTP/2, proste testy z podstawionym transportem | requests — brak async |
-| Przeglądarka | Playwright (tylko przy blokadzie/JS), trwały profil | cookies, JS, ręczne `browser-login` | Selenium — cięższy; pełny headless dla wszystkiego — wolniej, łatwiej o blokadę |
+| HTTP | httpx (synchronicznie) | proste testy z `MockTransport`; async możliwe później | requests — brak podstawianego transportu |
+| Przeglądarka | Playwright, własne Chromium (`playwright install chromium`), tylko przy blokadzie/JS, trwały profil na portal | cookies, JS, ręczne `browser-login`; bez wtyczek „stealth” (decyzja 0005) | Selenium — cięższy; systemowy Chrome — zależność od instalacji; pełny headless dla wszystkiego — wolniej, łatwiej o blokadę |
 | WWW + API | FastAPI + szablony Jinja2 | jedno źródło dla WWW i REST, automatyczny OpenAPI pod Androida | SPA (React) — więcej pracy dla jednej osoby |
 | Geokodowanie | Nominatim (OSM) | darmowe, wymagane w planie | Google Geocoding — płatne |
 | Geo-obliczenia | pyproj (EPSG:2180 → WGS84), haversine | RCN w układzie PL-1992 | PostGIS — przerost formy przy SQLite |
@@ -27,7 +27,7 @@ updated: 2026-12-14
 | Wdrożenie | Docker Compose, cron | powtarzalne środowisko na serwerze Linux | systemd bez kontenera |
 | Harmonogram dev | Harmonogram zadań Windows | środowisko testowe | — |
 
-## Zainstalowane wersje (uv.lock, E1.1)
+## Zainstalowane wersje (uv.lock, E1.1–E1.2)
 
 | Pakiet | Wersja |
 |---|---|
@@ -40,5 +40,7 @@ updated: 2026-12-14
 | Typer | 0.29.3 |
 | pytest | 9.2.0 |
 | ruff | 0.17.7 |
+| httpx (E1.2) | 0.29.0 |
+| Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
 
-httpx, Playwright, FastAPI i pyproj dochodzą w krokach, które ich używają (E1.2, E1.3, E1.6, E2).
+FastAPI i pyproj dochodzą w krokach, które ich używają (E1.6, E2).

@@ -14,8 +14,8 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | Encja | Najważniejsze pola |
 |---|---|
 | `search_profile` | name, portal(e), transaction (sale/rent), city, districts[], price_min/max, price_m2_min/max, area_min/max, rooms_min/max, max_age_days, max_pages, enabled — źródło: plik konfiguracji |
-| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at |
-| `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone, is_business, raw_snapshot_ref |
+| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at |
+| `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone, is_business, raw_snapshot_ref, description, details_fetched_at |
 | `price_history` | listing_id, observed_at, price |
 | `property_override` | property_id, field, value, created_at — ręczne nadpisania |
 | `merge_candidate` | property_a, property_b, score, reasons[], group_color, state (open/merged/dismissed) |
@@ -44,12 +44,12 @@ Edycja pola na ekranie zapisuje `property_override`. Wartość efektywna = nadpi
 ### DATA-03 — Historia cen
 Każda zmiana ceny ogłoszenia zapisuje wpis w `price_history`. Spadek ceny powoduje ponowne przeliczenie analizy i oznaczenie „obniżka” dla raportu.
 - Akceptacja: test — skan z niższą ceną tworzy wpis historii i nową analizę.
-- Etap: E1.2 · Status: planned
+- Etap: E1.2 · Status: in-progress (historia cen: E1.2 — także pierwsza cena i zmiana ceny na stronie ogłoszenia; przeliczenie analizy i „obniżka”: E1.5/E2)
 
 ### DATA-04 — Aktywność ogłoszeń sprzedaży
 Ogłoszenie widziane w skanie: `last_seen_at = teraz`, `active = true`. Ogłoszenie niewidziane przez `listing_inactive_after_days` (domyślnie 7) dni: `active = false`. Nieruchomość jest aktywna, gdy ma co najmniej jedno aktywne ogłoszenie. Dane nigdy nie są usuwane.
 - Akceptacja: test z podstawionym czasem.
-- Etap: E1.2 · Status: planned
+- Etap: E1.2 · Status: done (2026-12-14; dezaktywacja tylko dla portali poprawnie przeskanowanych w danym przebiegu)
 
 ### DATA-05 — Statusy i notatki
 Nieruchomość ma status nadawany ręcznie: `new`, `watched`, `contact`, `rejected`, oraz pole notatek. Odrzucone są domyślnie ukryte w widokach i raportach.

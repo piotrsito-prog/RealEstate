@@ -40,7 +40,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | Etap | Zakres | Status |
 |---|---|---|
 | E1.1 | Szkielet: projekt, konfiguracja, modele + migracje, szkielet CLI, kopie bazy | **done** — [plan](plans/E1.1.md) |
-| E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | planned |
+| E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | **done** — [plan](plans/E1.2.md) |
 | E1.3 | Skan najmu Otodom, geokodowanie Nominatim, reguły aktywności | planned |
 | E1.4 | Analiza ogłoszeń przez LLM (`claude -p`, interfejs dostawców) | planned |
 | E1.5 | Dopasowanie najmu, ROI, scenariusz kredytowy, rabat vs mediana ofert, okazje | planned |
@@ -51,11 +51,15 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E4 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
 | E5 | Rozbudowa logiki kredytowej, kompletne API pod Androida | planned |
 
+## Do zmiany (przypomnienia)
+
+- (brak)
+
 ## Wiedza
 
 - [architecture.md](knowledge/architecture.md) — architektura i przepływ danych
 - [tech-stack.md](knowledge/tech-stack.md) — wybrane technologie z uzasadnieniem
-- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale
+- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale (Otodom: zweryfikowane ścieżki JSON i parametry URL)
 - [rcn.md](knowledge/rcn.md) — Rejestr Cen Nieruchomości
 - [costs-and-taxes.md](knowledge/costs-and-taxes.md) — koszty zakupu i podatki
 - [claude-headless.md](knowledge/claude-headless.md) — Claude Code bez okna na serwerze
