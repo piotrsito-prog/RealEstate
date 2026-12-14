@@ -68,6 +68,7 @@ listing_inactive_after_days: 7
 
 opportunity:
   discount_threshold_pct: 10
+  min_offer_samples: 5      # min. ofert sprzedaży w dzielnicy do mediany ceny/m²
 
 rcn:
   teryt: ["1465"]

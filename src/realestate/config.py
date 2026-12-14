@@ -125,6 +125,7 @@ class Rental(_Strict):
 
 class Opportunity(_Strict):
     discount_threshold_pct: Pct = 10
+    min_offer_samples: PosInt = 5  # min. ofert w dzielnicy do rabatu vs oferty (CALC-06)
 
 
 class Rcn(_Strict):
