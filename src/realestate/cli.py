@@ -17,6 +17,7 @@ from realestate.logging_setup import setup_logging
 
 if TYPE_CHECKING:
     from realestate.geo import Geocoder
+    from realestate.llm import LlmProvider
     from realestate.services.scan import PageFetcher
 
 EXIT_ERROR = 1
@@ -102,6 +103,13 @@ def make_geocoder(cfg: AppConfig) -> Geocoder:
     from realestate.geo import Geocoder
 
     return Geocoder(cfg.geocode)
+
+
+def make_llm_providers(cfg: AppConfig) -> list[LlmProvider]:
+    """Dostawcy LLM: główny i zapasowy (w testach podmieniani na atrapy)."""
+    from realestate.llm.registry import make_providers
+
+    return make_providers(cfg, load_secrets(cfg.base_dir / ".env"))
 
 
 def _close(*objs: object) -> None:
@@ -233,10 +241,59 @@ def browser_login(
 @app.command()
 def analyze(
     property: Annotated[int | None, typer.Option("--property", help="ID nieruchomości.")] = None,
-    force: Annotated[bool, typer.Option(help="Wymuś ponowną analizę.")] = False,
+    force: Annotated[bool, typer.Option(help="Wymuś ponowną analizę (z --property).")] = False,
 ) -> None:
-    """Analiza ogłoszeń przez LLM i geokodowanie."""
-    _not_implemented("analyze", "E1.4")
+    """Analiza ogłoszeń przez LLM i geokodowanie nieruchomości."""
+    cfg = _load()
+    if force and property is None:
+        typer.echo("--force wymaga --property ID", err=True)
+        raise typer.Exit(EXIT_CONFIG)
+    from realestate.db.session import engine_for, session_factory
+    from realestate.llm.claude_cli import token_expiry_warning
+    from realestate.services import db_admin
+    from realestate.services.analyze import NotPending, UnknownProperty
+    from realestate.services.analyze import analyze as do_analyze
+
+    warning = token_expiry_warning(
+        load_secrets(cfg.base_dir / ".env").claude_token_created, _today()
+    )
+    if warning:
+        typer.echo(f"Uwaga: {warning}", err=True)
+    providers = make_llm_providers(cfg)
+    geocoder = make_geocoder(cfg)
+    engine = engine_for(cfg)
+    try:
+        db_admin.upgrade(cfg.db_url)
+        with session_factory(engine)() as session:
+            res = do_analyze(session, cfg, providers, geocoder, property_id=property, force=force)
+    except (UnknownProperty, NotPending) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(EXIT_CONFIG) from e
+    except Exception as e:
+        _fail(e)
+    finally:
+        _close(geocoder)
+        engine.dispose()
+    typer.echo(
+        f"Przeanalizowane: {res.analyzed}\n"
+        f"Odpowiedź niepoprawna (do ręcznego uzupełnienia): {res.failed}\n"
+        f"W kolejce: {res.pending} (czekają na szczegóły ze skanu: {res.waiting_for_details})\n"
+        f"Zlokalizowane: {res.geocoded} (zapytania Nominatim: {res.geocode_requests}, "
+        f"bez lokalizacji: {res.no_location})"
+    )
+    for sw in res.provider_switches:
+        typer.echo(f"Przełączono dostawcę LLM: {sw}")
+    if res.errors:
+        typer.echo(f"Błędy ({len(res.errors)}):", err=True)
+        for e in res.errors:
+            typer.echo(f"  {e}", err=True)
+        raise typer.Exit(EXIT_ERROR)
+
+
+def _today():
+    from datetime import date
+
+    return date.today()
 
 
 @app.command()
