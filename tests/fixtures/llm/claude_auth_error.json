@@ -1,0 +1,12 @@
+{
+ "type": "result",
+ "subtype": "success",
+ "is_error": true,
+ "api_error_status": 401,
+ "result": "Failed to authenticate. API Error: 401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"Invalid bearer token\"}}",
+ "duration_ms": 350,
+ "num_turns": 1,
+ "session_id": "00000000-0000-0000-0000-000000000000",
+ "total_cost_usd": 0,
+ "modelUsage": {}
+}
