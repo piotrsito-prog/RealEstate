@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-14 — E1.2 plan
+- Plan [E1.2](plans/E1.2.md) (draft): skan sprzedaży Otodom. Zweryfikowano na żywo (2 zapytania): HTTP 200 bez blokady, `__NEXT_DATA__` z `searchAds.items` i `ad`.
+- Decyzje: własne Chromium Playwright; limit szczegółów 10 na przebieg (tymczasowo — sekcja „Do zmiany” w `index.md`).
+- `.env` lokalnie z wartościami `????`; aplikacja traktuje `????` jak brak sekretu.
+
 ## 2026-12-14 — E1.1 szkielet (done)
 - Zrealizowano plan [E1.1](plans/E1.1.md): pakiet `src/realestate`, konfiguracja, 14 tabel + migracja `0001`, CLI, kopie, logi, skrypt Harmonogramu zadań; 33 testy.
 - Zmiana stosu: Python 3.12 → 3.14, uv (decyzja 0002 zaktualizowana).

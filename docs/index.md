@@ -40,7 +40,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | Etap | Zakres | Status |
 |---|---|---|
 | E1.1 | Szkielet: projekt, konfiguracja, modele + migracje, szkielet CLI, kopie bazy | **done** — [plan](plans/E1.1.md) |
-| E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | planned |
+| E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | plan gotowy — [plan](plans/E1.2.md) |
 | E1.3 | Skan najmu Otodom, geokodowanie Nominatim, reguły aktywności | planned |
 | E1.4 | Analiza ogłoszeń przez LLM (`claude -p`, interfejs dostawców) | planned |
 | E1.5 | Dopasowanie najmu, ROI, scenariusz kredytowy, rabat vs mediana ofert, okazje | planned |
@@ -50,6 +50,10 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E3 | OLX, telefony, kandydaci do scalenia | planned |
 | E4 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
 | E5 | Rozbudowa logiki kredytowej, kompletne API pod Androida | planned |
+
+## Do zmiany (przypomnienia)
+
+- **`scan.max_details_per_run` = 10** — wartość tymczasowa na czas sprawdzania E1.2 (decyzja użytkownika 2026-12-14). Po potwierdzeniu działania skanu zwiększyć (rekomendacja: 150). Przypomnieć przy zamknięciu E1.2 i planowaniu E1.3.
 
 ## Wiedza
 
