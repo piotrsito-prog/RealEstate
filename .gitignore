@@ -1,0 +1,20 @@
+# sekrety i lokalna konfiguracja
+.env
+config.yaml
+
+# dane robocze
+data/
+backups/
+logs/
+browser-profile/
+reports/
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
