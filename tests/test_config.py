@@ -68,3 +68,22 @@ def test_secrets_from_env_file(tmp_path, monkeypatch):
     assert s.gmail_app_password.get_secret_value() == "abc123"
     assert s.values() == ["abc123"]
     assert "abc123" not in repr(s)
+
+
+def test_placeholder_secrets_are_missing(tmp_path, monkeypatch):
+    for name in Secrets.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
+    env = tmp_path / ".env"
+    env.write_text("ANTHROPIC_API_KEY=????\nCLAUDE_TOKEN_CREATED=????\n", encoding="utf-8")
+    s = load_secrets(env)
+    assert s.anthropic_api_key is None
+    assert s.claude_token_created is None
+    assert s.values() == []
+
+
+def test_example_env_file_has_no_secrets(monkeypatch):
+    for name in Secrets.model_fields:
+        monkeypatch.delenv(name.upper(), raising=False)
+    from .conftest import ROOT
+
+    assert load_secrets(ROOT / ".env.example").values() == []

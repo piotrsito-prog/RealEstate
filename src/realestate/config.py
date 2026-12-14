@@ -17,11 +17,13 @@ from pydantic import (
     Field,
     SecretStr,
     ValidationError,
+    field_validator,
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 CONFIG_ENV_VAR = "REALESTATE_CONFIG"
+PLACEHOLDERS = frozenset({"", "????"})
 DEFAULT_CONFIG_FILE = "config.yaml"
 
 NonNeg = Annotated[float, Field(ge=0)]
@@ -234,6 +236,14 @@ class Secrets(BaseSettings):
     google_api_key: SecretStr | None = None
     claude_code_oauth_token: SecretStr | None = None
     claude_token_created: str | None = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _placeholder_is_missing(cls, v: object) -> object:
+        """Puste i zastępcze wartości (`????`) w .env oznaczają brak sekretu."""
+        if isinstance(v, str) and v.strip() in PLACEHOLDERS:
+            return None
+        return v
 
     def values(self) -> list[str]:
         """Niepuste wartości sekretów — do maskowania w logach."""
