@@ -588,15 +588,25 @@ def locate_rentals(
     2. Brak ulicy lub ulica nieznaleziona → strona oferty, pinezka z mapy portalu: promień
        ≤ `geocode.portal_max_radius_m` → `street`; pinezka przybliżona (promień z wyników
        większy niż limit — bez otwierania strony) lub brak → Nominatim dla dzielnicy (`district`).
-    Niedostępny Nominatim lub wyczerpany limit → reszta czeka na kolejny przebieg.
+    Niedostępny Nominatim lub wyczerpany limit → oferty wymagające Nominatim czekają na kolejny
+    przebieg; pinezki z mapy portalu są nadal pobierane (do `scan.max_rental_details_per_run`).
     """
     if geocoder is None:
         log.info("geokodowanie ofert najmu pominięte (brak geokodera)")
         res.rentals_locate_pending = _count_locate_pending(session)
         return
     max_r = cfg.geocode.portal_max_radius_m
-    stop = False
-    for r in session.scalars(_locate_queue().order_by(Rental.first_seen_at.desc(), Rental.id)):
+    nominatim_off = False  # limit wyczerpany lub Nominatim niedostępny
+    for r in session.scalars(
+        _locate_queue().order_by(Rental.first_seen_at.desc(), Rental.id)
+    ).all():
+        approximate = r.map_radius_m is not None and r.map_radius_m > max_r
+        if not r.street and not approximate:
+            r.needs_map = True  # bez Nominatim: pinezka z mapy na stronie oferty
+            session.commit()
+            continue
+        if nominatim_off:
+            continue
         try:
             hit = None
             if r.street:
@@ -606,24 +616,22 @@ def locate_rentals(
             if hit is not None:
                 _set_location(r, hit.lat, hit.lon, hit.precision, now)
                 res.rentals_located += 1
-            elif r.map_radius_m is not None and r.map_radius_m > max_r:
+            elif approximate:
                 _locate_district(session, geocoder, r, now, res)
             else:
-                r.needs_map = True  # spróbujemy z mapy na stronie oferty
+                r.needs_map = True  # ulica nieznaleziona — spróbujemy z mapy
         except GeocodeBudgetExceeded as e:
             log.info("geokodowanie: %s — reszta w kolejce", e)
-            stop = True
+            nominatim_off = True
         except GeocodeUnavailable as e:
             res.errors.append(f"geokodowanie: {e}")
             log.error("geokodowanie: %s", e)
-            stop = True
+            nominatim_off = True
         session.commit()
-        if stop:
-            break
 
     budget = cfg.scan.max_rental_details_per_run
     for pname, portal in portals.items():
-        if pname in res.blocked_portals or stop:
+        if pname in res.blocked_portals:
             continue
         for r in session.scalars(
             _map_queue(pname).order_by(Rental.first_seen_at.desc(), Rental.id)
@@ -651,16 +659,15 @@ def locate_rentals(
             radius = d.map_radius_m if d.map_radius_m is not None else r.map_radius_m
             r.map_radius_m = radius
             exact = radius is not None and radius <= max_r
-            try:
-                if d.lat is not None and d.lon is not None and exact:
-                    _set_location(r, d.lat, d.lon, GeoPrecision.STREET, now)
-                    res.rentals_located += 1
-                else:
+            if d.lat is not None and d.lon is not None and exact:
+                _set_location(r, d.lat, d.lon, GeoPrecision.STREET, now)
+                res.rentals_located += 1
+            elif not nominatim_off:
+                try:
                     _locate_district(session, geocoder, r, now, res)
-            except (GeocodeBudgetExceeded, GeocodeUnavailable) as e:
-                log.info("geokodowanie dzielnicy: %s", e)
-                session.commit()
-                break
+                except (GeocodeBudgetExceeded, GeocodeUnavailable) as e:
+                    log.info("geokodowanie dzielnicy: %s", e)
+                    nominatim_off = True
             session.commit()
 
     res.rentals_locate_pending = _count_locate_pending(session)

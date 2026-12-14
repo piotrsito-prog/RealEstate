@@ -317,3 +317,12 @@ def test_address_change_relocates(session, cfg):
     scan(session, cfg, FakeFetcher([rent_item(60, street="Prosta")]), now=NOW, geocoder=g)
     x = rental(session, 60)
     assert (x.street, x.geo_precision, x.lat) == ("Prosta", GeoPrecision.STREET, 52.23)
+
+
+def test_map_pins_used_when_nominatim_budget_exhausted(session, cfg):
+    g = FakeGeocoder()
+    g.budget = 0
+    f = FakeFetcher([rent_item(70), rent_item(71, street=None)])
+    r = scan(session, cfg, f, now=NOW, geocoder=g)
+    assert rental(session, 71).geo_precision is GeoPrecision.STREET  # z mapy, bez Nominatim
+    assert rental(session, 70).geocoded_at is None and r.rentals_locate_pending == 1
