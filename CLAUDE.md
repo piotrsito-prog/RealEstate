@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim). Następny krok: **E1.4** (analiza LLM). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`). Następny krok: **E1.5** (dopasowanie najmu, ROI, okazje). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -49,7 +49,8 @@ uv run ruff check . && uv run ruff format --check .     # lint i format
 uv run realestate --help                  # CLI (konfiguracja: --config / REALESTATE_CONFIG / ./config.yaml)
 uv run realestate config check
 uv run realestate db upgrade              # migracje
-uv run realestate scan [--profile NAME]   # skan sprzedaży (sieć!)
+uv run realestate scan [--profile NAME]   # skan sprzedaży i najmu (sieć!)
+uv run realestate analyze [--property ID [--force]]   # analiza LLM (claude -p) + geokodowanie
 uv run python scripts/capture_fixture.py URL NAZWA   # nowa fixture Otodom
 ```
 

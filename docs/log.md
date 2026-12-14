@@ -7,9 +7,16 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-14 — E1.4 analiza LLM (done)
+- Zrealizowano [E1.4](plans/E1.4.md): pakiet `llm/` (interfejs, schemat `ListingFacts`, `claude_cli`), `services/analyze.py` (kolejka, przełączanie dostawców, geokodowanie nieruchomości), komenda `analyze`, migracja `0004` (`llm_result.attempts/error`, `property.geocoded_at`); 189 testów.
+- Statusy: done — LLM-02, LLM-03, LLM-05, GEO-01; in-progress — LLM-01 (`anthropic_api`/`google`: E4), LLM-04 (historia/raport/serwer), GEO-02, CLI-01.
+- Spec: LLM-01 (interfejs zwraca surowy JSON, walidacja wspólna), LLM-02 (reguły uzupełniania pól), LLM-03 (kolejka tylko z opisem), GEO-01 (kolejność dla nieruchomości); `config.md` — `llm.model` (`haiku`), `llm.timeout_s`, `llm.command`; `data-model.md`.
+- Wiki: `claude-headless.md` (zweryfikowany format `--json-schema`), `architecture.md`, `tech-stack.md`; źródło `sources/claude-cli-analyze-2026-12-14.md`.
+- Weryfikacja na żywo: 3 analizy `claude -p` (haiku), wszystkie poprawne, ~10 s każda; poprawiono wyświetlanie sekcji najmu w `scan` bez profili `rent`.
+
 ## 2026-12-14 — E1.3 skan najmu, geokodowanie (done)
 - Plany E1.3–E1.5 przygotowane razem; odpowiedzi użytkownika: model LLM `haiku`, dostawcy `anthropic_api`/`google` w E4, oferty najmu bez ulicy — lokalizacja z mapy portalu ([decyzja 0007](decisions/0007-lokalizacja-ofert-najmu.md)), rabat vs oferty z bazy (min. 5).
-- Zrealizowano [E1.3](plans/E1.3.md): `geo/` (Nominatim, haversine), profile `rent` w `scan`, lokalizacja ofert najmu (Nominatim → mapa strony oferty → dzielnica), dezaktywacja ofert najmu, migracja `0003`; 156 testów.
+- Zrealizowano [E1.3](plans/E1.3.md): `geo/` (Nominatim, haversine), profile `rent` w `scan`, lokalizacja ofert najmu (Nominatim → mapa strony oferty → dzielnica), dezaktywacja ofert najmu, migracja `0003`; 155 testów.
 - Statusy: done — RENT-01, RENT-02; in-progress — GEO-01 (nieruchomości: E1.4), CLI-01.
 - Spec: RENT-01 (lokalizacja, brak ogrzewania w wynikach), RENT-03 (tylko precyzja building/street), GEO-01 (wybór wyniku z dzielnicy), GEO-02 przesunięte na E1.4/E1.5/E1.7; `config.md` — `geocode.*`, `scan.max_rental_details_per_run`; `data-model.md` — kolumny `rental`.
 - Wiki: `otodom.md` (najem), nowa `nominatim.md`, `architecture.md`, `tech-stack.md`; źródło `sources/otodom-rent-nominatim-2026-12-14.md`.
