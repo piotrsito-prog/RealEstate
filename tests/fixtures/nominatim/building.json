@@ -1,0 +1,36 @@
+[
+ {
+  "place_id": 180720948,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "way",
+  "osm_id": 479872212,
+  "lat": "52.2228779",
+  "lon": "20.9401977",
+  "category": "building",
+  "type": "apartments",
+  "place_rank": 30,
+  "importance": 8.366292820625647e-05,
+  "addresstype": "building",
+  "name": "Space",
+  "display_name": "Space, 33A, Jana Kazimierza, Odolany, Wola, Warszawa, województwo mazowieckie, 01-248, Polska",
+  "address": {
+   "building": "Space",
+   "house_number": "33A",
+   "road": "Jana Kazimierza",
+   "quarter": "Odolany",
+   "suburb": "Wola",
+   "city": "Warszawa",
+   "state": "województwo mazowieckie",
+   "ISO3166-2-lvl4": "PL-14",
+   "postcode": "01-248",
+   "country": "Polska",
+   "country_code": "pl"
+  },
+  "boundingbox": [
+   "52.2226885",
+   "52.2230630",
+   "20.9398049",
+   "20.9405875"
+  ]
+ }
+]

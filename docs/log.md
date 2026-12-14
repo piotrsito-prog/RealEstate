@@ -7,6 +7,14 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-14 — E1.3 skan najmu, geokodowanie (done)
+- Plany E1.3–E1.5 przygotowane razem; odpowiedzi użytkownika: model LLM `haiku`, dostawcy `anthropic_api`/`google` w E4, oferty najmu bez ulicy — lokalizacja z mapy portalu ([decyzja 0007](decisions/0007-lokalizacja-ofert-najmu.md)), rabat vs oferty z bazy (min. 5).
+- Zrealizowano [E1.3](plans/E1.3.md): `geo/` (Nominatim, haversine), profile `rent` w `scan`, lokalizacja ofert najmu (Nominatim → mapa strony oferty → dzielnica), dezaktywacja ofert najmu, migracja `0003`; 156 testów.
+- Statusy: done — RENT-01, RENT-02; in-progress — GEO-01 (nieruchomości: E1.4), CLI-01.
+- Spec: RENT-01 (lokalizacja, brak ogrzewania w wynikach), RENT-03 (tylko precyzja building/street), GEO-01 (wybór wyniku z dzielnicy), GEO-02 przesunięte na E1.4/E1.5/E1.7; `config.md` — `geocode.*`, `scan.max_rental_details_per_run`; `data-model.md` — kolumny `rental`.
+- Wiki: `otodom.md` (najem), nowa `nominatim.md`, `architecture.md`, `tech-stack.md`; źródło `sources/otodom-rent-nominatim-2026-12-14.md`.
+- Weryfikacja na żywo: 37 ofert najmu, 18 zlokalizowanych (16 Nominatim, 2 z mapy); wykryty i poprawiony błąd ulic o tej samej nazwie (Rejtana: Wesoła zamiast Mokotowa).
+
 ## 2026-12-14 — limit szczegółów
 - `scan.max_details_per_run`: 10 → 150 (decyzja użytkownika po skanie próbnym); usunięto przypomnienie z `index.md`.
 

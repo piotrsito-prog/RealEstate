@@ -7,7 +7,7 @@ import pytest
 from realestate.config import SearchProfile
 from realestate.db.models import Market
 from realestate.portals import get_portal
-from realestate.portals.base import slugify
+from realestate.portals.base import slugify, split_street
 from realestate.portals.otodom import (
     OtodomPortal,
     ParseError,
@@ -160,3 +160,61 @@ def test_parse_errors():
         P.parse_search("<html></html>")
     with pytest.raises(ParseError):
         P.parse_detail('<script id="__NEXT_DATA__">{"props":{"pageProps":{}}}</script>')
+
+
+# --- najem (RENT-01) ----------------------------------------------------------------
+
+
+def test_rent_url():
+    [url] = P.search_urls(profile(transaction="rent"))
+    assert url.startswith(
+        "https://www.otodom.pl/pl/wyniki/wynajem/mieszkanie/mazowieckie/warszawa/warszawa/warszawa?"
+    )
+
+
+def test_parse_rent_search_fixture():
+    page = P.parse_search((FIX / "search_rent.html").read_text(encoding="utf-8"))
+    assert page.total_pages == 210 and len(page.items) == 8
+    by_id = {i.portal_id: i for i in page.items}
+    a = by_id["68736385"]
+    assert a.price == 3000 and a.admin_fee == 1000  # najem i czynsz administracyjny
+    assert a.area_m2 == 43 and a.rooms == 2 and a.floor == 4
+    assert (a.street, a.building_no) == ("Jana Kazimierza", "33A")
+    assert (a.district, a.city) == ("Wola", "Warszawa") and a.map_radius_m == 0
+    assert a.is_business is False
+    no_street = by_id["68736377"]
+    assert no_street.street is None and no_street.district == "Wawer"
+    assert no_street.admin_fee is None
+    assert by_id["68736325"].street == "Zajęcza"  # bez „ul.”
+    assert by_id["68736315"].admin_fee == 0
+    assert by_id["68735959"].map_radius_m == 7500
+
+
+def test_parse_rent_detail_fixture():
+    d = P.parse_detail((FIX / "rent_ad_4Eptf.html").read_text(encoding="utf-8"))
+    assert d.portal_id == "68736377"
+    assert d.lat == pytest.approx(52.205708) and d.lon == pytest.approx(21.183372)
+    assert d.map_radius_m == 0 and d.street is None and d.district == "Wawer"
+    assert d.price == 3500 and d.area_m2 == 61 and d.rooms == 3
+
+
+@pytest.mark.parametrize(
+    ("name", "number", "expected"),
+    [
+        ("Okęcka", None, ("Okęcka", None)),
+        ("ul. Zajęcza", None, ("Zajęcza", None)),
+        ("ul.Zajęcza 5", None, ("Zajęcza", "5")),
+        ("Jana Kazimierza 33A/18", None, ("Jana Kazimierza", "33A")),
+        ("Puławska 12 m. 5", None, ("Puławska", "12")),
+        ("al. Jana Pawła II 27", None, ("aleja Jana Pawła II", "27")),
+        ("Aleja Wilanowska", None, ("Aleja Wilanowska", None)),
+        ("pl. Konstytucji", None, ("plac Konstytucji", None)),
+        ("11 Listopada", None, ("11 Listopada", None)),
+        ("Prosta 2-4", None, ("Prosta", "2-4")),
+        ("Wynalazek", "6b", ("Wynalazek", "6B")),
+        (None, None, (None, None)),
+        ("  ", None, (None, None)),
+    ],
+)
+def test_split_street(name, number, expected):
+    assert split_street(name, number) == expected

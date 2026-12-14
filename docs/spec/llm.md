@@ -50,9 +50,10 @@ Wynik LLM nie zmienia pól z ręcznym nadpisaniem (DATA-02).
 
 ### GEO-01 — Współrzędne z OpenStreetMap
 Adres (ulica + numer, inaczej ulica, inaczej dzielnica) geokodowany przez Nominatim, maks. 1 zapytanie/s, z identyfikującym nagłówkiem User-Agent (nazwa aplikacji, bez danych osobowych) i pamięcią podręczną `geocode_cache`. Zapisywana precyzja: `building` / `street` / `district`. Jeśli portal podaje współrzędne, są używane jako pierwsze, a Nominatim weryfikuje/doprecyzowuje.
+Gdy w mieście jest kilka ulic o tej samej nazwie, wybierany jest wynik z dzielnicy podanej w ogłoszeniu (do 5 kandydatów, porównanie z `address.suburb`). Puste wyniki też trafiają do `geocode_cache`. Wiedza: [nominatim.md](../knowledge/nominatim.md).
 - Akceptacja: drugie zapytanie o ten sam adres nie wywołuje sieci; test precyzji na nagranych odpowiedziach.
-- Etap: E1.3 · Status: planned
+- Etap: E1.3 (geokoder, oferty najmu), E1.4 (nieruchomości) · Status: in-progress (geokoder i oferty najmu: E1.3)
 
 ### GEO-02 — Brak współrzędnych
 Nieruchomość bez współrzędnych nie jest dopasowywana do najmu ani RCN; ma flagę „brak lokalizacji” do ręcznego uzupełnienia (adres lub współrzędne na ekranie edycji).
-- Etap: E1.3 · Status: planned
+- Etap: E1.4 (flaga), E1.5 (pomijanie w dopasowaniu), E1.7 (edycja) · Status: planned

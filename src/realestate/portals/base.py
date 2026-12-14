@@ -35,6 +35,7 @@ class ListingSummary:
     floor: int | None = None
     admin_fee: float | None = None
     street: str | None = None
+    building_no: str | None = None
     district: str | None = None
     city: str | None = None
     agency_name: str | None = None
@@ -42,6 +43,8 @@ class ListingSummary:
     published_at: datetime | None = None
     market: Market | None = None
     promoted: bool = False
+    #: promień przybliżenia pinezki na mapie portalu (m); 0 = dokładna
+    map_radius_m: float | None = None
 
 
 @dataclass
@@ -60,7 +63,9 @@ class ListingDetail:
     build_year: int | None = None
     lat: float | None = None
     lon: float | None = None
+    map_radius_m: float | None = None
     street: str | None = None
+    building_no: str | None = None
     district: str | None = None
     city: str | None = None
     description: str | None = None
@@ -119,3 +124,40 @@ def fold(text: str) -> str:
 
 def slugify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", fold(text)).strip("-")
+
+
+_STREET_PREFIX = re.compile(r"^(?:ul\.|ul\s|ulica\s)\s*", re.I)
+_STREET_ABBR = [
+    (re.compile(r"^al\.\s*", re.I), "aleja "),
+    (re.compile(r"^pl\.\s*", re.I), "plac "),
+    (re.compile(r"^os\.\s*", re.I), "osiedle "),
+]
+# numer budynku na końcu nazwy: "Jana Kazimierza 33A/18", "Puławska 12 m. 5", "Prosta 2-4"
+_TRAILING_NO = re.compile(
+    r"^(?P<street>.*?\D)\s+(?P<no>\d+[a-zA-Z]?(?:-\d+[a-zA-Z]?)?)(?:\s*(?:/|m\.|lok\.)\s*\w+)?$"
+)
+_NO = re.compile(r"^\d+[a-zA-Z]?(?:-\d+[a-zA-Z]?)?")
+
+
+def split_street(name: str | None, number: str | None = None) -> tuple[str | None, str | None]:
+    """Nazwa ulicy z portalu → (ulica bez prefiksu „ul.”, numer budynku bez numeru lokalu).
+
+    >>> split_street("ul. Zajęcza")
+    ('Zajęcza', None)
+    >>> split_street("Jana Kazimierza 33A/18")
+    ('Jana Kazimierza', '33A')
+    """
+    if not name or not name.strip():
+        return None, None
+    s = re.sub(r"\s+", " ", name.strip().strip(","))
+    s = _STREET_PREFIX.sub("", s)
+    for rx, repl in _STREET_ABBR:
+        s = rx.sub(repl, s)
+    no = None
+    m = _TRAILING_NO.match(s)
+    if m:
+        s, no = m.group("street").strip().rstrip(","), m.group("no")
+    if number:
+        m2 = _NO.match(str(number).strip())
+        no = m2.group(0) if m2 else no
+    return (s or None), (no.upper() if no else None)

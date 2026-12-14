@@ -1,0 +1,31 @@
+[
+ {
+  "place_id": 177642210,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "relation",
+  "osm_id": 2536106,
+  "lat": "52.1936725",
+  "lon": "21.0444282",
+  "category": "boundary",
+  "type": "administrative",
+  "place_rank": 18,
+  "importance": 0.4929992491897835,
+  "addresstype": "suburb",
+  "name": "Mokotów",
+  "display_name": "Mokotów, Warszawa, województwo mazowieckie, Polska",
+  "address": {
+   "suburb": "Mokotów",
+   "city": "Warszawa",
+   "state": "województwo mazowieckie",
+   "ISO3166-2-lvl4": "PL-14",
+   "country": "Polska",
+   "country_code": "pl"
+  },
+  "boundingbox": [
+   "52.1642790",
+   "52.2189464",
+   "20.9819224",
+   "21.1049120"
+  ]
+ }
+]

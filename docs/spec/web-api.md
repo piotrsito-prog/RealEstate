@@ -22,7 +22,7 @@ updated: 2026-12-14
 | `db upgrade` | migracje |
 
 Kod wyjścia ≠ 0 przy błędzie; komendy działają bez interakcji (nadają się do crona).
-- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login)
+- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login; E1.3: scan (najem, lokalizacja ofert najmu))
 
 # Strona WWW
 

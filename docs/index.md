@@ -41,7 +41,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 |---|---|---|
 | E1.1 | Szkielet: projekt, konfiguracja, modele + migracje, szkielet CLI, kopie bazy | **done** — [plan](plans/E1.1.md) |
 | E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | **done** — [plan](plans/E1.2.md) |
-| E1.3 | Skan najmu Otodom, geokodowanie Nominatim, reguły aktywności | planned |
+| E1.3 | Skan najmu Otodom, geokodowanie Nominatim, reguły aktywności | **done** — [plan](plans/E1.3.md) |
 | E1.4 | Analiza ogłoszeń przez LLM (`claude -p`, interfejs dostawców) | planned |
 | E1.5 | Dopasowanie najmu, ROI, scenariusz kredytowy, rabat vs mediana ofert, okazje | planned |
 | E1.6 | WWW: lista, filtry, sortowanie, zapisane kryteria, statusy | planned |
@@ -59,7 +59,8 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 
 - [architecture.md](knowledge/architecture.md) — architektura i przepływ danych
 - [tech-stack.md](knowledge/tech-stack.md) — wybrane technologie z uzasadnieniem
-- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale (Otodom: zweryfikowane ścieżki JSON i parametry URL)
+- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale (Otodom: zweryfikowane ścieżki JSON i parametry URL, sprzedaż i najem)
+- [nominatim.md](knowledge/nominatim.md) — geokodowanie OSM: zapytania, pułapki
 - [rcn.md](knowledge/rcn.md) — Rejestr Cen Nieruchomości
 - [costs-and-taxes.md](knowledge/costs-and-taxes.md) — koszty zakupu i podatki
 - [claude-headless.md](knowledge/claude-headless.md) — Claude Code bez okna na serwerze
