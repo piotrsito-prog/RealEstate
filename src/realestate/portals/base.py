@@ -17,6 +17,10 @@ from realestate.config import SearchProfile
 from realestate.db.models import Market
 
 
+class ParseError(Exception):
+    """Strona portalu nie ma oczekiwanych danych."""
+
+
 @dataclass
 class ListingSummary:
     """Pozycja z listy wyników (SCAN-03)."""

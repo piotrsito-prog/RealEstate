@@ -113,6 +113,7 @@ class Property(Base):
     rooms: Mapped[int | None] = mapped_column(Integer)
     floor: Mapped[int | None] = mapped_column(Integer)
     floors_total: Mapped[int | None] = mapped_column(Integer)
+    build_year: Mapped[int | None] = mapped_column(Integer)
     market: Mapped[Market | None] = mapped_column(_enum(Market, "market"))
     renovation: Mapped[Renovation | None] = mapped_column(_enum(Renovation, "renovation"))
     furnished: Mapped[bool | None] = mapped_column(Boolean)
@@ -168,6 +169,9 @@ class Listing(Base):
     phone: Mapped[str | None] = mapped_column(String(40))
     is_business: Mapped[bool | None] = mapped_column(Boolean)
     raw_snapshot_ref: Mapped[str | None] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(Text)
+    # NULL = szczegóły ogłoszenia jeszcze niepobrane (kolejka SCAN-05)
+    details_fetched_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
 
     property: Mapped[Property] = relationship(back_populates="listings")
     price_history: Mapped[list[PriceHistory]] = relationship(

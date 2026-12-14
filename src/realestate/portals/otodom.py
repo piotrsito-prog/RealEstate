@@ -15,7 +15,15 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from realestate.config import SearchProfile
 from realestate.db.models import Market
 
-from .base import ListingDetail, ListingSummary, SearchPage, fold, register, slugify
+from .base import (
+    ListingDetail,
+    ListingSummary,
+    ParseError,
+    SearchPage,
+    fold,
+    register,
+    slugify,
+)
 
 BASE = "https://www.otodom.pl"
 PAGE_SIZE = 36
@@ -32,10 +40,6 @@ _ORDINALS = [
 FLOORS = {w: i for i, w in enumerate(_ORDINALS)} | {"CELLAR": -1}
 
 NEXT_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
-
-
-class ParseError(Exception):
-    """Strona nie ma oczekiwanych danych."""
 
 
 # --- mapowania ------------------------------------------------------------------

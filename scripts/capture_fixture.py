@@ -78,6 +78,7 @@ def main() -> int:
         f'<!DOCTYPE html><html><head></head><body><script id="__NEXT_DATA__" '
         f'type="application/json">{body}</script></body></html>\n',
         encoding="utf-8",
+        newline="\n",
     )
     print(f"{out} ({out.stat().st_size} B)")
     return 0
