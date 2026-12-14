@@ -19,9 +19,9 @@ def test_help_lists_all_commands():
 
 
 def test_not_implemented_exit_code():
-    r = runner.invoke(app, ["analyze"])
+    r = runner.invoke(app, ["serve"])
     assert r.exit_code == EXIT_NOT_IMPLEMENTED
-    assert "E1.4" in r.output
+    assert "E1.6" in r.output
 
 
 def test_config_check_bad_file(tmp_path):
@@ -73,6 +73,7 @@ def test_scan_command(tmp_path, monkeypatch):
     assert "Najem — zlokalizowane: 2 (strony ofert: 1" in r.output
     r = runner.invoke(app, ["--config", str(path), "scan", "--profile", "sale"])
     assert r.exit_code == 0 and "Nowe ogłoszenia: 0" in r.output
+    assert "Najem" not in r.output
 
 
 def test_scan_errors_exit_1(tmp_path, monkeypatch):
@@ -104,3 +105,66 @@ def test_scan_unknown_profile(tmp_path, monkeypatch):
 def test_browser_login_unknown_portal(config_file):
     r = runner.invoke(app, ["--config", str(config_file), "browser-login", "--portal", "x"])
     assert r.exit_code == EXIT_CONFIG
+
+
+def _analyze_setup(tmp_path, monkeypatch, provider):
+    from realestate import cli
+    from realestate.config import load_config
+    from realestate.db.session import engine_for, session_factory
+    from realestate.services import db_admin
+
+    from .test_analyze import add_property
+    from .test_scan_rent import FakeGeocoder
+
+    path = write_config(tmp_path)
+    cfg = load_config(path)
+    engine = engine_for(cfg)
+    db_admin.upgrade(cfg.db_url)
+    with session_factory(engine)() as s:
+        add_property(s, 1)
+        s.commit()
+    engine.dispose()
+    monkeypatch.setattr(cli, "make_llm_providers", lambda cfg: [provider])
+    monkeypatch.setattr(cli, "make_geocoder", lambda cfg: FakeGeocoder())
+    return path
+
+
+def test_analyze_command(tmp_path, monkeypatch):
+    from .test_analyze import FACTS
+    from .test_llm_claude_cli import FakeProvider
+
+    path = _analyze_setup(tmp_path, monkeypatch, FakeProvider(FACTS))
+    r = runner.invoke(app, ["--config", str(path), "analyze"])
+    assert r.exit_code == 0, r.output
+    assert "Przeanalizowane: 1" in r.output and "W kolejce: 0" in r.output
+    r = runner.invoke(app, ["--config", str(path), "analyze", "--property", "1"])
+    assert r.exit_code == EXIT_CONFIG and "--force" in r.output
+    r = runner.invoke(app, ["--config", str(path), "analyze", "--property", "1", "--force"])
+    assert r.exit_code == 0 and "Przeanalizowane: 1" in r.output
+    r = runner.invoke(app, ["--config", str(path), "analyze", "--force"])
+    assert r.exit_code == EXIT_CONFIG
+
+
+def test_analyze_provider_down_exit_1(tmp_path, monkeypatch):
+    from realestate.llm import ProviderAuthError
+
+    from .test_llm_claude_cli import FakeProvider
+
+    path = _analyze_setup(tmp_path, monkeypatch, FakeProvider(ProviderAuthError("401")))
+    r = runner.invoke(app, ["--config", str(path), "analyze"])
+    assert r.exit_code == EXIT_ERROR and "401" in r.output
+
+
+def test_analyze_token_warning(tmp_path, monkeypatch):
+    from realestate import cli
+
+    from .test_analyze import FACTS
+    from .test_llm_claude_cli import FakeProvider
+
+    path = _analyze_setup(tmp_path, monkeypatch, FakeProvider(FACTS))
+    monkeypatch.setenv("CLAUDE_TOKEN_CREATED", "2026-01-10")
+    from datetime import date
+
+    monkeypatch.setattr(cli, "_today", lambda: date(2026, 12, 14))
+    r = runner.invoke(app, ["--config", str(path), "analyze"])
+    assert r.exit_code == 0 and "wygasa 2027-01-10" in r.output

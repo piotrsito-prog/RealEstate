@@ -87,3 +87,8 @@ def clear_override(session: Session, prop: Property, field: str) -> None:
     _check_field(field)
     prop.overrides[:] = [o for o in prop.overrides if o.field != field]
     session.flush()
+
+
+def has_location(prop: Property) -> bool:
+    """Czy nieruchomość ma efektywne współrzędne (GEO-02)."""
+    return effective_value(prop, "lat") is not None and effective_value(prop, "lon") is not None

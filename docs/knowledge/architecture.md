@@ -2,19 +2,19 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.3 zrealizowany (skan sprzedaży i najmu Otodom, geokodowanie ofert najmu); dalsze warstwy — projekt
+status: E1.4 zrealizowany (skan, geokodowanie, analiza LLM); dalsze warstwy — projekt
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.3)
+## Stan faktyczny (po E1.4)
 
 ```
 src/realestate/
   cli.py              Typer — tylko interfejs; kody wyjścia 0/1/2(konfiguracja)/3(niezaimplementowane);
-                      make_fetcher(cfg), make_geocoder(cfg) — punkty podmiany w testach
+                      make_fetcher, make_geocoder, make_llm_providers — punkty podmiany w testach
   config.py           AppConfig (pydantic, extra=forbid) z config.yaml; Secrets (pydantic-settings) z .env/środowiska
   logging_setup.py    plik z rotacją + konsola (WARNING+), SecretMaskingFilter
   db/
@@ -22,7 +22,7 @@ src/realestate/
     models.py         14 tabel z docs/spec/data-model.md; enumy jako tekst + CHECK
     session.py        engine (SQLite: foreign_keys=ON, WAL), sessionmaker
   migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
-    versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py
+    versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -38,9 +38,17 @@ src/realestate/
     distance.py       haversine_m, bbox (filtr wstępny w SQL)
     nominatim.py      Geocoder: budynek → ulica → dzielnica, wynik z dzielnicy ogłoszenia, odstęp ≥ 1 s,
                       geocode_cache (także puste wyniki), limit zapytań na przebieg
+  llm/                (E1.4)
+    base.py           ListingFacts (pydantic, schemat LLM-02), LlmProvider (Protocol), extract_facts
+                      (walidacja + 1 ponowienie), wyjątki ProviderAuthError/Unavailable/InvalidResponse
+    prompt.py         instrukcja systemowa, tekst = znane dane + tytuł + opis (≤ 12 000 znaków)
+    claude_cli.py     claude -p --json-schema (stdin, bez narzędzi), token_expiry_warning
+    registry.py       make_providers(cfg): główny + zapasowy; anthropic_api/google → „E4”
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
-    properties.py     effective_value / set_override / clear_override / current_price
+    properties.py     effective_value / set_override / clear_override / current_price / has_location
+    analyze.py        kolejka pending z opisem → LLM (przełączanie dostawców) → llm_result + pola
+                      property → geokodowanie przeanalizowanych (budynek → pinezka → ulica → dzielnica)
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
     scan.py           scan(): profile sale → strony wyników → filtr lokalny → upsert → kolejka
                       szczegółów (limit); profile rent → rental (upsert) → lokalizacja ofert
@@ -70,6 +78,11 @@ Zasady wprowadzone w E1.3:
 - **Oferty najmu** tylko z listy wyników; strona oferty otwierana wyłącznie po pinezkę z mapy, gdy brak ulicy lub ulica nieznaleziona (decyzja 0007). Kolejki: `rental.geocoded_at IS NULL` (lokalizacja), `rental.needs_map` (strona oferty).
 - **Geokoder** jest wspólny (najem teraz, nieruchomości w E1.4); limit `geocode.max_requests_per_run` liczy tylko zapytania sieciowe. Niedostępny Nominatim = błąd przebiegu, kolejka czeka; wyczerpany limit = nie błąd.
 - `ScanResult.changed_property_ids` i `rentals_changed` — wejście dla przeliczeń (E1.5).
+
+Zasady wprowadzone w E1.4:
+- **LLM zapisuje kolumny `property`** (jak skan); nadpisania ręczne wygrywają w wartości efektywnej (LLM-05). Pola strony mają pierwszeństwo przed LLM dla czynszu, piętra, pokoi, rynku.
+- **Stany analizy**: `pending` → `done` (poprawny wynik) / `failed` (2× niezgodny ze schematem — do ręcznego uzupełnienia). Brak działającego dostawcy przerywa przebieg, nieruchomości zostają `pending`.
+- **Geokodowanie nieruchomości** po LLM, kolejka `property.geocoded_at IS NULL`; ponowna analiza zeruje `geocoded_at`.
 
 ## Docelowo — warstwy
 

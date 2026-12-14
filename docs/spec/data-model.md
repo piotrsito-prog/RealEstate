@@ -14,7 +14,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | Encja | Najważniejsze pola |
 |---|---|
 | `search_profile` | name, portal(e), transaction (sale/rent), city, districts[], price_min/max, price_m2_min/max, area_min/max, rooms_min/max, max_age_days, max_pages, enabled — źródło: plik konfiguracji |
-| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at |
+| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at, geocoded_at (NULL = lokalizacja do ustalenia) |
 | `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone, is_business, raw_snapshot_ref, description, details_fetched_at |
 | `price_history` | listing_id, observed_at, price |
 | `property_override` | property_id, field, value, created_at — ręczne nadpisania |
@@ -23,7 +23,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | `property_rental` | property_id, rental_id, distance_m, auto (bool), excluded (bool), manual (bool) — relacja wiele-do-wielu |
 | `analysis` | property_id, computed_at, inputs (JSON), total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, discount_vs_rcn_pct, rcn_sample_size, is_opportunity |
 | `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |
-| `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool) |
+| `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool), attempts, error |
 | `geocode_cache` | query, lat, lon, precision, created_at |
 | `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[] |
 | `job_lock` | kind, holder_run_id, acquired_at |

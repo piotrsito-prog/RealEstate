@@ -164,6 +164,9 @@ class Llm(_Strict):
     provider: LlmProvider = "claude_cli"
     fallback_provider: LlmProvider | None = None
     max_per_run: PosInt = 100
+    model: str = Field(default="haiku", min_length=1)  # claude_cli: alias lub pełna nazwa
+    timeout_s: Annotated[float, Field(gt=0)] = 180
+    command: str = Field(default="claude", min_length=1)  # program Claude Code
 
 
 class Geocode(_Strict):

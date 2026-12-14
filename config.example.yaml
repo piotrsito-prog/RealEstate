@@ -87,8 +87,11 @@ scan:
 
 llm:
   provider: claude_cli          # claude_cli | anthropic_api | google
-  fallback_provider: null
+  fallback_provider: null       # anthropic_api / google — etap E4
   max_per_run: 100
+  model: haiku                  # claude_cli: model (alias lub pełna nazwa)
+  timeout_s: 180
+  command: claude               # program Claude Code
 
 geocode:
   min_interval_s: 1

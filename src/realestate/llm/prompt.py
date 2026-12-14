@@ -1,0 +1,55 @@
+"""Instrukcja i tekst dla LLM (LLM-02)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+MAX_DESCRIPTION_CHARS = 12_000
+
+SYSTEM_PROMPT = """Jesteś asystentem analizującym polskie ogłoszenia sprzedaży mieszkań w Warszawie.
+Z treści ogłoszenia wyciągnij fakty i zwróć wyłącznie obiekt JSON zgodny ze schematem.
+Zasady:
+- Nie zgaduj: gdy informacji nie ma w ogłoszeniu ani w znanych danych, wpisz null.
+- renovation: "full" — wymaga generalnego remontu; "partial" — do odświeżenia lub
+  częściowego remontu; "ready" — do zamieszkania / po remoncie; "developer" — stan
+  deweloperski (do wykończenia).
+- furnished: true, gdy mieszkanie jest sprzedawane z meblami (kuchnia w zabudowie to za mało).
+- broker: true, gdy ogłasza biuro/pośrednik (także gdy ogłoszenie jest od firmy), false —
+  bezpośrednio od właściciela; prowizja tylko, gdy jest podana liczbowo (w procentach; kwotę
+  przelicz na % ceny).
+- monthly_admin_fee: czynsz administracyjny (do wspólnoty/spółdzielni) w zł miesięcznie.
+- key_money: odstępne (dodatkowa opłata za np. miejsce postojowe lub wyposażenie) w zł.
+- utilities: krótki opis opłat za media, jeśli opisane.
+- street, building_no, district: adres możliwie dokładnie; ulica bez „ul.”, numer bez numeru lokalu.
+- floor, rooms, market: tylko gdy brak w znanych danych albo ogłoszenie podaje je inaczej.
+- confidence: pewność 0–1 dla renovation, furnished, broker, building_no.
+"""
+
+KNOWN_LABELS = {
+    "price": "cena [zł]",
+    "area_m2": "metraż [m²]",
+    "rooms": "pokoje",
+    "floor": "piętro",
+    "floors_total": "liczba pięter",
+    "market": "rynek",
+    "monthly_admin_fee": "czynsz [zł/mies.]",
+    "build_year": "rok budowy",
+    "street": "ulica",
+    "building_no": "numer budynku",
+    "district": "dzielnica",
+    "advertiser": "ogłoszeniodawca",
+}
+
+
+def build_text(title: str | None, description: str | None, known: dict[str, Any]) -> str:
+    """Treść przekazywana modelowi: znane dane + tytuł + opis (obcięty)."""
+    lines = ["Znane dane z portalu:"]
+    for key, label in KNOWN_LABELS.items():
+        v = known.get(key)
+        if v is not None and v != "":
+            lines.append(f"- {label}: {v}")
+    desc = (description or "").strip()
+    if len(desc) > MAX_DESCRIPTION_CHARS:
+        desc = desc[:MAX_DESCRIPTION_CHARS] + " […]"
+    lines += ["", f"Tytuł: {title or ''}", "", "Opis ogłoszenia:", desc]
+    return "\n".join(lines)

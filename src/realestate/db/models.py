@@ -133,6 +133,8 @@ class Property(Base):
         _enum(AnalysisState, "analysis_state"), default=AnalysisState.PENDING, index=True
     )
     analyzed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # NULL = lokalizacja jeszcze nieustalona przez geokodowanie (GEO-01, kolejka w analyze)
+    geocoded_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     listings: Mapped[list[Listing]] = relationship(back_populates="property")
     overrides: Mapped[list[PropertyOverride]] = relationship(
@@ -339,6 +341,8 @@ class LlmResult(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     raw_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     valid: Mapped[bool] = mapped_column(Boolean, default=False)
+    attempts: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
 
 
 class GeocodeCache(Base):
