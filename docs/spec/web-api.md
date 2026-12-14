@@ -1,0 +1,81 @@
+---
+type: spec
+title: CLI, strona WWW, REST API, zadania w tle
+area: CLI, WEB, API, JOB
+updated: 2026-12-14
+---
+
+# CLI
+
+### CLI-01 — Komendy
+| Komenda | Działanie |
+|---|---|
+| `scan [--profile NAME]` | skan sprzedaży i najmu wg profili |
+| `analyze [--property ID] [--force]` | analiza LLM + geokodowanie oczekujących |
+| `recalc [--property ID \| --all]` | przeliczenie opłacalności |
+| `rcn-sync [--file PATH]` | synchronizacja RCN (E2) |
+| `report [--criteria FILE...] [--dry-run]` | raport e-mail (E2); `--dry-run` zapisuje HTML do pliku |
+| `run` | całość: scan → analyze → recalc → report |
+| `serve` | strona WWW + API |
+| `browser-login [--portal NAME]` | widoczna przeglądarka z trwałym profilem (SCAN-09) |
+| `backup` | kopia bazy (OPS-03) |
+| `db upgrade` | migracje |
+
+Kod wyjścia ≠ 0 przy błędzie; komendy działają bez interakcji (nadają się do crona).
+- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: planned
+
+# Strona WWW
+
+Strona renderowana po stronie serwera (FastAPI + szablony), korzysta z tej samej warstwy usług co API. Dostępna w sieci lokalnej, **bez logowania** ([decyzja 0004](../decisions/0004-lan-bez-logowania.md)).
+
+### WEB-01 — Lista nieruchomości
+Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu, koszt pośrednika, PCC, cena końcowa/m² (inwestycja/metraż), całkowity koszt zakupu (inwestycja), roczny dochód z najmu (netto), ROI, cash-on-cash, rabat (RCN/oferty), flagi: nowa, okazja, obniżka, mało danych, założenie, kandydat do scalenia (kolor grupy), status.
+- Etap: E1.6 · Status: planned
+
+### WEB-02 — Filtry, sortowanie, zapisane kryteria
+Filtrowanie po: profilu, dzielnicy, cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
+- Akceptacja: zapisany plik kryteriów wczytany ponownie daje tę samą listę.
+- Etap: E1.6 · Status: planned
+
+### WEB-03 — Statusy
+Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy i ze szczegółów.
+- Etap: E1.6 · Status: planned
+
+### WEB-04 — Szczegóły nieruchomości
+Wszystkie dane z WEB-01, rozbicie kosztów i przychodu, scenariusz kredytowy, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
+- Etap: E1.7 · Status: planned
+
+### WEB-05 — Edycja i przeliczenie
+Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02), wykluczanie/ignorowanie/dodawanie ofert najmu (RENT-05), przycisk „przelicz” (pojedyncza) i „wymuś ponowną analizę LLM”. Wynik przeliczenia widoczny od razu.
+- Akceptacja: zmiana stanu remontu na ekranie zmienia ROI po przeliczeniu.
+- Etap: E1.7 · Status: planned
+
+### WEB-06 — Scalanie
+Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie duplikat”, „rozdziel” (dla scalonej nieruchomości).
+- Etap: E3 · Status: planned
+
+### WEB-07 — Uruchamianie zadań
+Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.
+- Etap: E1.7 · Status: planned
+
+# REST API
+
+### API-01 — `/api/v1`
+REST JSON pod `/api/v1` z automatyczną dokumentacją OpenAPI. Obejmuje wszystkie operacje strony WWW: lista z filtrami, szczegóły, edycja/nadpisania, statusy, wykluczenia najmu, przeliczanie, zadania, kryteria, scalanie.
+- Akceptacja: test — każda akcja WEB ma endpoint API.
+- Etap: E1.6–E1.7 (bieżąco), E5 (kompletność pod Androida) · Status: planned
+
+### API-02 — Gotowość na uwierzytelnienie
+Bez logowania teraz; API zaprojektowane tak, by dało się dodać token (middleware) bez zmian w endpointach. Dostęp spoza domu (VPN, np. Tailscale + token) — wymaganie przyszłe.
+- Etap: E5 · Status: planned
+
+# Zadania w tle
+
+### JOB-01 — Wykonanie w tle
+Zadanie uruchomione z WWW wykonuje się w tle; strona nie czeka. Każdy przebieg zapisuje `job_run` (wyzwalacz, czas, postęp, log, błędy).
+- Etap: E1.7 · Status: planned
+
+### JOB-02 — Blokada
+Blokada w bazie (`job_lock`) nie pozwala uruchomić drugiego przebiegu tego samego rodzaju (oraz `run` równolegle ze składowymi). Dotyczy CLI, crona i WWW. Blokada osierocona (proces nie żyje, przekroczony limit czasu) jest zwalniana.
+- Akceptacja: test — druga próba `scan` w trakcie trwającego kończy się komunikatem „zadanie już trwa”.
+- Etap: E1.7 · Status: planned

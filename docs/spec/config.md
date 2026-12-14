@@ -1,0 +1,66 @@
+---
+type: spec
+title: Konfiguracja i wartości domyślne
+area: CFG
+updated: 2026-12-14
+---
+
+# Konfiguracja
+
+### CFG-01 — Pliki konfiguracji
+Konfiguracja w `config.yaml` (wersjonowany przykład `config.example.yaml`), sekrety w `.env` (poza repo). Ścieżka konfiguracji podawana opcją `--config` lub zmienną środowiskową. Konfiguracja jest walidowana przy starcie (czytelny błąd przy złej wartości).
+- Akceptacja: błędna wartość (np. ujemny koszt remontu) zatrzymuje program z komunikatem wskazującym pole.
+- Etap: E1.1 · Status: planned
+
+### CFG-02 — Profile skanowania
+Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, miasto, dzielnice, przedziały ceny, ceny/m², metrażu, liczby pokoi, maksymalny wiek ogłoszenia, limit stron, włączony/wyłączony. Profile skanowania są niezależne od zapisanych kryteriów widoku.
+- Akceptacja: dwa profile skanują niezależnie; wyłączony profil jest pomijany.
+- Etap: E1.2 · Status: planned
+
+### CFG-03 — Sekrety
+`.env`: hasło aplikacji Gmail, klucze API (Anthropic, Google), `CLAUDE_CODE_OAUTH_TOKEN`. Sekrety nie trafiają do logów ani do bazy.
+- Akceptacja: test — log przebiegu nie zawiera wartości sekretów.
+- Etap: E1.1 · Status: planned
+
+## Wartości domyślne (do zmiany w `config.yaml`)
+
+| Klucz | Domyślnie | Opis |
+|---|---|---|
+| `costs.renovation_per_m2.full` | 3000 zł | remont pełny |
+| `costs.renovation_per_m2.partial` | 1200 zł | remont częściowy |
+| `costs.renovation_per_m2.ready` | 0 zł | do zamieszkania |
+| `costs.renovation_per_m2.developer` | 2500 zł | wykończenie stanu deweloperskiego |
+| `costs.furnishing.fixed` | 30 000 zł | umeblowanie — ryczałt (tylko nieumeblowane) |
+| `costs.furnishing.per_m2` | 300 zł | umeblowanie — za m² |
+| `costs.broker_fee_default_pct` | 1,5 % + VAT 23 % (= 1,845 %) | gdy pośrednik, a LLM nie znalazł prowizji |
+| `costs.pcc_pct` | 2 % | tylko rynek wtórny |
+| `costs.notary_pct` | 1,5 % | notariusz + opłaty sądowe |
+| `income.vacancy_weeks` | 1 | pustostan w roku |
+| `income.rental_tax_pct` | 8,5 % | ryczałt od najmu |
+| `loan.down_payment_pct` | 20 % | wkład własny (od ceny) |
+| `loan.interest_pct` | 7,0 % | oprocentowanie roczne |
+| `loan.years` | 25 | okres kredytu, raty równe |
+| `rental_match.radius_m` | 1000 | promień dopasowania najmu |
+| `rental_match.area_tolerance_pct` | 20 | tolerancja metrażu |
+| `rental_match.rooms_tolerance` | 1 | tolerancja liczby pokoi |
+| `rental_match.min_samples` | 3 | poniżej → „mało danych” |
+| `rental.inactive_after_days` | 7 | oferta najmu niewidziana → nieaktywna |
+| `rental.history_days` | 90 | nieaktywne oferty liczone do średniej |
+| `listing_inactive_after_days` | 7 | ogłoszenie sprzedaży niewidziane → nieaktywne |
+| `opportunity.discount_threshold_pct` | 10 | próg flagi „okazja” |
+| `rcn.radius_steps_m` | [500, 1000] | potem dzielnica |
+| `rcn.months` | 24 | okno transakcji |
+| `rcn.area_tolerance_pct` | 30 | |
+| `rcn.min_samples` | 5 | |
+| `rcn.teryt` | ["1465"] | powiaty (1465 = Warszawa) |
+| `scan.delay_s` | [2, 5] | losowe opóźnienie między zapytaniami |
+| `scan.fetch_phones` | true | pobieranie telefonów dla nowych ogłoszeń sprzedaży |
+| `llm.provider` | `claude_cli` | `claude_cli` / `anthropic_api` / `google` |
+| `llm.fallback_provider` | brak | zapasowy dostawca |
+| `llm.max_per_run` | 100 | limit analiz na przebieg |
+| `geocode.min_interval_s` | 1 | limit Nominatim |
+| `ui.new_badge_days` | 3 | plakietka „nowa” |
+| `report.top_n` | 10 | top N na sekcję |
+| `report.recipients` | [] | odbiorcy raportu |
+| `backup.dir` | `./backups` | katalog kopii |
+| `backup.keep_daily` / `keep_monthly` | 14 / 6 | rotacja kopii |
