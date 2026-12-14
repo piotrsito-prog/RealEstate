@@ -25,6 +25,8 @@ from realestate.portals.base import fold
 
 log = logging.getLogger(__name__)
 
+CANDIDATES = 5  # wyników na zapytanie — wybór zgodnego z dzielnicą
+_SUBURB_KEYS = ("suburb", "city_district", "borough")
 _DISTRICT_TYPES = {"suburb", "city_district", "borough", "quarter", "neighbourhood", "district"}
 
 
@@ -77,19 +79,23 @@ class Geocoder:
         building_no: str | None = None,
         district: str | None = None,
         city: str | None = "Warszawa",
+        within_district: str | None = None,
     ) -> GeoResult | None:
         """Najdokładniejszy znaleziony wynik: budynek → ulica → dzielnica.
 
+        `within_district` — ulica musi leżeć w tej dzielnicy (w mieście bywa kilka ulic o tej
+        samej nazwie). `district` — zapasowe zapytanie o środek dzielnicy.
         Rzuca `GeocodeUnavailable` lub `GeocodeBudgetExceeded` (wynik nieustalony — ponów
-        w kolejnym przebiegu); `None` = adres nie istnieje w OSM.
+        w kolejnym przebiegu); `None` = adresu nie znaleziono.
         """
         city = city or "Warszawa"
         if street and building_no:
-            r = self.lookup(session, {"street": f"{building_no} {street}", "city": city}, city)
+            params = {"street": f"{building_no} {street}", "city": city}
+            r = self.lookup(session, params, city, within=within_district)
             if r is not None:
                 return r
         if street:
-            r = self.lookup(session, {"street": street, "city": city}, city)
+            r = self.lookup(session, {"street": street, "city": city}, city, within=within_district)
             if r is not None:
                 return r
         if district:
@@ -97,16 +103,22 @@ class Geocoder:
         return None
 
     def lookup(
-        self, session: Session, params: dict[str, str], city: str, *, district: bool = False
+        self,
+        session: Session,
+        params: dict[str, str],
+        city: str,
+        *,
+        district: bool = False,
+        within: str | None = None,
     ) -> GeoResult | None:
-        key = cache_key(params)
+        key = cache_key({**params, "in": within} if within else params)
         cached = session.get(GeocodeCache, key)
         if cached is not None:
             if cached.lat is None or cached.lon is None or cached.precision is None:
                 return None
             return GeoResult(cached.lat, cached.lon, cached.precision)
         data = self._request(params)
-        result = interpret(data, city, district=district)
+        result = interpret(data, city, district=district, within=within)
         session.add(
             GeocodeCache(
                 query=key,
@@ -139,7 +151,7 @@ class Geocoder:
             **params,
             "format": "jsonv2",
             "addressdetails": "1",
-            "limit": "1",
+            "limit": str(CANDIDATES),
             "countrycodes": "pl",
         }
         try:
@@ -162,16 +174,32 @@ def cache_key(params: dict[str, str]) -> str:
     return "&".join(parts)
 
 
-def interpret(data: list[dict[str, Any]], city: str, *, district: bool = False) -> GeoResult | None:
-    """Pierwszy wynik → współrzędne i precyzja; wynik spoza miasta odrzucony."""
-    if not data:
-        return None
-    hit = data[0]
+def interpret(
+    data: list[dict[str, Any]], city: str, *, district: bool = False, within: str | None = None
+) -> GeoResult | None:
+    """Pierwszy pasujący wynik → współrzędne i precyzja.
+
+    Odrzucane: wyniki spoza miasta, a przy `within` — spoza wskazanej dzielnicy (porównanie
+    z `address.suburb`; wynik bez informacji o dzielnicy nie jest odrzucany).
+    """
+    for hit in data or []:
+        r = _one(hit, city, district=district, within=within)
+        if r is not None:
+            return r
+    return None
+
+
+def _one(hit: dict[str, Any], city: str, *, district: bool, within: str | None) -> GeoResult | None:
     addr = hit.get("address") or {}
     found_city = addr.get("city") or addr.get("town") or addr.get("village")
     if found_city is not None and fold(found_city) != fold(city):
         log.info("nominatim: wynik spoza miasta %s: %s", city, hit.get("display_name"))
         return None
+    if within:
+        suburbs = [addr[k] for k in _SUBURB_KEYS if addr.get(k)]
+        if suburbs and fold(within) not in {fold(x) for x in suburbs}:
+            log.info("nominatim: wynik spoza dzielnicy %s: %s", within, hit.get("display_name"))
+            return None
     try:
         lat, lon = float(hit["lat"]), float(hit["lon"])
     except KeyError, TypeError, ValueError:

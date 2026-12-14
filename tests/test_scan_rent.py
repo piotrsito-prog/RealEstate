@@ -101,7 +101,8 @@ class FakeGeocoder:
         self.fail: Exception | None = None
         self.budget: int | None = None
 
-    def geocode(self, session, *, street, building_no=None, district=None, city=None):
+    def geocode(self, session, *, street, building_no=None, district=None, city=None,
+                within_district=None):  # fmt: skip
         self.calls.append((street, building_no, district))
         if self.fail is not None:
             raise self.fail

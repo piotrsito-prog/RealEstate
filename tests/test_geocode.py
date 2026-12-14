@@ -90,7 +90,7 @@ def test_building_precision(session, nominatim):
             "city": "Warszawa",
             "format": "jsonv2",
             "countrycodes": "pl",
-            "limit": "1",
+            "limit": "5",
         }.items()
     )
 
@@ -154,6 +154,26 @@ def test_result_outside_city_rejected():
     data = rec("street")
     data[0]["address"]["city"] = "Piaseczno"
     assert interpret(data, "Warszawa") is None
+
+
+def test_street_in_wrong_district_skipped():
+    """W Warszawie są dwie ulice Rejtana — wybierany wynik z dzielnicy ogłoszenia."""
+    other = rec("street")[0] | {"lat": "52.2435", "lon": "21.2151"}
+    other["address"] = other["address"] | {"suburb": "Wesoła"}
+    right = rec("street")[0] | {"lat": "52.2010", "lon": "21.0230"}
+    right["address"] = right["address"] | {"suburb": "Mokotów"}
+    r = interpret([other, right], "Warszawa", within="Mokotów")
+    assert (r.lat, r.lon) == (52.201, 21.023)
+    assert interpret([other], "Warszawa", within="Mokotów") is None
+    assert interpret([other], "Warszawa").lat == 52.2435
+
+
+def test_within_district_cached_separately(session, nominatim):
+    g = nominatim()
+    assert g.geocode(session, street="Zajęcza", within_district="Mokotów") is None
+    assert g.geocode(session, street="Zajęcza", within_district="Śródmieście") is not None
+    assert g.geocode(session, street="Zajęcza").precision is GeoPrecision.STREET
+    assert len(nominatim.calls) == 3
 
 
 def test_district_query_needs_area_result():

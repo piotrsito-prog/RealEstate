@@ -611,7 +611,11 @@ def locate_rentals(
             hit = None
             if r.street:
                 hit = geocoder.geocode(
-                    session, street=r.street, building_no=r.building_no, city=r.city
+                    session,
+                    street=r.street,
+                    building_no=r.building_no,
+                    city=r.city,
+                    within_district=r.district,
                 )
             if hit is not None:
                 _set_location(r, hit.lat, hit.lon, hit.precision, now)
