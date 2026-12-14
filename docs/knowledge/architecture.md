@@ -2,14 +2,14 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.4 zrealizowany (skan, geokodowanie, analiza LLM); dalsze warstwy — projekt
+status: E1.5 zrealizowany (skan, geokodowanie, analiza LLM, dopasowanie najmu, opłacalność); WWW/API — projekt
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.4)
+## Stan faktyczny (po E1.5)
 
 ```
 src/realestate/
@@ -22,7 +22,8 @@ src/realestate/
     models.py         14 tabel z docs/spec/data-model.md; enumy jako tekst + CHECK
     session.py        engine (SQLite: foreign_keys=ON, WAL), sessionmaker
   migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
-    versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py
+    versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
+                      0005_analysis_breakdown.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -49,6 +50,12 @@ src/realestate/
     properties.py     effective_value / set_override / clear_override / current_price / has_location
     analyze.py        kolejka pending z opisem → LLM (przełączanie dostawców) → llm_result + pola
                       property → geokodowanie przeanalizowanych (budynek → pinezka → ulica → dzielnica)
+    calc.py           (E1.5) czyste obliczenia: compute(CalcInputs) → CalcResult, median, loan_payment,
+                      discount_pct, opportunity; założenia dla braków
+    matching.py       (E1.5) match_property: bbox w SQL + haversine, metraż/pokoje, precyzja
+                      building/street; rent_sample
+    recalc.py         (E1.5) recalc(ids|None): dopasowanie → mediana najmu → compute → rabat vs
+                      mediana ofert (dzielnica, rynek) → okazja; zastępuje wiersz analysis
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
     scan.py           scan(): profile sale → strony wyników → filtr lokalny → upsert → kolejka
                       szczegółów (limit); profile rent → rental (upsert) → lokalizacja ofert
@@ -83,6 +90,13 @@ Zasady wprowadzone w E1.4:
 - **LLM zapisuje kolumny `property`** (jak skan); nadpisania ręczne wygrywają w wartości efektywnej (LLM-05). Pola strony mają pierwszeństwo przed LLM dla czynszu, piętra, pokoi, rynku.
 - **Stany analizy**: `pending` → `done` (poprawny wynik) / `failed` (2× niezgodny ze schematem — do ręcznego uzupełnienia). Brak działającego dostawcy przerywa przebieg, nieruchomości zostają `pending`.
 - **Geokodowanie nieruchomości** po LLM, kolejka `property.geocoded_at IS NULL`; ponowna analiza zeruje `geocoded_at`.
+
+Zasady wprowadzone w E1.5:
+- **Obliczenia bez bazy** (`calc.compute`) — test referencyjny CALC-05 na czystej funkcji; `recalc` tylko zbiera wejścia z wartości efektywnych.
+- **Jedna bieżąca analiza** na nieruchomość; `inputs` zawiera wejścia, próbę najmu, medianę ofert, założenia i użytą konfigurację kosztów.
+- Przeliczane są nieruchomości `done`/`failed`; `pending` czekają na LLM (jawne `recalc --property` liczy każdą).
+- **Wyzwalacze w CLI**: `scan` → zmiana cen (te nieruchomości) lub zmiana ofert najmu (wszystkie); `analyze` → przeanalizowane; `run` = scan → analyze → recalc wszystkich. Kroki CLI (`_scan_step`, `_analyze_step`, `_recalc_step`) są wspólne dla komend i `run`.
+- Teksty wypisywane w konsoli — tylko znaki z cp1250 (dev-environment.md).
 
 ## Docelowo — warstwy
 

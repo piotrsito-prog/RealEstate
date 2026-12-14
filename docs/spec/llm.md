@@ -58,4 +58,4 @@ Nieruchomości (w `analyze`, po LLM): ulica + numer → Nominatim; budynek w pro
 
 ### GEO-02 — Brak współrzędnych
 Nieruchomość bez współrzędnych nie jest dopasowywana do najmu ani RCN; ma flagę „brak lokalizacji” do ręcznego uzupełnienia (adres lub współrzędne na ekranie edycji).
-- Etap: E1.4 (flaga), E1.5 (pomijanie w dopasowaniu), E1.7 (edycja) · Status: in-progress (`has_location`, liczba bez lokalizacji w `analyze`: E1.4)
+- Etap: E1.4 (flaga), E1.5 (pomijanie w dopasowaniu), E1.7 (edycja) · Status: in-progress (`has_location`, liczba bez lokalizacji w `analyze`: E1.4; brak dopasowań i założenie `no_location` w analizie: E1.5; edycja: E1.7)

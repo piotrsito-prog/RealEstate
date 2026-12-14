@@ -164,7 +164,7 @@ class Geocoder:
             data = r.json()
         except ValueError as e:
             raise GeocodeUnavailable(f"Nominatim: błędny JSON: {e}") from e
-        log.debug("nominatim %s → %d wyników", params, len(data))
+        log.debug("nominatim %s: %d wyników", params, len(data))
         return data if isinstance(data, list) else []
 
 

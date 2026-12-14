@@ -11,6 +11,7 @@ Ustalenia z realizacji E1.1.
 - **Narzędzia**: Python 3.14.7, uv 0.12.23. Docker nie jest zainstalowany lokalnie (potrzebny dopiero w E4).
 - **Zmienne środowiska użytkownika**: w systemie ustawiona jest zmienna `GOOGLE_API_KEY`. `Secrets` (pydantic-settings) czyta środowisko **przed** `.env`, więc aplikacja ją widzi. Testy sekretów muszą czyścić zmienne (`monkeypatch.delenv` dla wszystkich pól `Secrets`).
 - **Kodowanie w konsoli**: w PowerShell polskie znaki z CLI wyświetlają się poprawnie; w Git Bash (potok) pojawiają się krzaki — to tylko wyświetlanie, nie błąd aplikacji.
+- **Znaki spoza cp1250 w komunikatach CLI wywracają program** (2026-12-14, E1.5): przy wyjściu przekierowanym Python używa cp1250 i `typer.echo("… −0")` (U+2212) rzuca `UnicodeEncodeError`. W tekstach wypisywanych (CLI, logi konsoli) tylko znaki z cp1250: polskie litery, „—”, „„”” są OK; **nie używać „−”, „→”, „≤”, „²”**. Docstringi i pliki z logami (UTF-8) — bez ograniczeń. Ręczna kontrola: `PYTHONIOENCODING=utf-8` przy wypisywaniu własnych skryptów.
 - **Skrypty PowerShell 5.1** z polskimi znakami muszą być zapisane jako **UTF-8 z BOM** — inaczej PS 5.1 czyta je jako ANSI.
 - **Harmonogram zadań**: `New-ScheduledTaskTrigger` nie ma wyzwalacza miesięcznego; klasa CIM `MSFT_TaskMonthlyTrigger` ma pola `DaysOfMonth`/`MonthOfYear` typu UInt16 (nieintuicyjne) — dla zadań miesięcznych używamy `schtasks.exe /SC MONTHLY`.
 - **Końce linii**: `.gitattributes` wymusza LF (pod serwer Linux), `.ps1` — CRLF. `core.autocrlf=true` na tej maszynie.

@@ -21,7 +21,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | `merge_candidate` | property_a, property_b, score, reasons[], group_color, state (open/merged/dismissed) |
 | `rental` | id, portal, portal_id, url, title, published_at, first_seen_at, last_seen_at, active, rent, admin_fee, heating_fee, area_m2, rooms, street, building_no, district, city, is_business, lat, lon, geo_precision, geocoded_at (NULL = kolejka lokalizacji), needs_map (lokalizacja z mapy strony oferty), map_radius_m, ignored (global) |
 | `property_rental` | property_id, rental_id, distance_m, auto (bool), excluded (bool), manual (bool) — relacja wiele-do-wielu |
-| `analysis` | property_id, computed_at, inputs (JSON), total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, discount_vs_rcn_pct, rcn_sample_size, is_opportunity |
+| `analysis` | property_id, computed_at, inputs (JSON), price, price_m2, monthly_rent, renovation_cost, broker_cost, pcc_cost, notary_cost, furnishing_cost, total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, offers_sample_size, discount_vs_rcn_pct, rcn_sample_size, is_opportunity, opportunity_source, has_assumptions — jedna bieżąca na nieruchomość |
 | `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |
 | `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool), attempts, error |
 | `geocode_cache` | query, lat, lon, precision, created_at |
@@ -44,7 +44,7 @@ Edycja pola na ekranie zapisuje `property_override`. Wartość efektywna = nadpi
 ### DATA-03 — Historia cen
 Każda zmiana ceny ogłoszenia zapisuje wpis w `price_history`. Spadek ceny powoduje ponowne przeliczenie analizy i oznaczenie „obniżka” dla raportu.
 - Akceptacja: test — skan z niższą ceną tworzy wpis historii i nową analizę.
-- Etap: E1.2 · Status: in-progress (historia cen: E1.2 — także pierwsza cena i zmiana ceny na stronie ogłoszenia; przeliczenie analizy i „obniżka”: E1.5/E2)
+- Etap: E1.2 · Status: in-progress (historia cen: E1.2 — także pierwsza cena i zmiana ceny na stronie ogłoszenia; przeliczenie analizy po zmianie ceny: E1.5; oznaczenie „obniżka” w raporcie: E2)
 
 ### DATA-04 — Aktywność ogłoszeń sprzedaży
 Ogłoszenie widziane w skanie: `last_seen_at = teraz`, `active = true`. Ogłoszenie niewidziane przez `listing_inactive_after_days` (domyślnie 7) dni: `active = false`. Nieruchomość jest aktywna, gdy ma co najmniej jedno aktywne ogłoszenie. Dane nigdy nie są usuwane.

@@ -49,6 +49,7 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `rental.history_days` | 90 | nieaktywne oferty liczone do średniej |
 | `listing_inactive_after_days` | 7 | ogłoszenie sprzedaży niewidziane → nieaktywne |
 | `opportunity.discount_threshold_pct` | 10 | próg flagi „okazja” |
+| `opportunity.min_offer_samples` | 5 | min. ofert sprzedaży w dzielnicy (i rynku) do mediany ceny/m² (CALC-06) |
 | `rcn.radius_steps_m` | [500, 1000] | potem dzielnica |
 | `rcn.months` | 24 | okno transakcji |
 | `rcn.area_tolerance_pct` | 30 | |

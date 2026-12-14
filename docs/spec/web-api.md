@@ -12,17 +12,17 @@ updated: 2026-12-14
 |---|---|
 | `scan [--profile NAME]` | skan sprzedaży i najmu wg profili |
 | `analyze [--property ID] [--force]` | analiza LLM + geokodowanie oczekujących |
-| `recalc [--property ID \| --all]` | przeliczenie opłacalności |
+| `recalc [--property ID \| --all]` | przeliczenie opłacalności (bez opcji = `--all`) |
 | `rcn-sync [--file PATH]` | synchronizacja RCN (E2) |
 | `report [--criteria FILE...] [--dry-run]` | raport e-mail (E2); `--dry-run` zapisuje HTML do pliku |
-| `run` | całość: scan → analyze → recalc → report |
+| `run` | całość: scan → analyze → recalc → report (kroki wykonują się mimo błędów poprzednich) |
 | `serve` | strona WWW + API |
 | `browser-login [--portal NAME]` | widoczna przeglądarka z trwałym profilem (SCAN-09) |
 | `backup` | kopia bazy (OPS-03) |
 | `db upgrade` | migracje |
 
 Kod wyjścia ≠ 0 przy błędzie; komendy działają bez interakcji (nadają się do crona).
-- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login; E1.3: scan (najem, lokalizacja ofert najmu); E1.4: analyze)
+- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login; E1.3: scan (najem, lokalizacja ofert najmu); E1.4: analyze; E1.5: recalc, run bez raportu; scan i analyze przeliczają zmienione nieruchomości)
 
 # Strona WWW
 

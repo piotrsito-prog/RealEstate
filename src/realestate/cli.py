@@ -248,7 +248,7 @@ def _recalc_step(session, cfg: AppConfig, ids=None, *, any_state: bool = False):
     res = do_recalc(session, cfg, ids, any_state=any_state)
     typer.echo(
         f"Przeliczone: {res.computed} (bez ceny/metrażu: {res.skipped}), "
-        f"okazje: {res.opportunities}, dopasowania najmu: +{res.links_added}/−{res.links_removed}"
+        f"okazje: {res.opportunities}, dopasowania najmu: +{res.links_added}/-{res.links_removed}"
     )
     _print_errors(res.errors)
     return res
@@ -404,7 +404,7 @@ def report(
 
 @app.command()
 def run() -> None:
-    """Całość: scan → analyze → recalc --all (raport — E2). Kroki wykonują się mimo błędów."""
+    """Całość: scan, analyze, recalc --all (raport — E2). Kroki wykonują się mimo błędów."""
     cfg = _load()
     ok = True
     engine = None

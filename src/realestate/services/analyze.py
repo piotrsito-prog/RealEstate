@@ -179,8 +179,8 @@ def _run_llm(
             state["idx"] += 1
             if state["idx"] < len(providers):
                 nxt = providers[state["idx"]].name
-                res.provider_switches.append(f"{p.name} → {nxt}")
-                log.warning("przełączenie dostawcy LLM: %s → %s", p.name, nxt)
+                res.provider_switches.append(f"{p.name} -> {nxt}")
+                log.warning("przełączenie dostawcy LLM: %s -> %s", p.name, nxt)
     return None
 
 

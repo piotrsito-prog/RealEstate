@@ -195,7 +195,7 @@ def test_recalc_command(tmp_path):
     path = _seed_for_recalc(tmp_path)
     r = runner.invoke(app, ["--config", str(path), "recalc"])
     assert r.exit_code == 0, r.output
-    assert "Przeliczone: 1" in r.output and "dopasowania najmu: +4/−0" in r.output
+    assert "Przeliczone: 1" in r.output and "dopasowania najmu: +4/-0" in r.output
     r = runner.invoke(app, ["--config", str(path), "recalc", "--property", "1"])
     assert r.exit_code == 0 and "Przeliczone: 1" in r.output
     r = runner.invoke(app, ["--config", str(path), "recalc", "--property", "99"])

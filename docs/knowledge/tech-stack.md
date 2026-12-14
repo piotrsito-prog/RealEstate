@@ -43,6 +43,8 @@ updated: 2026-12-14
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
 
+E1.5 bez nowych zależności (obliczenia: `statistics.median`, własna rata annuitetowa).
+
 E1.4 bez nowych zależności: `claude -p` przez `subprocess` (Claude Code CLI 2.1.346, model `haiku`).
 
 E1.3 bez nowych zależności: Nominatim przez httpx (`MockTransport` w testach), odległości — własny haversine.

@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`). Następny krok: **E1.5** (dopasowanie najmu, ROI, okazje). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje). Następny krok: **E1.6** (WWW: lista, filtry). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -36,6 +36,7 @@ Każdy plik w `docs/` ma nagłówek YAML z polem `type` (Open Knowledge Format).
 - Sekrety tylko w `.env` (poza repo), nigdy w logach.
 - Kody wyjścia CLI: 0 OK, 1 błąd, 2 konfiguracja, 3 niezaimplementowane.
 - Czas w bazie: naiwny UTC (`realestate.db.utcnow`).
+- Teksty wypisywane w konsoli (CLI, logi WARNING+) tylko ze znakami z cp1250 — bez „−”, „→”, „≤”, „²” (inaczej `UnicodeEncodeError` na Windows).
 - Pułapki środowiska Windows: [docs/knowledge/dev-environment.md](docs/knowledge/dev-environment.md).
 
 ## Commands
@@ -51,6 +52,8 @@ uv run realestate config check
 uv run realestate db upgrade              # migracje
 uv run realestate scan [--profile NAME]   # skan sprzedaży i najmu (sieć!)
 uv run realestate analyze [--property ID [--force]]   # analiza LLM (claude -p) + geokodowanie
+uv run realestate recalc [--property ID | --all]      # dopasowanie najmu, ROI, okazje
+uv run realestate run                     # scan → analyze → recalc (raport: E2)
 uv run python scripts/capture_fixture.py URL NAZWA   # nowa fixture Otodom
 ```
 
