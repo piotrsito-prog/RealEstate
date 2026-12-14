@@ -145,6 +145,7 @@ class Scan(_Strict):
     delay_s: tuple[NonNeg, NonNeg] = (2, 5)
     fetch_phones: bool = True
     max_details_per_run: Annotated[int, Field(ge=0)] = 150
+    max_rental_details_per_run: Annotated[int, Field(ge=0)] = 100
     timeout_s: Annotated[float, Field(gt=0)] = 30
     max_retries: Annotated[int, Field(ge=0, le=10)] = 3
     user_agent: str = DEFAULT_USER_AGENT
@@ -167,7 +168,11 @@ class Llm(_Strict):
 
 class Geocode(_Strict):
     min_interval_s: Annotated[float, Field(ge=1)] = 1
-    user_agent: str = "realestate-personal-tool"
+    user_agent: str = Field(default="realestate-personal-tool", min_length=1)
+    base_url: str = "https://nominatim.openstreetmap.org"
+    timeout_s: Annotated[float, Field(gt=0)] = 20
+    max_requests_per_run: Annotated[int, Field(ge=0)] = 1000
+    portal_max_radius_m: NonNeg = 500
 
 
 class Ui(_Strict):

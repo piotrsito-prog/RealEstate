@@ -80,6 +80,7 @@ scan:
   delay_s: [2, 5]
   fetch_phones: true
   max_details_per_run: 150   # stron ogłoszeń otwieranych w przebiegu
+  max_rental_details_per_run: 100   # stron ofert najmu (lokalizacja z mapy, gdy brak ulicy)
   timeout_s: 30
   max_retries: 3
   # user_agent: "Mozilla/5.0 ..."   # domyślnie nagłówek zwykłej przeglądarki
@@ -91,7 +92,11 @@ llm:
 
 geocode:
   min_interval_s: 1
-  user_agent: realestate-personal-tool
+  user_agent: realestate-personal-tool   # bez danych osobowych
+  base_url: https://nominatim.openstreetmap.org
+  timeout_s: 20
+  max_requests_per_run: 1000   # zapytania sieciowe; trafienia z pamięci podręcznej nie liczą się
+  portal_max_radius_m: 500     # pinezka portalu o większym promieniu = tylko dzielnica
 
 ui:
   new_badge_days: 3

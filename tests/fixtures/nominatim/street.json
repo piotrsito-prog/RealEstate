@@ -1,0 +1,35 @@
+[
+ {
+  "place_id": 177823864,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "way",
+  "osm_id": 509898487,
+  "lat": "52.2384872",
+  "lon": "21.0257750",
+  "category": "highway",
+  "type": "tertiary",
+  "place_rank": 26,
+  "importance": 0.0534169962615396,
+  "addresstype": "tertiary",
+  "name": "Zajęcza",
+  "display_name": "Zajęcza, Powiśle-Skarpa, Powiśle, Śródmieście, Warszawa, województwo mazowieckie, 00-350, Polska",
+  "address": {
+   "road": "Zajęcza",
+   "city_block": "Powiśle-Skarpa",
+   "quarter": "Powiśle",
+   "suburb": "Śródmieście",
+   "city": "Warszawa",
+   "state": "województwo mazowieckie",
+   "ISO3166-2-lvl4": "PL-14",
+   "postcode": "00-350",
+   "country": "Polska",
+   "country_code": "pl"
+  },
+  "boundingbox": [
+   "52.2383438",
+   "52.2386313",
+   "21.0253111",
+   "21.0262387"
+  ]
+ }
+]
