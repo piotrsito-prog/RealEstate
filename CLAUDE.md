@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet). Następny krok: **E1.2** (skan sprzedaży Otodom). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom). Następny krok: **E1.3** (skan najmu, geokodowanie). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -42,12 +42,15 @@ Każdy plik w `docs/` ma nagłówek YAML z polem `type` (Open Knowledge Format).
 
 ```
 uv sync                                   # środowisko i zależności
+uv run playwright install chromium        # przeglądarka dla Playwright
 uv run pytest                             # testy (bez sieci)
 uv run pytest tests/test_config.py::test_missing_file   # pojedynczy test
 uv run ruff check . && uv run ruff format --check .     # lint i format
 uv run realestate --help                  # CLI (konfiguracja: --config / REALESTATE_CONFIG / ./config.yaml)
 uv run realestate config check
 uv run realestate db upgrade              # migracje
+uv run realestate scan [--profile NAME]   # skan sprzedaży (sieć!)
+uv run python scripts/capture_fixture.py URL NAZWA   # nowa fixture Otodom
 ```
 
 Nowa migracja po zmianie modeli (`src/realestate/db/models.py`): wygeneruj autogenerate przez `realestate.services.db_admin.alembic_config(url)` + `alembic.command.revision(..., autogenerate=True)` na bazie po `upgrade`, przejrzyj plik w `src/realestate/migrations/versions/`; test `test_models_match_migrations` wykrywa brak migracji.

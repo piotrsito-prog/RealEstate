@@ -15,7 +15,7 @@ Konfiguracja w `config.yaml` (wersjonowany przykład `config.example.yaml`), sek
 ### CFG-02 — Profile skanowania
 Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, miasto, dzielnice, przedziały ceny, ceny/m², metrażu, liczby pokoi, maksymalny wiek ogłoszenia, limit stron, włączony/wyłączony. Profile skanowania są niezależne od zapisanych kryteriów widoku.
 - Akceptacja: dwa profile skanują niezależnie; wyłączony profil jest pomijany.
-- Etap: E1.2 · Status: in-progress (model i walidacja profili: E1.1; użycie w skanie: E1.2)
+- Etap: E1.2 · Status: done (2026-12-14; jawnie wskazany `--profile` jest skanowany także, gdy wyłączony; Otodom: tylko miasto Warszawa)
 
 ### CFG-03 — Sekrety
 `.env`: hasło aplikacji Gmail, klucze API (Anthropic, Google), `CLAUDE_CODE_OAUTH_TOKEN`. Sekrety nie trafiają do logów ani do bazy.
@@ -56,6 +56,10 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `rcn.teryt` | ["1465"] | powiaty (1465 = Warszawa) |
 | `scan.delay_s` | [2, 5] | losowe opóźnienie między zapytaniami |
 | `scan.fetch_phones` | true | pobieranie telefonów dla nowych ogłoszeń sprzedaży |
+| `scan.max_details_per_run` | 10 (**tymczasowo**) | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); po sprawdzeniu E1.2 zwiększyć (rekomendacja 150) |
+| `scan.timeout_s` | 30 | limit czasu zapytania / ładowania strony |
+| `scan.max_retries` | 3 | ponowienia przy błędzie przejściowym |
+| `scan.user_agent` | nagłówek Chrome | User-Agent zwykłych zapytań HTTP |
 | `llm.provider` | `claude_cli` | `claude_cli` / `anthropic_api` / `google` |
 | `llm.fallback_provider` | brak | zapasowy dostawca |
 | `llm.max_per_run` | 100 | limit analiz na przebieg |
@@ -72,5 +76,6 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `paths.log_dir` | `logs` | logi |
 | `paths.browser_profile_dir` | `browser-profile` | trwały profil Playwright |
 | `paths.criteria_dir` | `criteria` | zapisane kryteria widoku |
+| `paths.snapshot_dir` | `data/snapshots` | surowe dane ogłoszeń (JSON, `<portal>/<id>.json`) |
 
 Ścieżki względne liczone są względem katalogu pliku konfiguracji. Nieznane klucze są błędem (literówki nie przechodzą po cichu).

@@ -40,7 +40,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | Etap | Zakres | Status |
 |---|---|---|
 | E1.1 | Szkielet: projekt, konfiguracja, modele + migracje, szkielet CLI, kopie bazy | **done** — [plan](plans/E1.1.md) |
-| E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | plan gotowy — [plan](plans/E1.2.md) |
+| E1.2 | Skan sprzedaży Otodom: profile, zapis, historia cen, cookies/Playwright | **done** — [plan](plans/E1.2.md) |
 | E1.3 | Skan najmu Otodom, geokodowanie Nominatim, reguły aktywności | planned |
 | E1.4 | Analiza ogłoszeń przez LLM (`claude -p`, interfejs dostawców) | planned |
 | E1.5 | Dopasowanie najmu, ROI, scenariusz kredytowy, rabat vs mediana ofert, okazje | planned |
@@ -53,13 +53,13 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 
 ## Do zmiany (przypomnienia)
 
-- **`scan.max_details_per_run` = 10** — wartość tymczasowa na czas sprawdzania E1.2 (decyzja użytkownika 2026-12-14). Po potwierdzeniu działania skanu zwiększyć (rekomendacja: 150). Przypomnieć przy zamknięciu E1.2 i planowaniu E1.3.
+- **`scan.max_details_per_run` = 10** — wartość tymczasowa na czas sprawdzania E1.2 (decyzja użytkownika 2026-12-14). Skan próbny 2026-12-14 działał poprawnie (2 przebiegi, 0 blokad). Po potwierdzeniu przez użytkownika zwiększyć (rekomendacja: 150) w `config.py`, `config.example.yaml` i `spec/config.md`. Przypomniano przy zamknięciu E1.2; przypomnieć przy planowaniu E1.3.
 
 ## Wiedza
 
 - [architecture.md](knowledge/architecture.md) — architektura i przepływ danych
 - [tech-stack.md](knowledge/tech-stack.md) — wybrane technologie z uzasadnieniem
-- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale
+- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale (Otodom: zweryfikowane ścieżki JSON i parametry URL)
 - [rcn.md](knowledge/rcn.md) — Rejestr Cen Nieruchomości
 - [costs-and-taxes.md](knowledge/costs-and-taxes.md) — koszty zakupu i podatki
 - [claude-headless.md](knowledge/claude-headless.md) — Claude Code bez okna na serwerze

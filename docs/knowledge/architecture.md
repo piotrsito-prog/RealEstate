@@ -2,18 +2,19 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.1 zrealizowany (szkielet); dalsze warstwy — projekt
+status: E1.2 zrealizowany (skan sprzedaży Otodom); dalsze warstwy — projekt
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.1)
+## Stan faktyczny (po E1.2)
 
 ```
 src/realestate/
-  cli.py              Typer — tylko interfejs; kody wyjścia 0/1/2(konfiguracja)/3(niezaimplementowane)
+  cli.py              Typer — tylko interfejs; kody wyjścia 0/1/2(konfiguracja)/3(niezaimplementowane);
+                      make_fetcher(cfg) — punkt podmiany pobierania w testach
   config.py           AppConfig (pydantic, extra=forbid) z config.yaml; Secrets (pydantic-settings) z .env/środowiska
   logging_setup.py    plik z rotacją + konsola (WARNING+), SecretMaskingFilter
   db/
@@ -21,12 +22,24 @@ src/realestate/
     models.py         14 tabel z docs/spec/data-model.md; enumy jako tekst + CHECK
     session.py        engine (SQLite: foreign_keys=ON, WAL), sessionmaker
   migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
-    versions/0001_initial.py
+    versions/0001_initial.py, 0002_listing_details.py
+  fetch/              (E1.2)
+    http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
+                      ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
+    browser.py        BrowserFetcher (Playwright, trwały profil browser-profile/<portal>), cookies,
+                      browser_login (widoczne okno)
+    blocking.py       detect_block, wyjątki FetchError / NotFound / PortalBlocked
+  portals/            (E1.2)
+    base.py           Portal (Protocol), ListingSummary, ListingDetail, SearchPage, rejestr, fold/slugify
+    otodom.py         adresy wyszukiwania, parsowanie __NEXT_DATA__ (wyniki, ogłoszenie)
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
     properties.py     effective_value / set_override / clear_override / current_price
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
+    scan.py           scan(): profile sale → strony wyników → filtr lokalny → upsert → kolejka
+                      szczegółów (limit) → dezaktywacja niewidzianych; ScanResult
 scripts/windows/register-tasks.ps1   Harmonogram zadań: run i backup codziennie, rcn-sync miesięcznie
+scripts/capture_fixture.py           zapis przyciętej strony portalu do tests/fixtures/
 tests/                              pytest; baza tymczasowa na migracjach (conftest.write_config)
 ```
 
@@ -35,6 +48,15 @@ Zasady wprowadzone w E1.1:
 - **Wartość efektywna** pola nieruchomości: `property_override` > kolumna `property` (dla `price`: najniższa cena aktywnego ogłoszenia). Dozwolone pola: `OVERRIDABLE_FIELDS` w `services/properties.py`.
 - **Schemat** zmienia się wyłącznie migracjami; test `alembic check` pilnuje zgodności modeli z migracjami.
 - **CLI** importuje usługi leniwie (szybki start, brak zależności dla komend niezaimplementowanych).
+
+Zasady wprowadzone w E1.2:
+- **Wtyczka portalu nie pobiera** — buduje adresy i parsuje HTML; pobieranie, opóźnienia i blokady są wspólne (`Fetcher`). Testy usługi skanu używają atrapy `FakeFetcher` (adres → HTML).
+- **Przebieg skanu**: commit po każdej stronie wyników i po każdym ogłoszeniu (przerwanie nie traci danych). `PortalBlocked` przerywa dany portal (także kolejkę szczegółów); inne błędy — tylko bieżące wyszukiwanie/ogłoszenie. Błędy zbierane w `ScanResult.errors`, CLI zwraca wtedy kod 1.
+- **Kolejka szczegółów** = `listing.details_fetched_at IS NULL` (aktywne), najnowsze najpierw, limit `scan.max_details_per_run` łącznie na przebieg.
+- **Kolumny `property` = dane ze skanu**; skan je nadpisuje danymi ze strony ogłoszenia, nadpisania ręczne żyją osobno i wygrywają w wartości efektywnej.
+- **Dezaktywacja** tylko dla portali poprawnie przeskanowanych w przebiegu; `property.active` liczone jednym UPDATE z EXISTS.
+- **Snapshoty** ogłoszeń: `paths.snapshot_dir/<portal>/<portal_id>.json`, ścieżka względna w `listing.raw_snapshot_ref`.
+- Współrzędne z portalu zapisywane w `property.lat/lon` bez `geo_precision` (ustali geokodowanie, E1.3/E1.4).
 
 ## Docelowo — warstwy
 

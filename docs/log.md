@@ -7,6 +7,13 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-14 — E1.2 skan sprzedaży Otodom (done)
+- Zrealizowano plan [E1.2](plans/E1.2.md): `fetch/` (httpx + Playwright, wykrywanie blokad), `portals/` (interfejs, Otodom), `services/scan.py`, komendy `scan` i `browser-login`, migracja `0002` (`listing.description`, `listing.details_fetched_at`, `property.build_year`); 109 testów.
+- Statusy: done — SCAN-01, SCAN-02, SCAN-03, SCAN-04, SCAN-05, SCAN-07, SCAN-08, SCAN-09, DATA-04, CFG-02; in-progress — DATA-03 (przeliczenie po obniżce: E1.5), CLI-01.
+- Spec: SCAN-01 — interfejs wtyczki opisany wg kodu (wtyczka parsuje, `Fetcher` pobiera); SCAN-05 — kolejka, snapshoty, 404; `config.md` — `scan.max_details_per_run`, `scan.timeout_s`, `scan.max_retries`, `scan.user_agent`, `paths.snapshot_dir`; `data-model.md` — nowe kolumny.
+- Wiki: `otodom.md` przepisana (parametry URL, ścieżki JSON, czynsz `rentPrice` w wynikach, promowane +1, OneTrust), `architecture.md`, `tech-stack.md`; źródło `sources/otodom-fixtures-2026-12-14.md`.
+- Skan próbny na żywo: 37 ogłoszeń, 2 × 10 szczegółów, bez blokad; Playwright i baner cookies potwierdzone.
+
 ## 2026-12-14 — E1.2 plan
 - Plan [E1.2](plans/E1.2.md) (draft): skan sprzedaży Otodom. Zweryfikowano na żywo (2 zapytania): HTTP 200 bez blokady, `__NEXT_DATA__` z `searchAds.items` i `ad`.
 - Decyzje: własne Chromium Playwright; limit szczegółów 10 na przebieg (tymczasowo — sekcja „Do zmiany” w `index.md`).
