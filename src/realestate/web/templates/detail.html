@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_maps.html" import map_button %}
 {% set r = d.row %}
 {% block title %}{{ r.address }} — RealEstate{% endblock %}
 {% block content %}
 <p><a href="/properties">‹ lista</a></p>
 <h1>{{ r.address }}{% if r.district %}, {{ r.district }}{% endif %}</h1>
-<p>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}</span> {% endfor %}
+<p>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}{% if f == 'share' %} {{ r.share_pct|num(2) }} %{% endif %}</span> {% endfor %}
    · stan analizy: {{ r.analysis_state }} · od {{ r.first_seen_at|dt }} · {{ 'aktywna' if r.active else 'nieaktywna' }}</p>
 {% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
@@ -16,11 +17,8 @@
     <button>Zapisz notatkę</button></form>
   <form method="post" action="/properties/{{ r.id }}/recalc" class="inline"><button>Przelicz</button></form>
   <form method="post" action="/properties/{{ r.id }}/analyze" class="inline"><button>Wymuś analizę LLM</button></form>
-  {% if loc %}
-  <a class="button" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">Pokaż na mapie OSM ↗</a>
-  {% else %}
-  <button type="button" disabled title="Uzupełnij adres lub współrzędne">Pokaż na mapie OSM</button>
-  {% endif %}
+  {{ map_button("/properties/" ~ r.id ~ "/map", "Pokaż na mapie (komunikacja, sklepy, usługi)", loc) }}
+  {% if loc %}<a class="small-link" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">otwórz w OSM ↗</a>{% endif %}
 </div>
 
 {% set fx = d.formulas %}
@@ -37,7 +35,7 @@
     <tr><th>Notariusz i opłaty</th><td>{{ a.notary_cost|money }}{{ f('notary_cost') }}</td></tr>
     <tr><th>Umeblowanie</th><td>{{ a.furnishing_cost|money }}{{ f('furnishing_cost') }}</td></tr>
     <tr class="total"><th>Inwestycja</th><td>{{ a.total_investment|money }} zł{{ f('total_investment') }}<br>{{ r.final_price_m2|money }} zł/m²{{ f('final_price_m2') }}</td></tr>
-    <tr><th>Najem (mediana)</th><td>{{ a.monthly_rent|money }} zł/mies.{{ f('monthly_rent') }}{% if a.low_data %} — mało danych{% endif %}</td></tr>
+    <tr><th>Najem (mediana)</th><td>{{ a.monthly_rent|money }} zł/mies.{% if a.inputs.get('rent_override') is none and a.monthly_rent is not none %} <small class="formula">(mediana z <a href="#rentals">{{ a.rent_sample_size }} ofert najmu</a>)</small>{% else %}{{ f('monthly_rent') }}{% endif %}{% if a.low_data %} — mało danych{% endif %}</td></tr>
     <tr><th>Przychód brutto</th><td>{{ a.annual_rent_gross|money }} zł/rok{{ f('annual_rent_gross') }}</td></tr>
     <tr><th>Przychód netto</th><td>{{ a.annual_rent_net|money }} zł/rok{{ f('annual_rent_net') }}</td></tr>
     <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}{{ f('roi_pct') }}</td></tr>
@@ -62,25 +60,28 @@
 
 <div>
   <h2>Dane (edycja)</h2>
-  <p class="muted">Puste pole = wartość ze skanu/LLM (pokazana obok). Wpisana wartość to nadpisanie ręczne.</p>
+  <p class="muted">Pole zawiera wartość bieżącą — zmień ją, by wpisać wartość ręczną. Puste pole
+    (lub „— auto —”) przywraca wartość ze skanu/LLM.</p>
+  {% macro show(f, v) %}{% if v is none %}—{% elif f.kind == 'enum' %}{{ dict(enum_options[f.name]).get(v, v) }}{% elif f.kind == 'bool' %}{{ 'tak' if v else 'nie' }}{% elif f.kind == 'float' %}{{ v|num(6 if f.name in ('lat', 'lon') else 2) }}{% else %}{{ v }}{% endif %}{% endmacro %}
   <form method="post" action="/properties/{{ r.id }}/edit">
   <table class="kv edit">
+    <thead><tr><th>Pole</th><th>Wartość bieżąca</th><th>Zmień na</th></tr></thead>
     {% for f in d.fields %}
-    {% set cur = (form[f.name] if form is defined and f.name in form else (f.value if f.overridden else '')) %}
+    {% set cur = (form[f.name] if form is defined and f.name in form else f.input_value) %}
     <tr class="{{ 'overridden' if f.overridden else '' }}">
-      <th><label for="f-{{ f.name }}">{{ f.label }}</label>{% if f.overridden %} <span class="flag">ręcznie</span>{% endif %}</th>
+      <th><label for="f-{{ f.name }}">{{ f.label }}</label></th>
+      <td class="current">{{ show(f, f.value) }}{% if f.overridden %} <span class="flag">ręcznie</span><br><small class="muted">ze skanu/LLM: {{ show(f, f.source_value) }}</small>{% endif %}</td>
       <td>
         {% if f.kind == 'enum' or f.kind == 'bool' %}
         {% set opts = enum_options[f.name] if f.kind == 'enum' else enum_options['bool'] %}
         <select id="f-{{ f.name }}" name="{{ f.name }}">
           <option value="">— auto —</option>
-          {% for v, label in opts %}<option value="{{ v }}" {% if cur is not none and (cur|string|lower) == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% for v, label in opts %}<option value="{{ v }}" {% if (cur|string|lower) == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
         {% else %}
-        <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ '' if cur is none else cur }}">
+        <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ cur }}">
         {% endif %}
       </td>
-      <td class="muted">{% if f.source_value is none %}—{% elif f.kind == 'enum' %}{{ dict(enum_options[f.name]).get(f.source_value, f.source_value) }}{% elif f.kind == 'bool' %}{{ 'tak' if f.source_value else 'nie' }}{% elif f.kind == 'float' %}{{ f.source_value|num(6 if f.name in ('lat', 'lon') else 2) }}{% else %}{{ f.source_value }}{% endif %}</td>
     </tr>
     {% endfor %}
   </table>
@@ -107,9 +108,8 @@
   </tbody>
 </table>
 
-<h2>Oferty najmu ({{ d.rentals|length }})
-  {% if loc %}<a class="button" href="/properties/{{ r.id }}/rentals/map">Dodaj oferty najmu z mapy</a>
-  {% else %}<button type="button" disabled title="Uzupełnij adres lub współrzędne">Dodaj oferty najmu z mapy</button>{% endif %}</h2>
+<h2 id="rentals">Oferty najmu ({{ d.rentals|length }})
+  {{ map_button("/properties/" ~ r.id ~ "/rentals/map", "Dodaj oferty najmu z mapy", loc) }}</h2>
 <form method="post" action="/properties/{{ r.id }}/rentals" class="criteria">
   <input name="url" type="url" placeholder="link do oferty najmu (Otodom)" required size="60">
   <button>Dodaj ofertę</button>
@@ -144,7 +144,8 @@
   </tbody>
 </table>
 
-<h2 id="comparables">Oferty sprzedaży do rabatu ({{ d.comparables|selectattr('state', 'ne', 'excluded')|list|length }}){% if a and a.inputs.get('offers_median_m2') %} — mediana {{ a.inputs['offers_median_m2']|money }} zł/m²{% endif %}</h2>
+<h2 id="comparables">Oferty sprzedaży do rabatu ({{ d.comparables|selectattr('state', 'ne', 'excluded')|list|length }}){% if a and a.inputs.get('offers_median_m2') %} — mediana {{ a.inputs['offers_median_m2']|money }} zł/m²{% endif %}
+  {{ map_button("/properties/" ~ r.id ~ "/comparables/map", "Edytuj próbę z mapy", loc) }}</h2>
 <p class="muted">Próba automatyczna: aktywne oferty z tej samej dzielnicy i rynku (bez tej nieruchomości).
   Rabat liczony, gdy próba ma co najmniej {{ min_offer_samples }} ofert.</p>
 <form method="post" action="/properties/{{ r.id }}/comparables" class="criteria">

@@ -231,7 +231,7 @@ def test_comparables_section_and_actions(client, session, cfg, prop):
 
 def test_formulas_on_detail_page_and_api(client, prop):
     html = client.get(f"/properties/{prop.id}").text
-    assert 'class="formula">(50' in html and "mediana z 4 ofert najmu" in html
+    assert 'class="formula">(50' in html and ">4 ofert najmu</a>" in html
     a = client.get(f"/api/v1/properties/{prop.id}").json()["analysis"]
     assert a["formulas"]["pcc_cost"].startswith("cena")
 
@@ -246,8 +246,8 @@ def test_osm_link_and_map_page(client, session, cfg, prop):
     page = client.get(f"/properties/{prop.id}/rentals/map")
     assert page.status_code == 200
     assert "/static/leaflet/leaflet.js" in page.text and 'id="map-data"' in page.text
-    assert "tile.memomaps.de" not in page.text  # adresy kafelków w map.js
-    assert client.get("/static/map.js").status_code == 200
+    assert "tile.memomaps.de" not in page.text  # adresy kafelków w map-core.js
+    assert client.get("/static/rental-map.js").status_code == 200
     assert client.get("/static/leaflet/images/marker-icon.png").status_code == 200
 
 
@@ -276,7 +276,99 @@ def test_map_without_location(client, session, cfg):
     p = sale(session, 77, lat=None, lon=None)
     session.commit()
     html = client.get(f"/properties/{p.id}").text
-    assert "Pokaż na mapie OSM</button>" in html
+    assert (
+        "Pokaż na mapie (komunikacja, sklepy, usługi)</button>" in html
+        and 'button" class="btn-map" disabled' in html
+    )
     r = client.get(f"/properties/{p.id}/rentals/map", follow_redirects=False)
     assert r.status_code == 303
     assert client.get(f"/api/v1/properties/{p.id}/rental-map").status_code == 409
+    assert client.get(f"/api/v1/properties/{p.id}/area-map").status_code == 409
+    assert client.get(f"/api/v1/properties/{p.id}/sale-map").status_code == 409
+
+
+# --- E1.9: edycja — wartość bieżąca, pola wypełnione (WEB-05) ------------------------------
+
+
+def _form_values(html: str) -> dict[str, str]:
+    import re
+
+    vals = dict(re.findall(r'<input id="f-\w+" name="(\w+)" value="([^"]*)"', html))
+    for name, body in re.findall(r'<select id="f-\w+" name="(\w+)">(.*?)</select>', html, re.S):
+        sel = re.search(r'<option value="([^"]*)" selected>', body)
+        vals[name] = sel.group(1) if sel else ""
+    return vals
+
+
+def test_edit_form_prefilled_and_unchanged_submit(client, session, prop):
+    html = client.get(f"/properties/{prop.id}").text
+    assert "<th>Wartość bieżąca</th><th>Zmień na</th>" in html
+    vals = _form_values(html)
+    assert vals["area_m2"] == "50" and vals["renovation"] == "partial"
+    assert vals["lat"] == "52.2" and vals["furnished"] == "false" and vals["price"] == "600000"
+    r = client.post(f"/properties/{prop.id}/edit", data=vals, follow_redirects=False)
+    assert "Bez+zmian" in r.headers["location"]
+    session.expire_all()
+    assert prop.overrides == []
+
+
+def test_edit_change_then_back_to_source_clears_override(client, session, prop):
+    vals = _form_values(client.get(f"/properties/{prop.id}").text)
+    client.post(f"/properties/{prop.id}/edit", data={**vals, "area_m2": "55,5"})
+    session.expire_all()
+    assert [o.field for o in prop.overrides] == ["area_m2"]
+    html = client.get(f"/properties/{prop.id}").text
+    assert "ze skanu/LLM: 50" in html and 'name="area_m2" value="55.5"' in html
+    vals = _form_values(html)
+    client.post(f"/properties/{prop.id}/edit", data={**vals, "area_m2": "50"})
+    session.expire_all()
+    assert prop.overrides == []
+
+
+# --- E1.9: mapy okolicy i próby rabatu, przyciski, link do najmu (WEB-04/12/14/15) -------
+
+
+def test_map_buttons_and_rentals_link(client, prop):
+    html = client.get(f"/properties/{prop.id}").text
+    for href in ("map", "rentals/map", "comparables/map"):
+        assert (
+            f'<a class="button btn-map" href="/properties/{prop.id}/{href}"><svg class="map-icon"'
+            in html
+        )
+    assert 'id="rentals"' in html and 'mediana z <a href="#rentals">4 ofert najmu</a>' in html
+
+
+def test_area_map_page_and_api(client, prop, cfg):
+    page = client.get(f"/properties/{prop.id}/map")
+    assert page.status_code == 200 and "/static/area-map.js" in page.text
+    m = client.get(f"/api/v1/properties/{prop.id}/area-map").json()
+    assert m["poi_radius_m"] == cfg.map.poi_radius_m == 1000 and m["rings_m"] == [500, 1000]
+    assert m["property"]["lat"] == 52.2
+    assert client.get("/static/map-core.js").status_code == 200
+
+
+def test_sale_map_add_and_remove(client, session, cfg, prop):
+    from realestate.db.models import Market
+
+    others = [sale(session, i) for i in range(20, 26)]
+    prim = sale(session, 30, market=Market.PRIMARY)
+    far = sale(session, 31, district="Wola", lat=53.0)  # poza promieniem i poza próbą
+    session.commit()
+    recalc(session, cfg, now=NOW)
+    page = client.get(f"/properties/{prop.id}/comparables/map")
+    assert page.status_code == 200 and "/static/sale-map.js" in page.text
+    m = client.get(f"/api/v1/properties/{prop.id}/sale-map").json()
+    st = {x["id"]: x["state"] for x in m["offers"]}
+    assert all(st[o.id] == "sample" for o in others) and st[prim.id] == "other"
+    assert far.id not in st and prop.id not in st
+    assert m["analysis"]["offers_sample_size"] == 6
+    client.patch(
+        f"/api/v1/properties/{prop.id}/comparables/{others[0].id}", json={"excluded": True}
+    )
+    m = client.get(f"/api/v1/properties/{prop.id}/sale-map").json()
+    st = {x["id"]: x["state"] for x in m["offers"]}
+    assert st[others[0].id] == "excluded" and m["analysis"]["offers_sample_size"] == 5
+    client.post(f"/api/v1/properties/{prop.id}/comparables", json={"ref": str(prim.id)})
+    m = client.get(f"/api/v1/properties/{prop.id}/sale-map").json()
+    x = next(o for o in m["offers"] if o["id"] == prim.id)
+    assert x["state"] == "sample" and x["manual"]

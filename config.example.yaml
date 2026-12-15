@@ -109,6 +109,9 @@ ui:
   price_drop_days: 14   # flaga „obniżka” na liście
   page_size: 50
 
+map:
+  poi_radius_m: 1000    # sklepy, usługi, przystanki na mapach (pobiera przeglądarka z Overpass)
+
 web:
   host: 127.0.0.1       # 0.0.0.0 = dostęp z innych urządzeń w sieci lokalnej (bez logowania!)
   port: 8000

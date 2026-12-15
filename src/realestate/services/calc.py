@@ -20,6 +20,7 @@ A_MARKET = "market_unknown_secondary"
 A_BROKER = "broker_unknown_default_fee"
 A_NO_LOCATION = "no_location"
 A_NO_RENT = "no_rent_data"
+A_SHARE = "share_partial"  # zakup udziału — koszty i najem proporcjonalnie (DATA-10)
 
 
 @dataclass
@@ -32,6 +33,7 @@ class CalcInputs:
     broker: bool | None = None
     broker_fee_pct: float | None = None
     monthly_rent: float | None = None
+    share: float = 1.0  # udział w całości (DATA-10): 0,5 = 1/2; cena dotyczy udziału
 
 
 @dataclass
@@ -98,7 +100,7 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     renovation, assumed = resolve_renovation(inp.renovation, inp.market)
     if assumed:
         assumptions.append(assumed)
-    renovation_cost = inp.area_m2 * getattr(c.renovation_per_m2, renovation)
+    renovation_cost = inp.area_m2 * getattr(c.renovation_per_m2, renovation) * inp.share
 
     fee_pct, fee_source = broker_fee(inp.broker, inp.broker_fee_pct, c)
     if fee_source == "default" and inp.broker is None:
@@ -116,8 +118,12 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     if furnished is None:
         furnished = False
         assumptions.append(A_FURNISHED)
-    furnishing_cost = 0.0 if furnished else c.furnishing.fixed + c.furnishing.per_m2 * inp.area_m2
+    furnishing_cost = (
+        0.0 if furnished else (c.furnishing.fixed + c.furnishing.per_m2 * inp.area_m2) * inp.share
+    )
 
+    if inp.share < 1:
+        assumptions.append(A_SHARE)
     total = inp.price + renovation_cost + broker_cost + pcc_cost + notary_cost + furnishing_cost
     loan_amount = inp.price * (1 - loan.down_payment_pct / 100)
     payment = loan_payment(loan_amount, loan.interest_pct, loan.years)
@@ -136,7 +142,7 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
         assumptions=assumptions,
     )
     if inp.monthly_rent is not None:
-        gross = inp.monthly_rent * 12 * (52 - inc.vacancy_weeks) / 52
+        gross = inp.monthly_rent * inp.share * 12 * (52 - inc.vacancy_weeks) / 52
         tax = gross * inc.rental_tax_pct / 100
         net = gross - tax
         res.annual_rent_gross = gross

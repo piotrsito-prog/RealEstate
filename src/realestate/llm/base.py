@@ -51,6 +51,17 @@ class ListingFacts(BaseModel):
         "remontu, ready = do zamieszkania, developer = stan deweloperski",
     )
     furnished: bool | None = Field(default=None, description="czy mieszkanie jest umeblowane")
+    share_pct: float | None = Field(
+        default=None,
+        gt=0,
+        le=100,
+        description="udział we współwłasności w %, gdy sprzedawany jest tylko udział "
+        "(np. 1/2 → 50); sprzedaż całości → 100",
+    )
+    auction: bool | None = Field(
+        default=None,
+        description="true = licytacja (komornicza, syndyk, przetarg), false = zwykła sprzedaż",
+    )
     heating: (
         Literal["urban", "gas", "electric", "boiler_room", "tiled_stove", "heat_pump", "other"]
         | None

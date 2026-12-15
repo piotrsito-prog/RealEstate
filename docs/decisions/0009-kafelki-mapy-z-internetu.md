@@ -22,4 +22,5 @@ status: accepted
 **Konsekwencje.**
 - Bez internetu mapa nie ma tła. Znaczniki, okręgi i tabela działają, bo dane są lokalne.
 - Serwery kafelków widzą adres IP przeglądarki i oglądany obszar (okolica oferty, nie dane z bazy). Dla jednego użytkownika i publicznych ogłoszeń to akceptowalne.
+- **Uzupełnienie (2026-12-15, E1.9):** punkty okolicy (przystanki, sklepy, usługi — WEB-14) pobiera przeglądarka z **Overpass API** (`overpass-api.de`) jednym zapytaniem na wejście na mapę, z buforem w `sessionStorage` (zasady Overpass: umiarkowany ruch). Serwer Overpass widzi współrzędne oglądanej oferty — tak samo jak serwery kafelków.
 - Ruch jest mały: jeden użytkownik, kafelki w pamięci przeglądarki. Zasady użycia kafelków OSMF (atrybucja, umiarkowany ruch) są spełnione. Przy większym ruchu (np. Android w E5) trzeba wrócić do tematu: własny serwer kafelków albo dostawca z kluczem.

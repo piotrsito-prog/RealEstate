@@ -20,7 +20,13 @@ from realestate.db.models import Heating, Market, Property, Renovation
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 
 from .analyze import geocode_property
-from .properties import OVERRIDABLE_FIELDS, clear_override, get_override, set_override
+from .properties import (
+    OVERRIDABLE_FIELDS,
+    clear_override,
+    current_price,
+    effective_value,
+    set_override,
+)
 from .recalc import RecalcResult, recalc
 
 log = logging.getLogger(__name__)
@@ -29,7 +35,7 @@ FIELD_TYPES: dict[str, Any] = {
     "title": str, "street": str, "building_no": str, "district": str, "city": str,
     "lat": float, "lon": float, "area_m2": float, "rooms": int, "floor": int,
     "floors_total": int, "market": Market, "renovation": Renovation, "furnished": bool,
-    "heating": Heating,
+    "heating": Heating, "share_pct": float, "auction": bool,
     "broker": bool, "broker_fee_pct": float, "monthly_admin_fee": float, "key_money": float,
     "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
 }  # fmt: skip
@@ -82,6 +88,8 @@ def _validate(name: str, v: Any) -> None:
         return
     if (name == "lat" and not -90 <= v <= 90) or (name == "lon" and not -180 <= v <= 180):
         raise EditError(f"{name}: poza zakresem")
+    if name == "share_pct" and not 0 < v <= 100:
+        raise EditError("share_pct: udział musi być w zakresie (0, 100]")
     if name in ("area_m2", "price", "monthly_rent_estimate") and v <= 0:
         raise EditError(f"{name}: musi być > 0")
     if name in ("broker_fee_pct", "monthly_admin_fee", "key_money", "rooms") and v < 0:
@@ -111,11 +119,17 @@ def apply_edits(
         _validate(name, v)
     res = EditResult()
     for name, v in parsed.items():
+        # formularz jest wypełniony wartościami bieżącymi (WEB-05): niezmienione pole = bez zmian
         if v is None:
             if _has(prop, name):
                 clear_override(session, prop, name)
                 res.changed.append(name)
-        elif not _has(prop, name) or get_override(prop, name) != v:
+        elif v == _plain(effective_value(prop, name)):
+            continue
+        elif _has(prop, name) and v == _plain(source_value(prop, name)):
+            clear_override(session, prop, name)  # wpisano wartość ze skanu/LLM — wraca automat
+            res.changed.append(name)
+        else:
             set_override(session, prop, name, v)
             res.changed.append(name)
     changed = set(res.changed)
@@ -136,6 +150,31 @@ def apply_edits(
     session.commit()
     res.recalc = recalc(session, cfg, [prop.id], now, any_state=True)
     return res
+
+
+def _plain(v: Any) -> Any:
+    return getattr(v, "value", v)
+
+
+def source_value(prop: Property, name: str) -> Any:
+    """Wartość ze skanu/LLM (bez nadpisania); dla ceny — najniższa cena aktywnego ogłoszenia."""
+    if name == "price":
+        return current_price(prop)
+    if name == "monthly_rent_estimate":
+        return None  # tylko ręcznie
+    return getattr(prop, name, None)
+
+
+def input_value(prop: Property, name: str) -> str:
+    """Wartość startowa pola formularza: bieżąca, w postaci, która wraca bez zmian (WEB-05)."""
+    v = _plain(effective_value(prop, name))
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() else repr(v)
+    return str(v)
 
 
 def _has(prop: Property, name: str) -> bool:

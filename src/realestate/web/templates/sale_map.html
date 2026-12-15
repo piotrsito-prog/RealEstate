@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_maps.html" import map_button %}
+{% set p = m.property %}
+{% block title %}Próba rabatu — {{ p.address }} — RealEstate{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<script src="/static/leaflet/leaflet.js" defer></script>
+<script src="/static/map-core.js" defer></script>
+<script src="/static/sale-map.js" defer></script>{% endblock %}
+{% block content %}
+<p><a href="/properties/{{ p.id }}#comparables">‹ szczegóły nieruchomości</a>
+  {{ map_button("/properties/" ~ p.id ~ "/rentals/map", "Oferty najmu na mapie") }}
+  {{ map_button("/properties/" ~ p.id ~ "/map", "Okolica") }}</p>
+<h1>Próba rabatu z mapy: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
+<p id="map-summary">
+  rynek {{ MARKET_LABELS.get(p.market, p.market) }} ·
+  {% set a = m.analysis or {} %}
+  cena <strong data-k="price_m2">{{ a.price_m2|money }}</strong> zł/m² ·
+  mediana próby <strong data-k="offers_median_m2">{{ a.offers_median_m2|money }}</strong> zł/m²
+  z <span data-k="offers_sample_size">{{ a.offers_sample_size or 0 }}</span> ofert ·
+  rabat <strong data-k="discount_vs_offers_pct">{{ a.discount_vs_offers_pct|pct }}</strong>
+</p>
+<p class="legend">
+  <span class="dot st-compared"></span> w próbie (<span data-c="sample">{{ m.counts.sample }}</span>)
+  <span class="dot st-excluded"></span> usunięte (<span data-c="excluded">{{ m.counts.excluded }}</span>)
+  <span class="dot st-fits"></span> ten sam rynek, poza próbą (<span data-c="candidate">{{ m.counts.candidate }}</span>)
+  <span class="dot st-other"></span> inny rynek (<span data-c="other">{{ m.counts.other }}</span>)
+  · okręgi {% for r in m.rings_m %}{{ (r / 1000)|int }}{{ ', ' if not loop.last }}{% endfor %} km i {{ m.max_radius_m|num }} m (maks.)
+  <label class="inline"><input type="checkbox" id="same-market" checked> tylko ten sam rynek</label>
+</p>
+<div id="map" class="map" aria-label="Mapa ofert sprzedaży"></div>
+<p class="muted">Cena za m² — po najechaniu na punkt (po przybliżeniu widoczna przy ofertach z próby). Próba automatyczna = ta sama dzielnica i rynek;
+  oferty spoza niej dodane tutaj liczą się ręcznie. Udziały i oferty bez ceny nie są pokazywane.</p>
+<p class="muted" id="poi-status"></p>
+<script type="application/json" id="map-data">{{ m|tojson }}</script>
+
+<table class="list" id="sale-table">
+  <thead><tr><th>Nieruchomość</th><th>Rynek</th><th>m²</th><th>Cena</th><th>zł/m²</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
+  <tbody>
+  {% for x in m.offers %}
+  <tr data-id="{{ x.id }}">
+    <td><a href="/properties/{{ x.id }}">{{ x.address }}</a>{% if x.district %}<br><small>{{ x.district }}</small>{% endif %}</td>
+    <td>{{ MARKET_LABELS.get(x.market, x.market) }}</td>
+    <td class="n">{{ x.area_m2|num }}</td>
+    <td class="n">{{ x.price|money }}</td>
+    <td class="n">{{ x.price_m2|money }}</td>
+    <td class="n">{{ x.distance_m|money }} m</td>
+    <td>{{ x.state }}</td>
+    <td>
+      {% if x.state == 'sample' %}
+      <form method="post" action="/properties/{{ p.id }}/comparables/{{ x.id }}/exclude" class="inline"><input type="hidden" name="excluded" value="true"><button>Usuń z próby</button></form>
+      {% else %}
+      <form method="post" action="/properties/{{ p.id }}/comparables" class="inline"><input type="hidden" name="ref" value="{{ x.id }}"><button>Dodaj do próby</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8">Brak ofert sprzedaży z lokalizacją w promieniu {{ m.max_radius_m|num }} m.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

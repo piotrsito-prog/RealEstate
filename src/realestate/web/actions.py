@@ -15,6 +15,7 @@ from realestate.services import edit as edit_svc
 from realestate.services import jobs
 from realestate.services import rental_map as rmap
 from realestate.services import rentals_admin as ra
+from realestate.services import sale_map as smap
 from realestate.services.recalc import recalc
 
 
@@ -77,6 +78,20 @@ def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Propert
 def rental_map(session: Session, cfg: AppConfig, prop: Property) -> dict[str, Any]:
     try:
         return rmap.rental_map(session, cfg, prop)
+    except rmap.NoLocation as e:
+        raise HTTPException(409, str(e)) from e
+
+
+def area_map(cfg: AppConfig, prop: Property) -> dict[str, Any]:
+    try:
+        return rmap.area_map(cfg, prop)
+    except rmap.NoLocation as e:
+        raise HTTPException(409, str(e)) from e
+
+
+def sale_map(session: Session, cfg: AppConfig, prop: Property) -> dict[str, Any]:
+    try:
+        return smap.sale_map(session, cfg, prop)
     except rmap.NoLocation as e:
         raise HTTPException(409, str(e)) from e
 

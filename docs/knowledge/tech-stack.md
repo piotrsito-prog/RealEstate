@@ -45,6 +45,8 @@ updated: 2026-12-15
 
 E1.8: **Leaflet 1.9.4** (BSD-2-Clause) w `web/static/leaflet/` (z rejestru npm, SHA-1 `23fae724…` zgodny z rejestrem; bez mapy źródeł) — bez CDN, jak htmx. Kafelki mapy ładuje przeglądarka z internetu: **ÖPNVKarte** (`tile.memomaps.de`, CC-BY-SA, linie i przystanki komunikacji miejskiej) i **OpenStreetMap** (`tile.openstreetmap.org`, zasady użycia kafelków OSMF — mały ruch, atrybucja) — [decyzja 0009](../decisions/0009-kafelki-mapy-z-internetu.md). Serwer aplikacji nie łączy się z serwerami kafelków. Mapa rysuje znaczniki na canvasie (`preferCanvas`; ~700 ofert w 4 km na Woli).
 
+E1.9 bez nowych zależności: punkty okolicy z **Overpass API** (`overpass-api.de`, dane OSM, ODbL) — zapytanie z przeglądarki (`nwr(around:…)` dla przystanków, `shop=*`, wybranych `amenity`), wynik w `sessionStorage` (decyzja 0009, uzupełnienie).
+
 E1.7 bez nowych zależności (procesy w tle: `subprocess`, sprawdzanie PID przez `ctypes` na Windows).
 
 E1.6: FastAPI 0.168.1 (Starlette 1.10.0), uvicorn 0.57.0, Jinja2 3.1.6, python-multipart 0.0.34; **htmx 2.0.11** (BSD-2-Clause) jako plik `web/static/htmx.min.js` — bez CDN, strona działa offline w LAN. Testy przez `fastapi.testclient` (Starlette zgłasza ostrzeżenie o przejściu na `httpx2` — do obserwacji).

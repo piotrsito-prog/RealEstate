@@ -179,6 +179,11 @@ def test_every_page_action_has_api_endpoint(client):
         ("GET", "/stats"): ("get", "/api/v1/stats"),
         ("POST", "/queue"): ("post", "/api/v1/llm-queue"),
         ("GET", "/stats/status"): ("get", "/api/v1/stats"),
+        # E1.9
+        ("GET", "/properties/{property_id}/map"):
+            ("get", "/api/v1/properties/{property_id}/area-map"),
+        ("GET", "/properties/{property_id}/comparables/map"):
+            ("get", "/api/v1/properties/{property_id}/sale-map"),
         # E1.8
         ("GET", "/properties/{property_id}/rentals/map"):
             ("get", "/api/v1/properties/{property_id}/rental-map"),
@@ -208,3 +213,8 @@ def test_market_filter_in_form_and_api(client):
     r = client.get("/api/v1/properties", params={"markets": ["primary"]})
     assert r.status_code == 200
     assert client.get("/api/v1/properties", params={"markets": "x"}).status_code == 422
+
+
+def test_share_auction_filters_in_form(client):
+    html = client.get("/properties?share=partial&auction=true&statuses=new").text
+    assert '<option value="partial" selected>' in html and '<option value="true" selected>' in html

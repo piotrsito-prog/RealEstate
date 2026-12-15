@@ -14,7 +14,7 @@ from realestate.db.base import utcnow
 from realestate.db.models import Analysis, LlmResult, Property
 
 from .comparables import ComparableRow, sample_rows
-from .edit import FIELD_TYPES
+from .edit import FIELD_TYPES, input_value, source_value
 from .explain import formulas
 from .listing_query import PropertyRow, load_rows
 from .properties import effective_value, has_override
@@ -24,6 +24,7 @@ FIELD_LABELS = {
     "city": "Miasto", "lat": "Szerokość geogr.", "lon": "Długość geogr.", "area_m2": "Metraż [m²]",
     "rooms": "Pokoje", "floor": "Piętro", "floors_total": "Liczba pięter", "market": "Rynek",
     "renovation": "Stan (remont)", "furnished": "Umeblowane", "heating": "Ogrzewanie",
+    "share_pct": "Udział [%]", "auction": "Licytacja",
     "broker": "Pośrednik",
     "broker_fee_pct": "Prowizja [%]", "monthly_admin_fee": "Czynsz admin. [zł/mies.]",
     "key_money": "Odstępne [zł]", "utilities_desc": "Media (opis)", "price": "Cena [zł]",
@@ -45,6 +46,7 @@ class FieldView:
     source_value: Any  # ze skanu/LLM (kolumna)
     overridden: bool
     kind: str  # str/float/int/bool/enum
+    input_value: str = ""  # wartość startowa pola formularza (WEB-05)
 
 
 @dataclass
@@ -112,12 +114,10 @@ def property_detail(
     [row] = load_rows(session, cfg, now, ids=[property_id])
     fields = []
     for name in FIELD_ORDER:
-        src = None if name in ("price", "monthly_rent_estimate") else getattr(prop, name, None)
-        if name == "price":
-            src = row.price if not has_override(prop, "price") else None
         fields.append(FieldView(
             name=name, label=FIELD_LABELS[name], value=_plain(effective_value(prop, name)),
-            source_value=_plain(src), overridden=has_override(prop, name), kind=_kind(name),
+            source_value=_plain(source_value(prop, name)), overridden=has_override(prop, name),
+            kind=_kind(name), input_value=input_value(prop, name),
         ))  # fmt: skip
     a = session.scalar(
         select(Analysis)

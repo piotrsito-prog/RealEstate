@@ -1,11 +1,15 @@
 {% extends "base.html" %}
+{% from "_maps.html" import map_button %}
 {% set p = m.property %}
 {% block title %}Mapa najmu — {{ p.address }} — RealEstate{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/leaflet/leaflet.css">
 <script src="/static/leaflet/leaflet.js" defer></script>
-<script src="/static/map.js" defer></script>{% endblock %}
+<script src="/static/map-core.js" defer></script>
+<script src="/static/rental-map.js" defer></script>{% endblock %}
 {% block content %}
-<p><a href="/properties/{{ p.id }}">‹ szczegóły nieruchomości</a></p>
+<p><a href="/properties/{{ p.id }}">‹ szczegóły nieruchomości</a>
+  {{ map_button("/properties/" ~ p.id ~ "/comparables/map", "Próba rabatu na mapie") }}
+  {{ map_button("/properties/" ~ p.id ~ "/map", "Okolica") }}</p>
 <h1>Oferty najmu z mapy: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
 {% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
 <p id="map-summary">
@@ -24,7 +28,9 @@
 </p>
 <div id="map" class="map" aria-label="Mapa ofert najmu"></div>
 <p class="muted">Tło mapy: kafelki OpenStreetMap / ÖPNVKarte (komunikacja miejska) ładowane z internetu.
-  {% if m.district_only %}Pominięto {{ m.district_only }} ofert z lokalizacją tylko do dzielnicy.{% endif %}</p>
+  {% if m.district_only %}Pominięto {{ m.district_only }} ofert z lokalizacją tylko do dzielnicy.{% endif %}
+  Sklepy, usługi i przystanki — w panelu warstw (prawy górny róg).</p>
+<p class="muted" id="poi-status"></p>
 <script type="application/json" id="map-data">{{ m|tojson }}</script>
 
 <form id="link-form" method="post" action="/properties/{{ p.id }}/rentals/link">

@@ -7,6 +7,24 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.9 mapy okolicy i próby rabatu, udział, licytacja, edycja (done)
+- Zgłoszenie użytkownika (9 punktów):
+  1. próba rabatu z mapy;
+  2. mapa z komunikacją, sklepami i usługami;
+  3. wyróżnione przyciski map z ikoną;
+  4. link przy medianie najmu;
+  5. bez przewijania przy wyborze punktu;
+  6. udział (LLM, domyślnie 100 %);
+  7. licytacja (LLM, domyślnie nie);
+  8. zamiana kolumn edycji;
+  9. pola edycji z wartością bieżącą.
+- Decyzje użytkownika: udział przeliczany na całość; licytacja tylko oznaczana.
+- Zrealizowano plan [E1.9](plans/E1.9.md); 396 testów.
+- Nowe wymagania: WEB-14, WEB-15, DATA-10, DATA-11.
+- Zmienione wymagania: WEB-02, WEB-04, WEB-05, WEB-12, CALC-01, CALC-02, CALC-06, CALC-07, CALC-09, LLM-02, `config.md` (`map.poi_radius_m`).
+- Migracja `0010` (`property.share_pct`, `property.auction`), sprawdzona na kopii bazy.
+- Decyzja 0009 uzupełniona o Overpass API. Wiki: `architecture.md`, `tech-stack.md`. Źródło: [e19-check-2026-12-15.md](sources/e19-check-2026-12-15.md).
+
 ## 2026-12-15 — E1.8.1 filtr rynku na liście (done)
 - Zgłoszenie użytkownika: filtr „Rynek — pierwotny czy wtórny” na ekranie Nieruchomości.
 - `Criteria.markets` (wielokrotny wybór, także w plikach kryteriów i API `markets=`). Nieznany rynek liczy się jako wtórny, spójnie z CALC-01 i grupami rabatu. Spec WEB-02. Testy: filtr, formularz, API.

@@ -38,12 +38,14 @@ def formulas(a: Analysis | None) -> dict[str, str]:
     except ValidationError:
         return {}  # migawka z innej wersji konfiguracji — bez wzorów
     area = i["area_m2"]
+    share = i.get("share", 1.0) or 1.0
+    sh = f"{M}udział {_pct(share * 100, 2)}" if share < 1 else ""
     out: dict[str, str] = {}
 
     renovation, assumed = resolve_renovation(i.get("renovation"), i.get("market"))
     rate = getattr(costs.renovation_per_m2, renovation)
     label = RENOVATION_LABELS.get(renovation, renovation) + (", przyjęty" if assumed else "")
-    out["renovation_cost"] = f"{num(area)}\u00a0m²{M}{money(rate)}\u00a0zł/m² — {label}"
+    out["renovation_cost"] = f"{num(area)}\u00a0m²{M}{money(rate)}\u00a0zł/m²{sh} — {label}"
 
     fee, source = broker_fee(i.get("broker"), i.get("broker_fee_pct"), costs)
     out["broker_cost"] = {
@@ -62,6 +64,8 @@ def formulas(a: Analysis | None) -> dict[str, str]:
         out["furnishing_cost"] = (
             f"{money(f.fixed)} + {money(f.per_m2)}\u00a0zł/m²{M}{num(area)}\u00a0m²"
         )
+        if sh:
+            out["furnishing_cost"] = f"({out['furnishing_cost']}){sh}"
     out["total_investment"] = "cena + remont + pośrednik + PCC + notariusz + umeblowanie"
     out["final_price_m2"] = "inwestycja / metraż"
 
@@ -71,7 +75,7 @@ def formulas(a: Analysis | None) -> dict[str, str]:
         out["monthly_rent"] = f"mediana z {len(inputs.get('rent_sample') or [])} ofert najmu"
     if a.monthly_rent is not None:
         vac = income.vacancy_weeks
-        out["annual_rent_gross"] = f"{money(a.monthly_rent)}{M}12{M}(52 − {num(vac)}) / 52 tyg."
+        out["annual_rent_gross"] = f"{money(a.monthly_rent)}{sh}{M}12{M}(52 − {num(vac)}) / 52 tyg."
         out["annual_rent_net"] = f"brutto − {_pct(income.rental_tax_pct)} ryczałtu"
     if a.roi_pct is not None:
         out["roi_pct"] = (

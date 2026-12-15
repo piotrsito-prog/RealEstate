@@ -129,6 +129,10 @@ class Property(Base):
     renovation: Mapped[Renovation | None] = mapped_column(_enum(Renovation, "renovation"))
     furnished: Mapped[bool | None] = mapped_column(Boolean)
     heating: Mapped[Heating | None] = mapped_column(_enum(Heating, "heating"))
+    # udział we współwłasności w % (DATA-10); NULL = 100 (całość)
+    share_pct: Mapped[float | None] = mapped_column(Float)
+    # licytacja (komornicza, syndyk, przetarg) — DATA-11; NULL = zwykła sprzedaż
+    auction: Mapped[bool | None] = mapped_column(Boolean)
     broker: Mapped[bool | None] = mapped_column(Boolean)
     broker_fee_pct: Mapped[float | None] = mapped_column(Float)
     monthly_admin_fee: Mapped[float | None] = mapped_column(Float)

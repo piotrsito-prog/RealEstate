@@ -56,9 +56,17 @@ def _market_key(market: Any) -> str:
 OfferGroups = dict[OfferKey, dict[int, float]]  # grupa → {id nieruchomości: cena/m²}
 
 
+def share_fraction(p: Property) -> float:
+    """Udział w całości (DATA-10): 1 = całość; NULL lub ≥ 100 % = całość."""
+    pct = effective_value(p, "share_pct")
+    return 1.0 if pct is None or float(pct) >= 100 else float(pct) / 100
+
+
 def offer_price_m2(p: Property) -> float | None:
-    """Cena/m² oferty do próby rabatu: najniższa cena aktywnego ogłoszenia / metraż."""
-    if not p.active:
+    """Cena/m² oferty do próby rabatu: najniższa cena aktywnego ogłoszenia / metraż.
+
+    Udziały (< 100 %) nie wchodzą do prób — ich cena nie jest ceną rynkową całości."""
+    if not p.active or share_fraction(p) < 1:
         return None
     price, area = current_price(p), effective_value(p, "area_m2")
     return price / area if price and area else None
@@ -113,6 +121,7 @@ def build_inputs(prop: Property, monthly_rent: float | None) -> calc.CalcInputs 
         broker=effective_value(prop, "broker"),
         broker_fee_pct=effective_value(prop, "broker_fee_pct"),
         monthly_rent=monthly_rent,
+        share=share_fraction(prop),
     )
 
 
@@ -145,13 +154,15 @@ def recalc_property(
     if monthly_rent is None:
         assumptions.append(calc.A_NO_RENT)
 
-    price_m2 = inputs.price / inputs.area_m2
+    price_m2 = inputs.price / (inputs.area_m2 * inputs.share)  # cena/m² całości (DATA-10)
     offers = offer_sample(session, prop, groups)
     med = None
     if len(offers) >= cfg.opportunity.min_offer_samples:
         med = (calc.median(offers.values()), len(offers))
     disc_offers = calc.discount_pct(price_m2, med[0]) if med else None
     is_opp, source = calc.opportunity(disc_offers, None, None, cfg)
+    if inputs.share < 1:
+        is_opp = False  # udział — tańszy z natury, nie okazja (CALC-07)
 
     a = Analysis(
         property_id=prop.id,
