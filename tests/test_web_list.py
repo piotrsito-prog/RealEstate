@@ -176,6 +176,8 @@ def test_every_page_action_has_api_endpoint(client):
         ("GET", "/jobs/{job_id}"): ("get", "/api/v1/jobs/{job_id}"),
         ("GET", "/jobs/{job_id}/status"): ("get", "/api/v1/jobs/{job_id}"),
         ("POST", "/jobs/{job_id}/cancel"): ("post", "/api/v1/jobs/{job_id}/cancel"),
+        ("GET", "/stats"): ("get", "/api/v1/stats"),
+        ("GET", "/stats/status"): ("get", "/api/v1/stats"),
     }  # fmt: skip
     from realestate.web.pages import router as pages_router
 

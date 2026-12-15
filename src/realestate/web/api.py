@@ -14,6 +14,7 @@ from realestate.db.models import JobRun, Property, PropertyStatus
 from realestate.services import criteria as crit
 from realestate.services import details
 from realestate.services import listing_query as lq
+from realestate.services import stats as stats_svc
 from realestate.services.properties import set_notes, set_status
 
 from . import actions
@@ -294,3 +295,8 @@ def cancel_job(
     martwy lub `force` — od razu `cancelled`. `rollback` usuwa rekordy utworzone przez przebieg."""
     run = actions.cancel(session, cfg, job_id, body.rollback, body.force, kill)
     return actions.job_dict(run)
+
+
+@router.get("/stats", summary="Statystyki i stan bazy (WEB-09)")
+def get_stats(session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    return stats_svc.stats(session, cfg)

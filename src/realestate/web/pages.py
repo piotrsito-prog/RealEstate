@@ -16,6 +16,7 @@ from realestate.db.models import JobRun, JobState, Property, PropertyStatus
 from realestate.services import criteria as crit
 from realestate.services import details
 from realestate.services import listing_query as lq
+from realestate.services import stats as stats_svc
 from realestate.services.properties import set_notes, set_status
 
 from . import actions
@@ -315,3 +316,17 @@ def cancel_job_page(
 def job_status(request: Request, job_id: int, session: SessionDep) -> Response:
     """Fragment odświeżany przez htmx co 2 s, dopóki przebieg trwa."""
     return _render(request, "_job.html", {"run": _job_or_404(session, job_id)})
+
+
+# --- E1.7.2: statystyki bazy (WEB-09) -----------------------------------------------------
+
+
+@router.get("/stats", response_class=HTMLResponse)
+def stats_page(request: Request, session: SessionDep, cfg: CfgDep) -> Response:
+    return _render(request, "stats.html", {"s": stats_svc.stats(session, cfg)})
+
+
+@router.get("/stats/status", response_class=HTMLResponse)
+def stats_status(request: Request, session: SessionDep, cfg: CfgDep) -> Response:
+    """Fragment stanu bazy odświeżany przez htmx co 5 s."""
+    return _render(request, "_db_state.html", {"db": stats_svc.db_state(session, cfg)})

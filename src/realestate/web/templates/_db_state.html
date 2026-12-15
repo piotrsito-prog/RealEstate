@@ -1,0 +1,13 @@
+<div id="db-state" class="db-state db-{{ db.state }}" hx-get="/stats/status" hx-trigger="every 5s" hx-swap="outerHTML">
+  <span class="dot"></span>
+  {% if db.state == 'busy' %}
+    <strong>Baza aktualizowana</strong>
+    {% for r in db.running %}
+      · <a href="/jobs/{{ r.id }}">#{{ r.id }} {{ r.kind }}</a> ({{ r.trigger }}) {{ (r.progress * 100)|round|int }}%,
+      od {{ r.started_at|ts }} UTC{% if r.cancel_requested %} — zatrzymywanie…{% endif %}
+    {% endfor %}
+  {% else %}
+    <strong>Baza w spoczynku</strong> — żaden przebieg nie trwa
+  {% endif %}
+  <span class="muted">· ostatni zapis do pliku bazy: {{ db.last_write|ts }}</span>
+</div>
