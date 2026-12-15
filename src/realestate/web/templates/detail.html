@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% set r = d.row %}
+{% block title %}{{ r.address }} — RealEstate{% endblock %}
+{% block content %}
+<p><a href="/properties">‹ lista</a></p>
+<h1>{{ r.address }}{% if r.district %}, {{ r.district }}{% endif %}</h1>
+<p>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}</span> {% endfor %}
+   · stan analizy: {{ r.analysis_state }} · od {{ r.first_seen_at|dt }} · {{ 'aktywna' if r.active else 'nieaktywna' }}</p>
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<div class="actions">
+  {% with saved=false %}{% include "_status.html" %}{% endwith %}
+  <form method="post" action="/properties/{{ r.id }}/notes" class="inline">
+    <input name="notes" value="{{ r.notes or '' }}" placeholder="notatki" aria-label="Notatki">
+    <button>Zapisz notatkę</button></form>
+  <form method="post" action="/properties/{{ r.id }}/recalc" class="inline"><button>Przelicz</button></form>
+  <form method="post" action="/properties/{{ r.id }}/analyze" class="inline"><button>Wymuś analizę LLM</button></form>
+</div>
+
+<section class="cols">
+<div>
+  <h2>Opłacalność</h2>
+  {% if a %}
+  <table class="kv">
+    <tr><th>Cena</th><td>{{ a.price|money }} zł ({{ a.price_m2|money }} zł/m²)</td></tr>
+    <tr><th>Remont</th><td>{{ a.renovation_cost|money }}</td></tr>
+    <tr><th>Pośrednik</th><td>{{ a.broker_cost|money }}</td></tr>
+    <tr><th>PCC</th><td>{{ a.pcc_cost|money }}</td></tr>
+    <tr><th>Notariusz i opłaty</th><td>{{ a.notary_cost|money }}</td></tr>
+    <tr><th>Umeblowanie</th><td>{{ a.furnishing_cost|money }}</td></tr>
+    <tr class="total"><th>Inwestycja</th><td>{{ a.total_investment|money }} zł ({{ r.final_price_m2|money }} zł/m²)</td></tr>
+    <tr><th>Najem (mediana)</th><td>{{ a.monthly_rent|money }} zł/mies. · próba {{ a.rent_sample_size }}{% if a.low_data %} — mało danych{% endif %}</td></tr>
+    <tr><th>Przychód brutto / netto</th><td>{{ a.annual_rent_gross|money }} / {{ a.annual_rent_net|money }} zł/rok</td></tr>
+    <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}</td></tr>
+    <tr><th>Rabat</th><td>{{ r.discount_pct|pct }}{% if r.discount_source %} vs {{ SOURCE_LABELS[r.discount_source] }} (próba {{ a.offers_sample_size }}){% endif %}{% if a.is_opportunity %} — <strong>okazja</strong>{% endif %}</td></tr>
+  </table>
+  <h3>Kredyt</h3>
+  <table class="kv">
+    <tr><th>Kredyt</th><td>{{ a.loan_amount|money }} zł</td></tr>
+    <tr><th>Rata</th><td>{{ a.loan_monthly_payment|money }} zł/mies.</td></tr>
+    <tr><th>Środki własne</th><td>{{ own_funds|money }} zł</td></tr>
+    <tr><th>Cash flow</th><td>{{ a.annual_cash_flow|money }} zł/rok</td></tr>
+    <tr class="total"><th>Cash-on-cash</th><td>{{ a.cash_on_cash_pct|pct }}</td></tr>
+  </table>
+  {% set assumptions = a.inputs.get('assumptions', []) %}
+  {% if assumptions %}<h3>Założenia</h3><ul>{% for x in assumptions %}<li>{{ assumption_labels.get(x, x) }}</li>{% endfor %}</ul>{% endif %}
+  <p class="muted">Przeliczono {{ a.computed_at|dt }}.</p>
+  {% else %}
+  <p class="muted">Brak analizy — nieruchomość czeka na analizę LLM albo brak ceny/metrażu.</p>
+  {% endif %}
+</div>
+
+<div>
+  <h2>Dane (edycja)</h2>
+  <p class="muted">Puste pole = wartość ze skanu/LLM (pokazana obok). Wpisana wartość to nadpisanie ręczne.</p>
+  <form method="post" action="/properties/{{ r.id }}/edit">
+  <table class="kv edit">
+    {% for f in d.fields %}
+    {% set cur = (form[f.name] if form is defined and f.name in form else (f.value if f.overridden else '')) %}
+    <tr class="{{ 'overridden' if f.overridden else '' }}">
+      <th><label for="f-{{ f.name }}">{{ f.label }}</label>{% if f.overridden %} <span class="flag">ręcznie</span>{% endif %}</th>
+      <td>
+        {% if f.kind == 'enum' or f.kind == 'bool' %}
+        {% set opts = enum_options[f.name] if f.kind == 'enum' else enum_options['bool'] %}
+        <select id="f-{{ f.name }}" name="{{ f.name }}">
+          <option value="">— auto —</option>
+          {% for v, label in opts %}<option value="{{ v }}" {% if cur is not none and (cur|string|lower) == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        {% else %}
+        <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ '' if cur is none else cur }}">
+        {% endif %}
+      </td>
+      <td class="muted">{{ '—' if f.source_value is none else f.source_value }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <button type="submit">Zapisz i przelicz</button>
+  </form>
+</div>
+</section>
+
+<h2>Ogłoszenia</h2>
+<table class="list">
+  <thead><tr><th>Portal</th><th>Cena</th><th>Historia cen</th><th>Biuro / agent</th><th>Telefon</th><th>Od</th><th></th></tr></thead>
+  <tbody>
+  {% for l in d.listings %}
+  <tr>
+    <td><a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.portal }} {{ l.portal_id }} ↗</a></td>
+    <td class="n">{{ l.price|money }}</td>
+    <td>{% for h in l.price_history %}{{ h.observed_at[:10] }}: {{ h.price|money }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+    <td>{{ l.agency_name or ('osoba prywatna' if l.is_business == false else '—') }}{% if l.agent_name %}<br><small>{{ l.agent_name }}</small>{% endif %}</td>
+    <td>{{ l.phone or '—' }}</td>
+    <td>{{ l.first_seen_at[:10] }}</td>
+    <td>{{ '' if l.active else 'nieaktywne' }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Oferty najmu ({{ d.rentals|length }})</h2>
+<form method="post" action="/properties/{{ r.id }}/rentals" class="criteria">
+  <input name="url" type="url" placeholder="link do oferty najmu (Otodom)" required size="60">
+  <button>Dodaj ofertę</button>
+</form>
+<table class="list">
+  <thead><tr><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Lokalizacja</th><th>Stan</th><th></th></tr></thead>
+  <tbody>
+  {% for x in d.rentals %}
+  <tr class="{{ 'excluded' if x.excluded or x.ignored else '' }}">
+    <td><a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.portal_id }} ↗</a></td>
+    <td>{{ x.street or '—' }}{% if x.district %}<br><small>{{ x.district }}</small>{% endif %}</td>
+    <td class="n">{{ x.rent|money }}</td>
+    <td class="n">{{ x.admin_fee|money }}</td>
+    <td class="n">{{ x.area_m2|num }}</td>
+    <td class="n">{{ x.rooms or '—' }}</td>
+    <td class="n">{{ (x.distance_m|money ~ ' m') if x.distance_m is not none else '—' }}</td>
+    <td>{{ x.precision or '—' }}</td>
+    <td>{% if x.manual %}ręczna{% elif x.auto %}auto{% endif %}{% if x.excluded %} · wykluczona{% endif %}{% if x.ignored %} · ignorowana{% endif %}{% if not x.active %} · nieaktywna{% endif %}</td>
+    <td>
+      <form method="post" action="/properties/{{ r.id }}/rentals/{{ x.rental_id }}/exclude" class="inline">
+        <input type="hidden" name="excluded" value="{{ 'false' if x.excluded else 'true' }}">
+        <button>{{ 'Przywróć' if x.excluded else 'Wyklucz' }}</button></form>
+      <form method="post" action="/rentals/{{ x.rental_id }}/ignore" class="inline">
+        <input type="hidden" name="ignored" value="{{ 'false' if x.ignored else 'true' }}">
+        <input type="hidden" name="property_id" value="{{ r.id }}">
+        <button>{{ 'Nie ignoruj' if x.ignored else 'Ignoruj wszędzie' }}</button></form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="10">Brak dopasowanych ofert najmu{% if 'no_location' in r.flags %} — nieruchomość nie ma lokalizacji (uzupełnij adres lub współrzędne){% endif %}.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Wynik analizy LLM</h2>
+{% if d.llm %}
+<p class="muted">{{ d.llm.provider }} · {{ d.llm.model or '' }} · {{ d.llm.created_at|dt }} · {{ 'poprawny' if d.llm.valid else 'niepoprawny' }} · prób: {{ d.llm.attempts }}{% if d.llm.error %} · {{ d.llm.error }}{% endif %}</p>
+<pre class="raw">{{ d.llm.raw_json|tojson(indent=2) }}</pre>
+{% else %}<p class="muted">Brak.</p>{% endif %}
+<p class="muted">Porównanie z RCN — etap E2; kandydaci do scalenia — E3.</p>
+{% endblock %}

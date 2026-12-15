@@ -55,14 +55,15 @@ def set_excluded(
 def set_ignored(
     session: Session, cfg: AppConfig, rental_id: int, ignored: bool, now: datetime | None = None
 ) -> RecalcResult:
-    """Ignoruj ofertę globalnie (np. pokój zamiast mieszkania) i przelicz powiązane."""
+    """Ignoruj ofertę globalnie (np. pokój zamiast mieszkania) albo przywróć; przelicz."""
     rental = session.get(Rental, rental_id)
     if rental is None:
         raise RentalAdminError(f"Brak oferty najmu {rental_id}")
     rental.ignored = ignored
-    ids = [link.property_id for link in rental.property_links]
+    # ignorowanie: przelicz powiązane; przywrócenie: oferta może pasować do wielu — wszystkie
+    ids = [link.property_id for link in rental.property_links] if ignored else None
     session.commit()
-    return recalc(session, cfg, ids, now, any_state=True)
+    return recalc(session, cfg, ids, now)
 
 
 def portal_for_url(url: str) -> str:
@@ -116,12 +117,12 @@ def add_by_url(
     r.map_radius_m = d.map_radius_m
     _locate(session, cfg, r, d.lat, d.lon, geocoder, now)
 
+    session.flush()  # ID oferty przed powiązaniem
     try:
-        link = _link(prop, r.id) if r.id else None
+        link = _link(prop, r.id)
     except RentalAdminError:
-        link = None
-    if link is None:
-        link = PropertyRental(rental=r, auto=False)
+        link = PropertyRental(property_id=prop.id, rental_id=r.id, auto=False)
+        session.add(link)
         prop.rental_links.append(link)
     link.manual, link.excluded = True, False
     plat, plon = effective_value(prop, "lat"), effective_value(prop, "lon")

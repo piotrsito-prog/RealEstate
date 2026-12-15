@@ -158,7 +158,24 @@ def test_every_page_action_has_api_endpoint(client):
         ("POST", "/criteria"): ("put", "/api/v1/criteria/{name}"),
         ("GET", "/criteria/{name}"): ("get", "/api/v1/criteria/{name}"),
         ("POST", "/criteria/{name}/delete"): ("delete", "/api/v1/criteria/{name}"),
-    }
+        # E1.7
+        ("GET", "/properties/{property_id}"): ("get", "/api/v1/properties/{property_id}"),
+        ("POST", "/properties/{property_id}/edit"):
+            ("patch", "/api/v1/properties/{property_id}/overrides"),
+        ("POST", "/properties/{property_id}/recalc"):
+            ("post", "/api/v1/properties/{property_id}/recalc"),
+        ("POST", "/properties/{property_id}/analyze"):
+            ("post", "/api/v1/properties/{property_id}/analyze"),
+        ("POST", "/properties/{property_id}/rentals"):
+            ("post", "/api/v1/properties/{property_id}/rentals"),
+        ("POST", "/properties/{property_id}/rentals/{rental_id}/exclude"):
+            ("patch", "/api/v1/properties/{property_id}/rentals/{rental_id}"),
+        ("POST", "/rentals/{rental_id}/ignore"): ("patch", "/api/v1/rentals/{rental_id}"),
+        ("GET", "/jobs"): ("get", "/api/v1/jobs"),
+        ("POST", "/jobs"): ("post", "/api/v1/jobs"),
+        ("GET", "/jobs/{job_id}"): ("get", "/api/v1/jobs/{job_id}"),
+        ("GET", "/jobs/{job_id}/status"): ("get", "/api/v1/jobs/{job_id}"),
+    }  # fmt: skip
     from realestate.web.pages import router as pages_router
 
     page_routes = {(m, r.path) for r in pages_router.routes for m in r.methods if m != "HEAD"}

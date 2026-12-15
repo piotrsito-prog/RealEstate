@@ -3,20 +3,23 @@
 from __future__ import annotations
 
 from typing import Annotated
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
-from realestate.db.models import Property, PropertyStatus
+from realestate.db.models import JobRun, JobState, Property, PropertyStatus
 from realestate.services import criteria as crit
+from realestate.services import details
 from realestate.services import listing_query as lq
 from realestate.services.properties import set_notes, set_status
 
-from .deps import get_cfg, get_session
+from . import actions
+from .deps import get_cfg, get_session, launcher
 from .format import criteria_query
 
 router = APIRouter(include_in_schema=False)
@@ -31,6 +34,16 @@ COLUMNS = [  # (klucz sortowania, nagłówek)
     ("annual_rent_net", "Najem netto/rok"), ("roi_pct", "ROI"), ("cash_on_cash_pct", "CoC"),
     ("discount_pct", "Rabat"), ("first_seen_at", "Od"), ("status", "Status"),
 ]  # fmt: skip
+
+
+ASSUMPTION_LABELS = {
+    "renovation_unknown_partial": "stan remontu nieznany — przyjęto częściowy",
+    "furnished_unknown_unfurnished": "umeblowanie nieznane — przyjęto brak mebli",
+    "market_unknown_secondary": "rynek nieznany — przyjęto wtórny (PCC)",
+    "broker_unknown_default_fee": "pośrednik nieznany — przyjęto prowizję domyślną",
+    "no_location": "brak lokalizacji — brak dopasowań najmu",
+    "no_rent_data": "brak danych o najmie — brak ROI",
+}
 
 
 def _render(request: Request, name: str, ctx: dict, status: int = 200) -> HTMLResponse:
@@ -140,3 +153,147 @@ def delete_criteria(request: Request, cfg: CfgDep, name: str) -> Response:
     except crit.CriteriaError as e:
         raise HTTPException(422, str(e)) from e
     return _back(request)
+
+
+# --- E1.7: szczegóły, edycja, najem, przeliczanie, zadania ----------------------------------
+
+ENUM_OPTIONS = {
+    "renovation": [("full", "do remontu"), ("partial", "do odświeżenia"),
+                   ("ready", "do zamieszkania"), ("developer", "stan deweloperski")],
+    "market": [("secondary", "wtórny"), ("primary", "pierwotny")],
+    "bool": [("true", "tak"), ("false", "nie")],
+}  # fmt: skip
+JOB_BUTTONS = [("scan", "Skan portali"), ("analyze", "Analiza LLM"),
+               ("recalc", "Przelicz wszystko"), ("run", "Całość (run)")]  # fmt: skip
+
+
+def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> dict:
+    d = details.property_detail(session, cfg, property_id)
+    if d is None:
+        raise HTTPException(404, f"Brak nieruchomości {property_id}")
+    a = d.analysis
+    own = (a.total_investment - a.loan_amount) if a and a.total_investment is not None else None
+    return {"d": d, "a": a, "own_funds": own, "enum_options": ENUM_OPTIONS,
+            "assumption_labels": ASSUMPTION_LABELS, **extra}  # fmt: skip
+
+
+@router.get("/properties/{property_id}", response_class=HTMLResponse)
+def detail_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep, msg: str = ""
+) -> Response:
+    return _render(request, "detail.html", _detail_ctx(session, cfg, property_id, msg=msg))
+
+
+def _to_detail(property_id: int, msg: str) -> RedirectResponse:
+    return RedirectResponse(f"/properties/{property_id}?{urlencode({'msg': msg})}", status_code=303)
+
+
+@router.post("/properties/{property_id}/edit", response_class=HTMLResponse)
+async def edit_property(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep
+) -> Response:
+    form = await request.form()
+    values = {name: form.get(name, "") for name in details.FIELD_ORDER if name in form}
+    prop = actions.get_property(session, property_id)
+    try:
+        res = actions.apply_edits(request, session, cfg, prop, values)
+    except HTTPException as e:
+        ctx = _detail_ctx(session, cfg, property_id, error=e.detail, form=dict(form))
+        return _render(request, "detail.html", ctx, status=e.status_code)
+    msg = f"Zapisano: {', '.join(res.changed)}" if res.changed else "Bez zmian"
+    if res.warnings:
+        msg += " — " + "; ".join(res.warnings)
+    return _to_detail(property_id, msg + ". Przeliczono.")
+
+
+@router.post("/properties/{property_id}/recalc")
+def recalc_page(property_id: int, session: SessionDep, cfg: CfgDep) -> Response:
+    actions.recalc_one(session, cfg, actions.get_property(session, property_id))
+    return _to_detail(property_id, "Przeliczono.")
+
+
+@router.post("/properties/{property_id}/analyze")
+def analyze_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep,
+    launch_fn: Annotated[object, Depends(launcher)],
+) -> Response:  # fmt: skip
+    actions.get_property(session, property_id)
+    try:
+        run = actions.launch(launch_fn, session, cfg, "analyze", property_id)
+    except HTTPException as e:
+        return _to_detail(property_id, str(e.detail))
+    return RedirectResponse(f"/jobs/{run.id}", status_code=303)
+
+
+@router.post("/properties/{property_id}/rentals", response_class=HTMLResponse)
+def add_rental_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep,
+    url: Annotated[str, Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    try:
+        r, _ = actions.add_rental(request, session, cfg, prop, url)
+    except HTTPException as e:
+        return _to_detail(property_id, f"Nie dodano oferty: {e.detail}")
+    return _to_detail(property_id, f"Dodano ofertę najmu {r.portal_id}. Przeliczono.")
+
+
+@router.post("/properties/{property_id}/rentals/{rental_id}/exclude")
+def exclude_page(
+    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep,
+    excluded: Annotated[bool, Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    actions.set_excluded(session, cfg, prop, rental_id, excluded)
+    what = "Wykluczono" if excluded else "Przywrócono"
+    return _to_detail(property_id, f"{what} ofertę. Przeliczono.")
+
+
+@router.post("/rentals/{rental_id}/ignore")
+def ignore_page(
+    request: Request, rental_id: int, session: SessionDep, cfg: CfgDep,
+    ignored: Annotated[bool, Form()], property_id: Annotated[int | None, Form()] = None,
+) -> Response:  # fmt: skip
+    res = actions.set_ignored(session, cfg, rental_id, ignored)
+    what = "Oferta ignorowana globalnie" if ignored else "Oferta znów brana pod uwagę"
+    if property_id is not None:
+        return _to_detail(property_id, f"{what}. Przeliczono nieruchomości: {res.computed}.")
+    return _back(request)
+
+
+@router.get("/jobs", response_class=HTMLResponse)
+def jobs_page(request: Request, session: SessionDep, error: str = "") -> Response:
+    runs = list(session.scalars(select(JobRun).order_by(JobRun.id.desc()).limit(50)))
+    current = [r for r in runs if r.state is JobState.RUNNING]
+    return _render(request, "jobs.html", {"runs": runs, "current": current,
+                                          "buttons": JOB_BUTTONS, "error": error})  # fmt: skip
+
+
+@router.post("/jobs")
+def start_job_page(
+    session: SessionDep, cfg: CfgDep, kind: Annotated[str, Form()],
+    launch_fn: Annotated[object, Depends(launcher)],
+) -> Response:  # fmt: skip
+    try:
+        run = actions.launch(launch_fn, session, cfg, kind)
+    except HTTPException as e:
+        return RedirectResponse(f"/jobs?{urlencode({'error': e.detail})}", status_code=303)
+    return RedirectResponse(f"/jobs/{run.id}", status_code=303)
+
+
+def _job_or_404(session: Session, job_id: int) -> JobRun:
+    run = session.get(JobRun, job_id)
+    if run is None:
+        raise HTTPException(404, f"Brak przebiegu {job_id}")
+    return run
+
+
+@router.get("/jobs/{job_id}", response_class=HTMLResponse)
+def job_page(request: Request, job_id: int, session: SessionDep) -> Response:
+    return _render(request, "job.html", {"run": _job_or_404(session, job_id)})
+
+
+@router.get("/jobs/{job_id}/status", response_class=HTMLResponse)
+def job_status(request: Request, job_id: int, session: SessionDep) -> Response:
+    """Fragment odświeżany przez htmx co 2 s, dopóki przebieg trwa."""
+    return _render(request, "_job.html", {"run": _job_or_404(session, job_id)})

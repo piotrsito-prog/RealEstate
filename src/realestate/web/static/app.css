@@ -30,3 +30,12 @@ tr.opportunity { background:var(--hl); }
 .ok { color:var(--ok); } .error { color:var(--bad); }
 .pager { margin:1rem 0; display:flex; gap:1rem; }
 td input[name=notes] { width:12rem; }
+h1 { font-size:1.4rem; margin:.4rem 0; } h2 { font-size:1.15rem; margin-top:1.6rem; } h3 { font-size:1rem; }
+.cols { display:grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap:2rem; }
+table.kv th { text-align:left; font-weight:normal; color:var(--muted); padding:.15rem .8rem .15rem 0; vertical-align:top; }
+table.kv td { padding:.15rem .4rem; } table.kv tr.total td, table.kv tr.total th { font-weight:700; color:var(--fg); }
+table.edit tr.overridden th { color:var(--fg); font-weight:600; } table.edit input, table.edit select { width:14rem; }
+.muted { color:var(--muted); } tr.excluded { opacity:.5; }
+pre.raw, pre.log { background:#f6f8fa; padding:.6rem; overflow:auto; max-height:28rem; font-size:12px; }
+.state-running { color:var(--warn); } .state-succeeded { color:var(--ok); } .state-failed { color:var(--bad); }
+.job { border:1px solid var(--line); padding:.6rem; margin:.8rem 0; } progress { width:20rem; }
