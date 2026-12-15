@@ -332,7 +332,57 @@ def _scan_step(session, cfg: AppConfig, profile: str | None):
     return res
 
 
-def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force: bool = False):
+def _parse_local(text: str):
+    """„RRRR-MM-DD GG[:MM]” (czas lokalny) → naiwny UTC; błąd → BadParameter."""
+    from datetime import UTC, datetime
+
+    t = text.strip().replace(" ", "T")
+    if len(t) == 13:  # RRRR-MM-DDTGG
+        t += ":00"
+    try:
+        local = datetime.fromisoformat(t)
+    except ValueError as e:
+        raise typer.BadParameter(f"--since: oczekiwano RRRR-MM-DD GG:MM, jest {text!r}") from e
+    if local.tzinfo is None:
+        local = local.astimezone()  # czas lokalny komputera
+    return local.astimezone(UTC).replace(tzinfo=None)
+
+
+def _selection(cfg: AppConfig, *, since: str | None = None, since_hours: int | None = None,
+               queue_only: bool = False, include_analyzed: bool = False,
+               all_pending: bool = False):  # fmt: skip
+    """Wybór ofert do analizy (LLM-06); domyślnie kolejka + ostatnie llm.auto_since_hours."""
+    from datetime import timedelta
+
+    from realestate.db.base import utcnow
+    from realestate.services.analyze import Selection
+
+    if queue_only:
+        return Selection(window=False)
+    if all_pending:
+        start = None
+    elif since is not None:
+        start = _parse_local(since)
+    else:
+        hours = since_hours if since_hours is not None else cfg.llm.auto_since_hours
+        start = utcnow() - timedelta(hours=hours)
+    return Selection(since=start, include_analyzed=include_analyzed)
+
+
+def _describe(sel) -> str:
+    from datetime import UTC
+
+    if not sel.window:
+        return "tylko kolejka"
+    what = "także przeanalizowane" if sel.include_analyzed else "nieprzeanalizowane"
+    if sel.since is None:
+        return f"kolejka + wszystkie {what}"
+    local = sel.since.replace(tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
+    return f"kolejka + {what} opublikowane od {local}"
+
+
+def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force: bool = False,
+                  selection=None):  # fmt: skip
     from realestate.llm.claude_cli import token_expiry_warning
     from realestate.services.analyze import analyze as do_analyze
 
@@ -343,13 +393,20 @@ def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force
     providers = make_llm_providers(cfg)
     geocoder = make_geocoder(cfg)
     try:
-        res = do_analyze(session, cfg, providers, geocoder, property_id=property_id, force=force)
+        if property_id is None and selection is None:
+            selection = _selection(cfg)
+        if property_id is None:
+            typer.echo(f"Zakres: {_describe(selection)}")
+        res = do_analyze(session, cfg, providers, geocoder, property_id=property_id, force=force,
+                         selection=selection)  # fmt: skip
     finally:
         _close(geocoder)
     typer.echo(
         f"Przeanalizowane: {res.analyzed}\n"
+        f"W kolejce LLM pozostało: {res.queued}\n"
         f"Odpowiedź niepoprawna (do ręcznego uzupełnienia): {res.failed}\n"
-        f"W kolejce: {res.pending} (czekają na szczegóły ze skanu: {res.waiting_for_details})\n"
+        f"Nieprzeanalizowane z opisem: {res.pending} "
+        f"(czekają na szczegóły ze skanu: {res.waiting_for_details})\n"
         f"Zlokalizowane: {res.geocoded} (zapytania Nominatim: {res.geocode_requests}, "
         f"bez lokalizacji: {res.no_location})"
     )
@@ -447,21 +504,53 @@ def browser_login(
 def analyze(
     property: Annotated[int | None, typer.Option("--property", help="ID nieruchomości.")] = None,
     force: Annotated[bool, typer.Option(help="Wymuś ponowną analizę (z --property).")] = False,
+    since: Annotated[
+        str | None, typer.Option(help="Oferty opublikowane od (czas lokalny, RRRR-MM-DD GG:MM).")
+    ] = None,
+    since_hours: Annotated[
+        int | None,
+        typer.Option(help="Oferty z ostatnich N godzin (domyślnie llm.auto_since_hours)."),
+    ] = None,
+    queue_only: Annotated[bool, typer.Option(help="Tylko kolejka zaznaczonych ofert.")] = False,
+    include_analyzed: Annotated[
+        bool, typer.Option(help="W oknie czasowym także już przeanalizowane.")
+    ] = False,
+    all_pending: Annotated[
+        bool, typer.Option(help="Wszystkie nieprzeanalizowane, bez okna czasowego.")
+    ] = False,
 ) -> None:
-    """Analiza ogłoszeń przez LLM, geokodowanie i przeliczenie przeanalizowanych."""
+    """Analiza LLM (kolejka + okno czasowe, od najnowszych), geokodowanie, przeliczenie."""
     cfg = _load()
     if force and property is None:
         typer.echo("--force wymaga --property ID", err=True)
         raise typer.Exit(EXIT_CONFIG)
+    if sum([since is not None, since_hours is not None, queue_only, all_pending]) > 1:
+        typer.echo("Podaj najwyżej jedno z: --since, --since-hours, --queue-only, --all-pending",
+                   err=True)  # fmt: skip
+        raise typer.Exit(EXIT_CONFIG)
     from realestate.services.analyze import NotPending, UnknownProperty
+
+    selection = None
+    if property is None:
+        try:
+            selection = _selection(cfg, since=since, since_hours=since_hours,
+                                   queue_only=queue_only, include_analyzed=include_analyzed,
+                                   all_pending=all_pending)  # fmt: skip
+        except typer.BadParameter as e:
+            typer.echo(str(e), err=True)
+            raise typer.Exit(EXIT_CONFIG) from e
 
     engine = None
     try:
         engine, factory = _session(cfg)
         args = ["analyze"] + (["--property", str(property)] if property else [])
         args += ["--force"] if force else []
+        args += ["--since", since] if since else []
+        args += ["--since-hours", str(since_hours)] if since_hours is not None else []
+        args += [f for f, on in (("--queue-only", queue_only), ("--all-pending", all_pending),
+                                 ("--include-analyzed", include_analyzed)) if on]  # fmt: skip
         with _job(cfg, factory, "analyze", args) as t, factory() as session:
-            res = _analyze_step(session, cfg, property, force)
+            res = _analyze_step(session, cfg, property, force, selection)
             t.add("analyze", res)
             t.progress(0.9)
             rec = _recalc_step(session, cfg, sorted(res.analyzed_ids))

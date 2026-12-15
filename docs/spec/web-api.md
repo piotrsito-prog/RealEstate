@@ -11,7 +11,7 @@ updated: 2026-12-14
 | Komenda | Działanie |
 |---|---|
 | `scan [--profile NAME]` | skan sprzedaży i najmu wg profili |
-| `analyze [--property ID] [--force]` | analiza LLM + geokodowanie oczekujących |
+| `analyze [--property ID] [--force]` | analiza LLM + geokodowanie: kolejka + okno czasowe (`--since`, `--since-hours`, `--queue-only`, `--include-analyzed`, `--all-pending`; LLM-06) |
 | `recalc [--property ID \| --all]` | przeliczenie opłacalności (bez opcji = `--all`) |
 | `rcn-sync [--file PATH]` | synchronizacja RCN (E2) |
 | `report [--criteria FILE...] [--dry-run]` | raport e-mail (E2); `--dry-run` zapisuje HTML do pliku |
@@ -57,6 +57,10 @@ Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie dup
 ### WEB-07 — Uruchamianie zadań
 Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.
 - Etap: E1.7 · Status: done (2026-12-15; `rcn-sync` i `report` — przyciski nieaktywne do E2; zadanie = osobny proces CLI `--job-id`)
+
+### WEB-11 — Zaznaczanie ofert do analizy LLM
+Na liście nieruchomości: pole wyboru przy każdej pozycji, akcje „dodaj zaznaczone”, „dodaj całą stronę”, „dodaj wszystkie wyniki wyszukiwania” do kolejki analizy LLM (z opcją „także już przeanalizowane”), „usuń zaznaczone z kolejki”, „analizuj kolejkę teraz”; flaga i filtr „w kolejce LLM”. API: `GET|POST|DELETE /api/v1/llm-queue`. Reguły: LLM-06.
+- Etap: E1.7.3 · Status: done (2026-12-15; komunikat po akcji — jednorazowe ciasteczko, bo parametry listy to wyłącznie kryteria)
 
 ### WEB-08 — Zatrzymanie zadania
 Trwający przebieg można zatrzymać ze strony (panel zadań, podgląd przebiegu) i przez API — szczegóły w JOB-03.

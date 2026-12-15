@@ -34,9 +34,18 @@ Pola uzupełniane zawsze z LLM: `renovation`, `furnished`, `broker_fee_pct`, `ke
 - Etap: E1.4 · Status: done (2026-12-14)
 
 ### LLM-03 — Kolejka i limit
-Analizowane są nieruchomości w stanie „oczekuje”, aktywne, z pobranym opisem ogłoszenia (bez opisu czekają na szczegóły ze skanu), najstarsze pierwsze, maks. `llm.max_per_run` (100) na przebieg; reszta czeka na następny przebieg. Ponowną analizę można wymusić z UI/CLI dla pojedynczej nieruchomości.
+Analizowane są nieruchomości wybrane wg LLM-06 (kolejka, okno czasowe), aktywne, z pobranym opisem ogłoszenia (bez opisu czekają na szczegóły ze skanu), **od najnowszych** (do 2026-12-15: najstarsze pierwsze), maks. `llm.max_per_run` (100) na przebieg; reszta czeka na następny przebieg. Ponowną analizę można wymusić z UI/CLI dla pojedynczej nieruchomości.
 - Akceptacja: przy 150 oczekujących przebieg analizuje 100, 50 pozostaje w kolejce.
 - Etap: E1.4 · Status: done (2026-12-14; CLI `analyze --property ID [--force]`; z UI — przycisk „wymuś analizę LLM”, E1.7)
+
+### LLM-06 — Wybór ofert do analizy
+Analiza LLM nie obejmuje automatycznie wszystkich ofert (zgłoszenie użytkownika 2026-12-15 — racjonalizacja kosztu i czasu):
+- **Kolejka do analizy**: użytkownik zaznacza oferty na liście (pojedynczo, całą bieżącą stronę albo wszystkie wyniki wyszukiwania) — trafiają do kolejki (`property.llm_queued_at`). Domyślnie już przeanalizowane są pomijane przy dodawaniu; opcja „także już przeanalizowane” dodaje je (ponowna analiza). Kolejkę można opróżniać (usuń zaznaczone).
+- **Analiza** bierze najpierw kolejkę, potem — opcjonalnie — nieprzeanalizowane oferty z okna czasowego „od” (data publikacji na portalu, gdy brak — pierwszego zobaczenia), **od najnowszych**; limit `llm.max_per_run`. Opcja „także już przeanalizowane” rozszerza okno o przeanalizowane. Pozycja kolejki jest zdejmowana po próbie analizy (poprawnej lub nie).
+- **Panel zadań**: „Analiza LLM” z polem „od” z dokładnością do godziny (domyślnie teraz − 1 dzień, czas lokalny), „tylko kolejka”, „także już przeanalizowane”.
+- **Automat** (`run`, cron, `analyze` bez opcji): kolejka + oferty z ostatnich `llm.auto_since_hours` (24) godzin.
+- Akceptacja: testy — kolejka analizowana pierwsza; okno czasowe od najnowszych; przeanalizowane pomijane bez opcji; dodanie strony / wszystkich wyników do kolejki.
+- Etap: E1.7.3 · Status: done (2026-12-15; data publikacji = najwcześniejsze `published_at` ogłoszeń, inaczej `first_seen_at`; CLI `analyze --since/--since-hours/--queue-only/--include-analyzed/--all-pending`)
 
 ### LLM-04 — Przełączanie i błędy uwierzytelnienia
 Błąd uwierzytelnienia lub niedostępność dostawcy głównego → przełączenie na `fallback_provider` (jeśli skonfigurowany). Błąd trafia do historii przebiegu i do raportu. Dla `claude_cli` system wykrywa zbliżający się koniec ważności tokena (jeśli da się ustalić) i ostrzega w raporcie 30 dni wcześniej. Wiedza: [claude-headless.md](../knowledge/claude-headless.md).

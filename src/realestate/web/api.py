@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.models import JobRun, Property, PropertyStatus
 from realestate.services import criteria as crit
-from realestate.services import details
+from realestate.services import details, llm_queue
 from realestate.services import listing_query as lq
 from realestate.services import stats as stats_svc
 from realestate.services.properties import set_notes, set_status
@@ -179,6 +180,24 @@ class JobBody(BaseModel):
 
     kind: str
     property_id: int | None = None
+    # analiza (LLM-06): „od” — czas lokalny RRRR-MM-DDTGG:MM
+    since: str | None = None
+    queue_only: bool = False
+    include_analyzed: bool = False
+
+
+class QueueAdd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] = []
+    criteria: dict[str, Any] | None = None  # „wszystkie wyniki wyszukiwania” wg kryteriów listy
+    include_analyzed: bool = False
+
+
+class QueueRemove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] | None = None  # None = cała kolejka
 
 
 def _detail(session: Session, cfg: AppConfig, property_id: int) -> dict[str, Any]:
@@ -269,7 +288,10 @@ def patch_rental(
 def start_job(
     body: JobBody, session: SessionDep, cfg: CfgDep, launch_fn: LaunchDep
 ) -> dict[str, Any]:
-    run = actions.launch(launch_fn, session, cfg, body.kind, body.property_id)
+    extra = None
+    if body.kind == "analyze" and body.property_id is None:
+        extra = actions.analyze_args(body.since, body.include_analyzed, body.queue_only)
+    run = actions.launch(launch_fn, session, cfg, body.kind, body.property_id, extra)
     return actions.job_dict(run)
 
 
@@ -300,3 +322,27 @@ def cancel_job(
 @router.get("/stats", summary="Statystyki i stan bazy (WEB-09)")
 def get_stats(session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
     return stats_svc.stats(session, cfg)
+
+
+@router.get("/llm-queue", summary="Kolejka analizy LLM (LLM-06)")
+def get_queue(session: SessionDep) -> dict[str, Any]:
+    ids = llm_queue.queued_ids(session)
+    return {"count": len(ids), "ids": ids}
+
+
+@router.post("/llm-queue", summary="Dodaj do kolejki analizy LLM (WEB-11)")
+def add_to_queue(body: QueueAdd, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    ids = list(body.ids)
+    if body.criteria is not None:
+        try:
+            c = lq.Criteria.model_validate(body.criteria)
+        except ValidationError as e:
+            raise HTTPException(422, f"Kryteria: {e.errors()[0]['msg']}") from e
+        ids += lq.query_ids(session, cfg, c)
+    res = llm_queue.add(session, ids, include_analyzed=body.include_analyzed)
+    return asdict(res)
+
+
+@router.delete("/llm-queue", summary="Usuń z kolejki analizy LLM")
+def remove_from_queue(body: QueueRemove, session: SessionDep) -> dict[str, Any]:
+    return asdict(llm_queue.remove(session, body.ids))

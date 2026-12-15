@@ -93,6 +93,7 @@ llm:
   model: haiku                  # claude_cli: model (alias lub pełna nazwa)
   timeout_s: 180
   command: claude               # program Claude Code
+  auto_since_hours: 24          # automat: kolejka + oferty opublikowane w ostatnich N godzinach
 
 geocode:
   min_interval_s: 1

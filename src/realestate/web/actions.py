@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -71,13 +72,31 @@ def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Propert
         _close(geocoder)
 
 
+def analyze_args(since: str | None, include_analyzed: bool, queue_only: bool) -> list[str]:
+    """Opcje CLI analizy z formularza/API (LLM-06); `since` — czas lokalny RRRR-MM-DDTGG:MM."""
+    if queue_only:
+        return ["--queue-only"]
+    args: list[str] = []
+    if since:
+        try:
+            datetime.fromisoformat(since)
+        except ValueError as e:
+            raise HTTPException(422, f"Niepoprawna data „od”: {since!r}") from e
+        args += ["--since", since]
+    if include_analyzed:
+        args.append("--include-analyzed")
+    return args
+
+
 def launch(launch_fn, session: Session, cfg: AppConfig, kind: str,
-           property_id: int | None = None) -> JobRun:  # fmt: skip
+           property_id: int | None = None, extra: list[str] | None = None) -> JobRun:  # fmt: skip
     try:
         k = JobKind(kind)
     except ValueError as e:
         raise HTTPException(422, f"Nieznane zadanie: {kind}") from e
     try:
+        if extra:
+            return launch_fn(session, cfg, k, property_id=property_id, extra_args=extra)
         return launch_fn(session, cfg, k, property_id=property_id)
     except jobs.JobBusy as e:
         raise HTTPException(409, str(e)) from e

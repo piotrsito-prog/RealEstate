@@ -247,13 +247,15 @@ def job_logging(factory: sessionmaker, run: JobRun, secrets: Iterable[str] = ())
 # --- zadania w tle z WWW ------------------------------------------------------------------
 
 
-def command_args(kind: JobKind, property_id: int | None = None) -> list[str]:
-    """Argumenty CLI dla rodzaju zadania (bez opcji globalnych)."""
+def command_args(
+    kind: JobKind, property_id: int | None = None, extra: Iterable[str] = ()
+) -> list[str]:
+    """Argumenty CLI dla rodzaju zadania (bez opcji globalnych); `extra` — np. opcje analizy."""
     if kind is JobKind.ANALYZE and property_id is not None:
         return ["analyze", "--property", str(property_id), "--force"]
     if kind is JobKind.RECALC:
         return ["recalc", "--all"]
-    return [kind.value]
+    return [kind.value, *extra]
 
 
 def launch_background(
@@ -262,13 +264,14 @@ def launch_background(
     kind: JobKind,
     property_id: int | None = None,
     popen=subprocess.Popen,
+    extra_args: Iterable[str] = (),
 ) -> JobRun:
     """Załóż przebieg (blokada od razu) i uruchom proces CLI, który go przejmie (JOB-01)."""
     if kind not in BACKGROUND_KINDS:
         raise ValueError(f"Zadanie {kind.value} nie jest dostępne z WWW")
     if cfg.config_file is None:
         raise ValueError("Nieznany plik konfiguracji — nie można uruchomić procesu")
-    args = command_args(kind, property_id)
+    args = command_args(kind, property_id, extra_args)
     server_pid = os.getpid()  # do czasu przejęcia przez proces potomny
     run = start(session, cfg, kind, JobTrigger.WEB, args=args, pid=server_pid)
     cmd = [sys.executable, "-m", "realestate.cli", "--config", str(cfg.config_file),
