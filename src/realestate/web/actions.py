@@ -80,7 +80,7 @@ def launch(launch_fn, session: Session, cfg: AppConfig, kind: str,
     try:
         return launch_fn(session, cfg, k, property_id=property_id)
     except jobs.JobBusy as e:
-        raise HTTPException(409, f"{e} — zadanie już trwa") from e
+        raise HTTPException(409, str(e)) from e
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except OSError as e:

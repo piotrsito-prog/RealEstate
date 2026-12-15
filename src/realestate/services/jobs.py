@@ -256,7 +256,8 @@ def launch_background(
            "--job-id", str(run.id), *args]  # fmt: skip
     cfg.log_dir.mkdir(parents=True, exist_ok=True)
     out = Path(cfg.log_dir) / "jobs-web.log"
-    kw: dict[str, Any] = {"cwd": str(cfg.base_dir), "stdin": subprocess.DEVNULL}
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}  # wyjście procesu w logu jako UTF-8
+    kw: dict[str, Any] = {"cwd": str(cfg.base_dir), "stdin": subprocess.DEVNULL, "env": env}
     if sys.platform == "win32":
         kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     else:
