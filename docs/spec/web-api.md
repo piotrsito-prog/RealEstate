@@ -58,6 +58,10 @@ Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie dup
 Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.
 - Etap: E1.7 · Status: done (2026-12-15; `rcn-sync` i `report` — przyciski nieaktywne do E2; zadanie = osobny proces CLI `--job-id`)
 
+### WEB-08 — Zatrzymanie zadania
+Trwający przebieg można zatrzymać ze strony (panel zadań, podgląd przebiegu) i przez API — szczegóły w JOB-03.
+- Etap: E1.7.1 · Status: done (2026-12-15; przyciski „Zatrzymaj”, „Zatrzymaj i wycofaj”, „Wymuś zakończenie”)
+
 # REST API
 
 ### API-01 — `/api/v1`
@@ -79,3 +83,12 @@ Zadanie uruchomione z WWW wykonuje się w tle; strona nie czeka. Każdy przebieg
 Blokada w bazie (`job_lock`) nie pozwala uruchomić drugiego przebiegu tego samego rodzaju (oraz `run` równolegle ze składowymi). Dotyczy CLI, crona i WWW. Blokada osierocona (proces nie żyje, przekroczony limit czasu) jest zwalniana.
 - Akceptacja: test — druga próba `scan` w trakcie trwającego kończy się komunikatem „zadanie już trwa”.
 - Etap: E1.7 · Status: done (2026-12-15; martwy proces wykrywany po PID, limit `jobs.lock_timeout_h`; CLI kod 1, API 409)
+
+### JOB-03 — Anulowanie i wycofanie przebiegu
+Trwający przebieg (`scan`, `analyze`, `recalc`, `run`) można zatrzymać na dwa sposoby:
+- **Zatrzymaj** — przebieg kończy się w najbliższym bezpiecznym punkcie (po stronie wyników, ogłoszeniu, ofercie, analizie nieruchomości), stan `cancelled`, blokada zwolniona; zapisane dotąd dane zostają (kolejny przebieg kontynuuje).
+- **Zatrzymaj i wycofaj** (`scan`, `analyze`, `run`) — dodatkowo usuwa rekordy **utworzone** przez przebieg: nowe ogłoszenia z historią cen i snapshotami, nowe nieruchomości (z analizami i wynikami LLM), nowe oferty najmu (nieruchomości, z którymi były powiązane, są przeliczane); nieruchomości przeanalizowane w przebiegu wracają do kolejki analizy (wyniki LLM i analizy usunięte). Zmian w istniejących rekordach (data ostatniego widzenia, nowa cena, uzupełnione dane ogłoszenia) nie cofa się. Dla `recalc` wycofanie jest niedostępne (poprzednie analizy nie są przechowywane).
+Gdy proces nie żyje — anulowanie i wycofanie wykonuje od razu strona/API. „Wymuś” kończy proces (z procesami potomnymi) bez czekania na bezpieczny punkt.
+Żądanie zgłoszone po ostatnim punkcie kontrolnym też jest honorowane: zakończenie przebiegu jest atomowe („tylko jeśli nie zgłoszono zatrzymania”), inaczej przebieg kończy się jako anulowany (z wycofaniem, jeśli zażądano). API: `POST /api/v1/jobs/{id}/cancel` `{rollback, force}` — 404 brak, 409 już zakończony, 422 wycofanie niedostępne.
+- Akceptacja: test — żądanie zatrzymania przerywa skan po bieżącej stronie, stan `cancelled`, blokada zwolniona; wycofanie usuwa nowe ogłoszenia/nieruchomości/oferty najmu przebiegu, a rekordy sprzed przebiegu zostają.
+- Etap: E1.7.1 · Status: done (2026-12-15)

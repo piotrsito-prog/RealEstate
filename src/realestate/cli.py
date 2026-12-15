@@ -246,9 +246,12 @@ def _job(cfg: AppConfig, factory, kind: str, args: list[str]):
     tracker = _Tracker(factory, run)
     secrets = load_secrets(cfg.base_dir / ".env").values()
     failed: str | None = None
+    cancelled = False
     try:
-        with jobs.job_logging(factory, run, secrets):
+        with jobs.job_logging(factory, run, secrets), jobs.cancellation(factory, run.id):
             yield tracker
+    except jobs.JobCancelled:
+        cancelled = True  # JOB-03: zatrzymanie na żądanie
     except typer.Exit as e:
         if e.exit_code and not tracker.errors:
             failed = f"kod wyjścia {e.exit_code}"
@@ -259,9 +262,22 @@ def _job(cfg: AppConfig, factory, kind: str, args: list[str]):
     finally:
         with factory() as s:
             r = s.get(JobRun, tracker.run_id)
-            if r is not None:
-                jobs.finish(s, r, errors=tracker.errors + ([failed] if failed else []),
-                            summary=tracker.summary, failed=failed is not None)  # fmt: skip
+            if r is not None and cancelled:
+                r.errors = [*(r.errors or []), *tracker.errors]
+                r.summary = tracker.summary
+                jobs.finish_cancelled(s, cfg, r)
+            elif r is not None and not jobs.finish(
+                s, r, errors=tracker.errors + ([failed] if failed else []),
+                summary=tracker.summary, failed=failed is not None,
+            ):  # fmt: skip
+                # zatrzymanie zgłoszone po ostatnim punkcie kontrolnym — honorujemy je
+                r.errors = [*(r.errors or []), *tracker.errors]
+                r.summary = tracker.summary
+                jobs.finish_cancelled(s, cfg, r)
+                cancelled = True
+    if cancelled:
+        typer.echo("Przebieg zatrzymany na żądanie.", err=True)
+        raise typer.Exit(EXIT_ERROR)
 
 
 # --- kroki przebiegu (wspólne dla komend i `run`) --------------------------------

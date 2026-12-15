@@ -4,6 +4,27 @@
      · {{ (run.progress * 100)|round|int }}% · start {{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC
      {% if run.finished_at %}· koniec {{ run.finished_at.strftime('%H:%M:%S') }}{% endif %}</p>
   <progress max="1" value="{{ run.progress }}"></progress>
+  {% if run.state.value == 'running' and run.kind.value in ('scan', 'analyze', 'recalc', 'run') %}
+  <div class="actions">
+    {% if run.cancel_requested_at %}
+    <span class="state-running">Zatrzymywanie{% if run.cancel_mode == 'rollback' %} z wycofaniem{% endif %}… (od {{ run.cancel_requested_at.strftime('%H:%M:%S') }})</span>
+    <form method="post" action="/jobs/{{ run.id }}/cancel" class="inline"
+          onsubmit="return confirm('Zakończyć proces natychmiast?')">
+      <input type="hidden" name="force" value="true">
+      <input type="hidden" name="rollback" value="{{ 'true' if run.cancel_mode == 'rollback' else 'false' }}">
+      <button>Wymuś zakończenie</button></form>
+    {% else %}
+    <form method="post" action="/jobs/{{ run.id }}/cancel" class="inline">
+      <button title="Dane zapisane dotąd zostają">Zatrzymaj</button></form>
+    {% if run.kind.value != 'recalc' %}
+    <form method="post" action="/jobs/{{ run.id }}/cancel" class="inline"
+          onsubmit="return confirm('Zatrzymać i usunąć rekordy utworzone przez ten przebieg?')">
+      <input type="hidden" name="rollback" value="true">
+      <button title="Usuwa nowe ogłoszenia, nieruchomości, oferty najmu i wyniki analiz tego przebiegu">Zatrzymaj i wycofaj</button></form>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
   {% if run.errors %}<ul class="error">{% for e in run.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
   {% if run.summary %}<details><summary>Wynik</summary><pre class="raw">{{ run.summary|tojson(indent=2) }}</pre></details>{% endif %}
   <pre class="log">{{ run.log or '(brak wpisów)' }}</pre>

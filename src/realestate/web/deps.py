@@ -19,6 +19,11 @@ def get_session(request: Request) -> Iterator[Session]:
         yield session
 
 
+def killer(request: Request):
+    """Zakończenie procesu zadania przy „wymuś” (JOB-03); w testach podmieniane."""
+    return getattr(request.app.state, "kill", None)
+
+
 def launcher(request: Request):
     """Funkcja uruchamiająca zadanie w tle (JOB-01); w testach podmieniana."""
     fn = request.app.state.launch

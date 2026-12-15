@@ -15,13 +15,14 @@ import logging
 import os
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+import time
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -172,14 +173,30 @@ def finish(
     summary: dict[str, Any] | None = None,
     failed: bool = False,
     now: datetime | None = None,
-) -> None:
-    run.errors = [*(run.errors or []), *errors]
-    run.summary = summary
-    run.state = JobState.FAILED if failed or run.errors else JobState.SUCCEEDED
-    run.finished_at = now or utcnow()
-    run.progress = 1.0
+) -> bool:
+    """Zakończ przebieg. Atomowo: tylko gdy nie zgłoszono zatrzymania (JOB-03) — wtedy
+    zwraca False i nic nie zmienia (wywołujący kończy przez `finish_cancelled`)."""
+    all_errors = [*(run.errors or []), *errors]
+    state = JobState.FAILED if failed or all_errors else JobState.SUCCEEDED
+    res = session.execute(
+        update(JobRun)
+        .where(JobRun.id == run.id, JobRun.cancel_requested_at.is_(None))
+        .values(
+            errors=all_errors,
+            summary=summary,
+            state=state,
+            finished_at=now or utcnow(),
+            progress=1.0,
+        )
+    )
+    if not res.rowcount:
+        session.rollback()
+        session.refresh(run)
+        return False
     session.execute(delete(JobLock).where(JobLock.holder_run_id == run.id))
     session.commit()
+    session.refresh(run)
+    return True
 
 
 class JobLogHandler(logging.Handler):
@@ -217,7 +234,9 @@ def job_logging(factory: sessionmaker, run: JobRun, secrets: Iterable[str] = ())
     try:
         yield
     except BaseException as e:
-        if not isinstance(e, SystemExit) and type(e).__name__ != "Exit":
+        if isinstance(e, JobCancelled):
+            log.warning("%s", e)
+        elif not isinstance(e, SystemExit) and type(e).__name__ != "Exit":
             log.error("przebieg przerwany: %s", e, exc_info=True)
         raise
     finally:
@@ -272,4 +291,202 @@ def launch_background(
     if run.pid == server_pid:  # proces jeszcze nie przejął przebiegu
         run.pid = proc.pid
         session.commit()
+    return run
+
+
+# --- anulowanie i wycofanie (JOB-03) -----------------------------------------------------
+
+MODE_STOP = "stop"
+MODE_ROLLBACK = "rollback"
+ROLLBACK_KINDS = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RUN}
+CANCELLABLE_KINDS = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RECALC, JobKind.RUN}
+
+
+class JobCancelled(BaseException):
+    """Przebieg zatrzymany na żądanie. `BaseException` — żeby nie przechwyciło go
+    żadne `except Exception` w usługach (jak KeyboardInterrupt)."""
+
+    def __init__(self, mode: str = MODE_STOP):
+        self.mode = mode
+        super().__init__(f"przebieg zatrzymany na żądanie ({mode})")
+
+
+class NotRunning(ValueError):
+    """Przebieg już się zakończył (nie ma czego zatrzymywać)."""
+
+
+_checker: Callable[[], None] | None = None
+
+
+def checkpoint() -> None:
+    """Bezpieczny punkt przerwania w usługach (po zapisaniu elementu). Bez przebiegu — nic."""
+    if _checker is not None:
+        _checker()
+
+
+@contextmanager
+def cancellation(
+    factory: sessionmaker,
+    run_id: int,
+    interval_s: float = 1.0,
+    clock: Callable[[], float] = time.monotonic,
+) -> Iterator[None]:
+    """Włącz sprawdzanie żądania zatrzymania przebiegu `run_id` (najwyżej co `interval_s`)."""
+    global _checker
+    last = [float("-inf")]
+
+    def check() -> None:
+        now = clock()
+        if now - last[0] < interval_s:
+            return
+        last[0] = now
+        with factory() as s:
+            run = s.get(JobRun, run_id)
+            if run is not None and run.cancel_requested_at is not None:
+                raise JobCancelled(run.cancel_mode or MODE_STOP)
+
+    prev, _checker = _checker, check
+    try:
+        yield
+    finally:
+        _checker = prev
+
+
+def kill_tree(pid: int) -> None:
+    """Zakończ proces wraz z potomnymi (Playwright, claude -p)."""
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
+    else:  # pragma: no cover - Linux (E4)
+        import signal
+
+        with suppress(ProcessLookupError):
+            os.killpg(os.getpgid(pid), signal.SIGTERM)
+
+
+def _delete_snapshot(cfg: AppConfig, ref: str | None) -> None:
+    if ref:
+        try:
+            (cfg.snapshot_dir / ref).unlink(missing_ok=True)
+        except OSError as e:  # pragma: no cover
+            log.warning("snapshot %s: %s", ref, e)
+
+
+def rollback_run(session: Session, cfg: AppConfig, run: JobRun) -> dict[str, int]:
+    """Usuń rekordy utworzone przez przebieg (od `run.started_at`), JOB-03.
+
+    Zmian w rekordach istniejących wcześniej nie cofamy (data widzenia, cena, szczegóły).
+    """
+    from realestate.db.models import Analysis, Listing, LlmResult, Property, Rental
+
+    from .recalc import recalc
+
+    if run.kind not in ROLLBACK_KINDS:
+        raise ValueError(f"Wycofanie niedostępne dla zadania {run.kind.value}")
+    since = run.started_at
+    out = {"listings": 0, "properties": 0, "rentals": 0, "llm_results": 0, "reanalyze": 0}
+    affected: set[int] = set()
+    if run.kind in (JobKind.SCAN, JobKind.RUN):
+        new_props = list(session.scalars(select(Property).where(Property.first_seen_at >= since)))
+        new_ids = {p.id for p in new_props}
+        for lst in session.scalars(select(Listing).where(Listing.first_seen_at >= since)):
+            _delete_snapshot(cfg, lst.raw_snapshot_ref)
+            session.delete(lst)  # z historią cen (cascade)
+            out["listings"] += 1
+        for r in session.scalars(select(Rental).where(Rental.first_seen_at >= since)):
+            affected |= {link.property_id for link in r.property_links}
+            for link in list(r.property_links):
+                session.delete(link)
+            session.delete(r)
+            out["rentals"] += 1
+        session.flush()
+        if new_ids:
+            session.execute(delete(LlmResult).where(LlmResult.property_id.in_(new_ids)))
+        for p in new_props:
+            if not p.listings:  # nieruchomość bez ogłoszeń sprzed przebiegu
+                session.delete(p)
+                out["properties"] += 1
+        affected -= new_ids
+    if run.kind in (JobKind.ANALYZE, JobKind.RUN):
+        from realestate.db.models import AnalysisState
+
+        llm = list(session.scalars(select(LlmResult).where(LlmResult.created_at >= since)))
+        ids = {x.property_id for x in llm}
+        for x in llm:
+            session.delete(x)
+        out["llm_results"] = len(llm)
+        for p in session.scalars(select(Property).where(Property.id.in_(ids))):
+            p.analysis_state = AnalysisState.PENDING  # wraca do kolejki analizy
+            p.analyzed_at = None
+            out["reanalyze"] += 1
+        if ids:
+            session.execute(delete(Analysis).where(Analysis.property_id.in_(ids)))
+    session.commit()
+    if affected:
+        recalc(session, cfg, sorted(affected))
+    out["recalculated"] = len(affected)
+    log.warning("wycofano przebieg %s: %s", run.id, out)
+    return out
+
+
+def finish_cancelled(session: Session, cfg: AppConfig, run: JobRun) -> None:
+    """Zakończ przebieg jako anulowany; przy trybie `rollback` — wycofaj jego rekordy."""
+    summary = dict(run.summary or {})
+    errors: list[str] = []
+    if run.cancel_mode == MODE_ROLLBACK:
+        try:
+            summary["rollback"] = rollback_run(session, cfg, run)
+        except Exception as e:
+            session.rollback()
+            errors.append(f"wycofanie nieudane: {e}")
+            log.exception("wycofanie przebiegu %s", run.id)
+    run.errors = [*(run.errors or []), *errors]
+    run.summary = summary
+    run.state = JobState.CANCELLED
+    run.finished_at = utcnow()
+    session.execute(delete(JobLock).where(JobLock.holder_run_id == run.id))
+    session.commit()
+
+
+def request_cancel(
+    session: Session,
+    cfg: AppConfig,
+    run_id: int,
+    *,
+    rollback: bool = False,
+    force: bool = False,
+    kill=kill_tree,
+    now: datetime | None = None,
+) -> JobRun:
+    """Żądanie zatrzymania (JOB-03). Żywy proces kończy się sam w bezpiecznym punkcie;
+    martwy (albo `force`) — anulowanie od razu tutaj."""
+    run = session.get(JobRun, run_id)
+    if run is None:
+        raise LookupError(f"Brak przebiegu {run_id}")
+    if run.state is not JobState.RUNNING:
+        raise NotRunning(f"Przebieg {run_id} nie trwa ({run.state.value})")
+    if run.kind not in CANCELLABLE_KINDS:
+        raise ValueError(f"Zadania {run.kind.value} nie można zatrzymać")
+    if rollback and run.kind not in ROLLBACK_KINDS:
+        raise ValueError(f"Wycofanie niedostępne dla zadania {run.kind.value}")
+    # atomowo: tylko trwający przebieg (wyścig z jego zakończeniem)
+    mode = MODE_ROLLBACK if rollback else func.coalesce(JobRun.cancel_mode, MODE_STOP)
+    res = session.execute(
+        update(JobRun)
+        .where(JobRun.id == run_id, JobRun.state == JobState.RUNNING)
+        .values(
+            cancel_requested_at=func.coalesce(JobRun.cancel_requested_at, now or utcnow()),
+            cancel_mode=mode,
+        )
+    )
+    session.commit()
+    session.refresh(run)
+    if not res.rowcount:
+        raise NotRunning(f"Przebieg {run_id} nie trwa ({run.state.value})")
+    me = os.getpid()
+    alive = run.pid not in (None, me) and pid_alive(run.pid)
+    if alive and force:
+        kill(run.pid)
+        alive = False
+    if not alive:
+        finish_cancelled(session, cfg, run)
     return run

@@ -2,14 +2,14 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.7 zrealizowany — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
+status: E1.7.1 zrealizowany (zatrzymanie i wycofanie zadań) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.7)
+## Stan faktyczny (po E1.7.1)
 
 ```
 src/realestate/
@@ -23,7 +23,8 @@ src/realestate/
     session.py        engine (SQLite: foreign_keys=ON, WAL), sessionmaker
   migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
-                      0005_analysis_breakdown.py, 0006_job_run_process.py
+                      0005_analysis_breakdown.py, 0006_job_run_process.py,
+                      0007_job_cancel.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -130,6 +131,11 @@ Zasady wprowadzone w E1.7:
 - **Edycja = nadpisania** (DATA-02); pusta wartość usuwa nadpisanie. Po każdej zmianie przeliczenie nieruchomości; ignorowanie oferty przelicza powiązane, przywrócenie — wszystkie.
 - SQLite: `busy_timeout` 15 s (serwer i procesy zadań piszą równolegle, WAL).
 - Wykrywanie żywego procesu bez sygnałów (`os.kill` na Windows kończy proces) — `OpenProcess`/`GetExitCodeProcess`.
+
+Zasady wprowadzone w E1.7.1 (JOB-03):
+- **Zatrzymanie kooperacyjne**: usługi wołają `jobs.checkpoint()` po każdym zapisanym elemencie; w przebiegu CLI `jobs.cancellation()` sprawdza `job_run.cancel_requested_at` co ≤ 1 s i rzuca `JobCancelled` (`BaseException` — nie gubi go żadne `except Exception`). Poza przebiegiem `checkpoint()` nic nie robi.
+- **Atomowe przejścia stanu**: zakończenie przebiegu — `UPDATE … WHERE cancel_requested_at IS NULL`; żądanie zatrzymania — `UPDATE … WHERE state = 'running'`. Żądanie nie ginie w wyścigu z końcem przebiegu (wykryte w weryfikacji na żywo).
+- **Wycofanie** po znacznikach czasu od `job_run.started_at` (kolizje wyklucza blokada `scan`/`run`); martwy proces lub „wymuś” (`taskkill /T /F`) — anulowanie wykonuje żądanie WWW.
 
 ## Docelowo — warstwy
 

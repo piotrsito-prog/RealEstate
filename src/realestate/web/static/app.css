@@ -39,3 +39,4 @@ table.edit tr.overridden th { color:var(--fg); font-weight:600; } table.edit inp
 pre.raw, pre.log { background:#f6f8fa; padding:.6rem; overflow:auto; max-height:28rem; font-size:12px; }
 .state-running { color:var(--warn); } .state-succeeded { color:var(--ok); } .state-failed { color:var(--bad); }
 .job { border:1px solid var(--line); padding:.6rem; margin:.8rem 0; } progress { width:20rem; }
+.state-cancelled { color:var(--muted); }

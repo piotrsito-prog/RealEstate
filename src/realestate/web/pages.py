@@ -19,7 +19,7 @@ from realestate.services import listing_query as lq
 from realestate.services.properties import set_notes, set_status
 
 from . import actions
-from .deps import get_cfg, get_session, launcher
+from .deps import get_cfg, get_session, killer, launcher
 from .format import criteria_query
 
 router = APIRouter(include_in_schema=False)
@@ -289,8 +289,26 @@ def _job_or_404(session: Session, job_id: int) -> JobRun:
 
 
 @router.get("/jobs/{job_id}", response_class=HTMLResponse)
-def job_page(request: Request, job_id: int, session: SessionDep) -> Response:
-    return _render(request, "job.html", {"run": _job_or_404(session, job_id)})
+def job_page(request: Request, job_id: int, session: SessionDep, msg: str = "") -> Response:
+    return _render(request, "job.html", {"run": _job_or_404(session, job_id), "msg": msg})
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel_job_page(
+    job_id: int, session: SessionDep, cfg: CfgDep,
+    kill: Annotated[object, Depends(killer)],
+    rollback: Annotated[bool, Form()] = False, force: Annotated[bool, Form()] = False,
+) -> Response:  # fmt: skip
+    try:
+        run = actions.cancel(session, cfg, job_id, rollback, force, kill)
+    except HTTPException as e:
+        msg = str(e.detail)
+    else:
+        if run.state is JobState.CANCELLED:
+            msg = "Przebieg anulowany" + (" i wycofany." if rollback else ".")
+        else:
+            msg = "Zatrzymywanie — przebieg zakończy się w najbliższym bezpiecznym punkcie."
+    return RedirectResponse(f"/jobs/{job_id}?{urlencode({'msg': msg})}", status_code=303)
 
 
 @router.get("/jobs/{job_id}/status", response_class=HTMLResponse)

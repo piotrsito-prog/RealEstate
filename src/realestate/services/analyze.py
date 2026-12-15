@@ -37,6 +37,7 @@ from realestate.llm import (
 )
 from realestate.llm.prompt import build_text
 
+from .jobs import checkpoint
 from .properties import current_price, effective_value, has_location, has_override
 
 log = logging.getLogger(__name__)
@@ -257,6 +258,7 @@ def geocode_analyzed(
             return
         res.geocoded += 1
         session.commit()
+        checkpoint()
 
 
 # --- przebieg ------------------------------------------------------------------------
@@ -322,6 +324,7 @@ def analyze(
         prop.geocoded_at = None  # adres mógł się zmienić — ponowna lokalizacja
         res.analyzed_ids.add(prop.id)
         session.commit()
+        checkpoint()  # JOB-03
 
     if geocoder is not None:
         geocode_analyzed(session, geocoder, now, res)
