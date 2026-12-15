@@ -73,15 +73,15 @@ def test_no_location_no_rent(session, cfg):
 
 
 def test_discount_vs_offers_and_opportunity(session, cfg):
-    # 5 ofert w Mokotowie (wtórny): 12 000 zł/m² × 4 i 10 000 zł/m² (okazja)
-    props = [sale(session, i, lat=None, lon=None) for i in range(4)]
+    # Mokotów (wtórny): 12 000 zł/m² × 5 i 10 000 zł/m² (okazja); próba bez samej siebie = 5
+    props = [sale(session, i, lat=None, lon=None) for i in range(5)]
     cheap = sale(session, 9, price=500_000, lat=None, lon=None)
     sale(session, 10, price=100_000, market=Market.PRIMARY, lat=None, lon=None)  # inny rynek
     sale(session, 11, price=100_000, district="Wola", lat=None, lon=None)  # inna dzielnica
     session.commit()
     r = recalc(session, cfg, now=NOW)
     a = current(session, cheap)
-    assert a.offers_sample_size == 5
+    assert a.offers_sample_size == 5 and cheap.id not in a.inputs["offers_sample"]
     assert a.discount_vs_offers_pct == pytest.approx((1 - 10_000 / 12_000) * 100)
     assert a.is_opportunity and a.opportunity_source == "offers" and r.opportunities == 1
     assert not current(session, props[0]).is_opportunity

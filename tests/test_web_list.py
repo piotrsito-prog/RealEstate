@@ -179,6 +179,13 @@ def test_every_page_action_has_api_endpoint(client):
         ("GET", "/stats"): ("get", "/api/v1/stats"),
         ("POST", "/queue"): ("post", "/api/v1/llm-queue"),
         ("GET", "/stats/status"): ("get", "/api/v1/stats"),
+        # E1.8
+        ("POST", "/properties/{property_id}/comparables"):
+            ("post", "/api/v1/properties/{property_id}/comparables"),
+        ("POST", "/properties/{property_id}/comparables/{other_id}/exclude"):
+            ("patch", "/api/v1/properties/{property_id}/comparables/{other_id}"),
+        ("POST", "/properties/{property_id}/comparables/{other_id}/remove"):
+            ("delete", "/api/v1/properties/{property_id}/comparables/{other_id}"),
     }  # fmt: skip
     from realestate.web.pages import router as pages_router
 

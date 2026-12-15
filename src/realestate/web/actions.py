@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.models import JobKind, JobRun, Property
+from realestate.services import comparables as comp
 from realestate.services import edit as edit_svc
 from realestate.services import jobs
 from realestate.services import rentals_admin as ra
@@ -70,6 +71,35 @@ def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Propert
     finally:
         _close(fetcher)
         _close(geocoder)
+
+
+def add_comparable(request: Request, session: Session, cfg: AppConfig, prop: Property,
+                   ref: str) -> Property:  # fmt: skip
+    """CALC-09: oferta do próby rabatu (ID lub link; spoza bazy — pobranie strony)."""
+    fetcher = request.app.state.make_fetcher(cfg)
+    try:
+        other, _ = comp.add(session, cfg, prop, ref, fetcher)
+        return other
+    except comp.ComparableError as e:
+        session.rollback()
+        raise HTTPException(422, str(e)) from e
+    finally:
+        _close(fetcher)
+
+
+def set_comparable_excluded(session: Session, cfg: AppConfig, prop: Property, other_id: int,
+                            excluded: bool):  # fmt: skip
+    try:
+        return comp.set_excluded(session, cfg, prop, other_id, excluded)
+    except comp.ComparableError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+def remove_comparable(session: Session, cfg: AppConfig, prop: Property, other_id: int):
+    try:
+        return comp.remove(session, cfg, prop, other_id)
+    except comp.ComparableError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 def analyze_args(since: str | None, include_analyzed: bool, queue_only: bool) -> list[str]:

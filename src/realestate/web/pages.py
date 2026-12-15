@@ -195,7 +195,8 @@ def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> 
     a = d.analysis
     own = (a.total_investment - a.loan_amount) if a and a.total_investment is not None else None
     return {"d": d, "a": a, "own_funds": own, "enum_options": ENUM_OPTIONS,
-            "assumption_labels": ASSUMPTION_LABELS, **extra}  # fmt: skip
+            "assumption_labels": ASSUMPTION_LABELS, "market_labels": MARKET_LABELS,
+            "min_offer_samples": cfg.opportunity.min_offer_samples, **extra}  # fmt: skip
 
 
 @router.get("/properties/{property_id}", response_class=HTMLResponse)
@@ -205,8 +206,9 @@ def detail_page(
     return _render(request, "detail.html", _detail_ctx(session, cfg, property_id, msg=msg))
 
 
-def _to_detail(property_id: int, msg: str) -> RedirectResponse:
-    return RedirectResponse(f"/properties/{property_id}?{urlencode({'msg': msg})}", status_code=303)
+def _to_detail(property_id: int, msg: str, anchor: str = "") -> RedirectResponse:
+    url = f"/properties/{property_id}?{urlencode({'msg': msg})}"
+    return RedirectResponse(url + (f"#{anchor}" if anchor else ""), status_code=303)
 
 
 @router.post("/properties/{property_id}/edit", response_class=HTMLResponse)
@@ -280,6 +282,43 @@ def ignore_page(
     if property_id is not None:
         return _to_detail(property_id, f"{what}. Przeliczono nieruchomości: {res.computed}.")
     return _back(request)
+
+
+# --- E1.8: próba rabatu (CALC-09) ---------------------------------------------------------
+
+
+@router.post("/properties/{property_id}/comparables", response_class=HTMLResponse)
+def add_comparable_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep,
+    ref: Annotated[str, Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    try:
+        other = actions.add_comparable(request, session, cfg, prop, ref)
+    except HTTPException as e:
+        return _to_detail(property_id, f"Nie dodano oferty: {e.detail}", "comparables")
+    return _to_detail(property_id, f"Dodano ofertę #{other.id} do próby rabatu. Przeliczono.",
+                      "comparables")  # fmt: skip
+
+
+@router.post("/properties/{property_id}/comparables/{other_id}/exclude")
+def exclude_comparable_page(
+    property_id: int, other_id: int, session: SessionDep, cfg: CfgDep,
+    excluded: Annotated[bool, Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    actions.set_comparable_excluded(session, cfg, prop, other_id, excluded)
+    what = "Usunięto z próby" if excluded else "Przywrócono do próby"
+    return _to_detail(property_id, f"{what} ofertę #{other_id}. Przeliczono.", "comparables")
+
+
+@router.post("/properties/{property_id}/comparables/{other_id}/remove")
+def remove_comparable_page(
+    property_id: int, other_id: int, session: SessionDep, cfg: CfgDep
+) -> Response:
+    prop = actions.get_property(session, property_id)
+    actions.remove_comparable(session, cfg, prop, other_id)
+    return _to_detail(property_id, f"Cofnięto zmianę ręczną dla #{other_id}.", "comparables")
 
 
 @router.get("/jobs", response_class=HTMLResponse)

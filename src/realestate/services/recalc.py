@@ -53,27 +53,50 @@ def _market_key(market: Any) -> str:
     return _str(market) or "secondary"  # nieznany → wtórny (jak w CALC-01)
 
 
-def offer_medians(session: Session, cfg: AppConfig) -> dict[OfferKey, tuple[float, int]]:
-    """CALC-06: mediana ceny/m² aktywnych ofert sprzedaży wg (dzielnica, rynek).
+OfferGroups = dict[OfferKey, dict[int, float]]  # grupa → {id nieruchomości: cena/m²}
 
-    Jedna wartość na nieruchomość (najniższa cena aktywnego ogłoszenia / metraż). Grupy
-    mniejsze niż `opportunity.min_offer_samples` są pomijane. Próba = ogłoszenia w bazie
-    (filtrowane profilami skanu — mediana bywa zaniżona; plan E1.5, Ustalenie 8).
+
+def offer_price_m2(p: Property) -> float | None:
+    """Cena/m² oferty do próby rabatu: najniższa cena aktywnego ogłoszenia / metraż."""
+    if not p.active:
+        return None
+    price, area = current_price(p), effective_value(p, "area_m2")
+    return price / area if price and area else None
+
+
+def offer_key(p: Property) -> OfferKey | None:
+    district = effective_value(p, "district")
+    return (fold(district), _market_key(effective_value(p, "market"))) if district else None
+
+
+def offer_groups(session: Session) -> OfferGroups:
+    """CALC-06: aktywne oferty sprzedaży z ceną i metrażem wg (dzielnica, rynek).
+
+    Próba = ogłoszenia w bazie (filtrowane profilami skanu — mediana bywa zaniżona; plan
+    E1.5, Ustalenie 8).
     """
-    groups: dict[OfferKey, list[float]] = defaultdict(list)
+    groups: OfferGroups = defaultdict(dict)
     q = select(Property).where(Property.active.is_(True)).join(Listing).distinct()
     for p in session.scalars(q):
-        price, area = current_price(p), effective_value(p, "area_m2")
-        district = effective_value(p, "district")
-        if not price or not area or not district:
-            continue
-        key = (fold(district), _market_key(effective_value(p, "market")))
-        groups[key].append(price / area)
-    out = {}
-    for key, vals in groups.items():
-        if len(vals) >= cfg.opportunity.min_offer_samples:
-            out[key] = (calc.median(vals), len(vals))
-    return out
+        m2, key = offer_price_m2(p), offer_key(p)
+        if m2 is not None and key is not None:
+            groups[key][p.id] = m2
+    return groups
+
+
+def offer_sample(session: Session, prop: Property, groups: OfferGroups) -> dict[int, float]:
+    """Próba rabatu nieruchomości (CALC-06, CALC-09): jej grupa bez niej samej, bez ofert
+    usuniętych ręcznie, z ofertami dodanymi ręcznie (aktywnymi, z ceną i metrażem)."""
+    key = offer_key(prop)
+    sample = {k: v for k, v in (groups.get(key, {}) if key else {}).items() if k != prop.id}
+    for c in prop.comparables:
+        if c.excluded:
+            sample.pop(c.other_property_id, None)
+        elif c.manual and c.other_property_id != prop.id:
+            m2 = offer_price_m2(c.other)
+            if m2 is not None:
+                sample[c.other_property_id] = m2
+    return sample
 
 
 def build_inputs(prop: Property, monthly_rent: float | None) -> calc.CalcInputs | None:
@@ -98,7 +121,7 @@ def recalc_property(
     cfg: AppConfig,
     prop: Property,
     now: datetime,
-    medians: dict[OfferKey, tuple[float, int]],
+    groups: OfferGroups,
     res: RecalcResult,
 ) -> Analysis | None:
     stats = match_property(session, cfg, prop, now)
@@ -123,8 +146,10 @@ def recalc_property(
         assumptions.append(calc.A_NO_RENT)
 
     price_m2 = inputs.price / inputs.area_m2
-    district = effective_value(prop, "district")
-    med = medians.get((fold(district), _market_key(inputs.market))) if district else None
+    offers = offer_sample(session, prop, groups)
+    med = None
+    if len(offers) >= cfg.opportunity.min_offer_samples:
+        med = (calc.median(offers.values()), len(offers))
     disc_offers = calc.discount_pct(price_m2, med[0]) if med else None
     is_opp, source = calc.opportunity(disc_offers, None, None, cfg)
 
@@ -137,6 +162,7 @@ def recalc_property(
             "rent_median": rent_median,
             "rent_override": override_rent,
             "offers_median_m2": med[0] if med else None,
+            "offers_sample": sorted(offers),  # CALC-09: ID nieruchomości w próbie rabatu
             "assumptions": assumptions,
             "config": {
                 "costs": cfg.costs.model_dump(),
@@ -165,7 +191,7 @@ def recalc_property(
         rent_sample_size=len(sample),
         low_data=len(sample) < cfg.rental_match.min_samples,
         discount_vs_offers_pct=disc_offers,
-        offers_sample_size=med[1] if med else None,
+        offers_sample_size=len(offers),
         discount_vs_rcn_pct=None,  # RCN — E2
         rcn_sample_size=None,
         is_opportunity=is_opp,
@@ -200,10 +226,10 @@ def recalc(
         if not ids:
             return res
         q = q.where(Property.id.in_(ids))
-    medians = offer_medians(session, cfg)
+    groups = offer_groups(session)
     for prop in session.scalars(q.order_by(Property.id)).all():
         try:
-            recalc_property(session, cfg, prop, now, medians, res)
+            recalc_property(session, cfg, prop, now, groups, res)
         except Exception as e:  # jedna nieruchomość nie zatrzymuje przebiegu
             session.rollback()
             res.errors.append(f"nieruchomość {prop.id}: {e}")

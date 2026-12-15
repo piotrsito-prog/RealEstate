@@ -6,12 +6,13 @@ from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
-from realestate.db.models import JobRun, Property, PropertyStatus
+from realestate.db.models import Analysis, JobRun, Property, PropertyStatus
+from realestate.services import comparables as comp
 from realestate.services import criteria as crit
 from realestate.services import details, llm_queue
 from realestate.services import listing_query as lq
@@ -282,6 +283,55 @@ def patch_rental(
 ) -> dict[str, Any]:
     res = actions.set_ignored(session, cfg, rental_id, body.ignored)
     return {"rental_id": rental_id, "ignored": body.ignored, "recalculated": res.computed}
+
+
+class ComparableRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str = Field(description="ID nieruchomości albo link do oferty sprzedaży")
+
+
+def _comparables(session: Session, property_id: int) -> list[dict[str, Any]]:
+    prop = actions.get_property(session, property_id)
+    a = session.scalar(
+        select(Analysis).where(Analysis.property_id == property_id).order_by(Analysis.id.desc())
+    )
+    return [r.as_dict() for r in comp.sample_rows(session, prop, a)]
+
+
+@router.get("/properties/{property_id}/comparables", summary="Próba rabatu (CALC-09)")
+def list_comparables(property_id: int, session: SessionDep) -> list[dict[str, Any]]:
+    return _comparables(session, property_id)
+
+
+@router.post("/properties/{property_id}/comparables",
+             summary="Dodaj ofertę sprzedaży do próby rabatu (CALC-09)")  # fmt: skip
+def add_comparable(
+    property_id: int, body: ComparableRef, request: Request, session: SessionDep, cfg: CfgDep
+) -> list[dict[str, Any]]:
+    prop = actions.get_property(session, property_id)
+    actions.add_comparable(request, session, cfg, prop, body.ref)
+    return _comparables(session, property_id)
+
+
+@router.patch("/properties/{property_id}/comparables/{other_id}",
+              summary="Usuń z próby / przywróć (CALC-09)")  # fmt: skip
+def patch_comparable(
+    property_id: int, other_id: int, body: ExcludedBody, session: SessionDep, cfg: CfgDep
+) -> list[dict[str, Any]]:
+    prop = actions.get_property(session, property_id)
+    actions.set_comparable_excluded(session, cfg, prop, other_id, body.excluded)
+    return _comparables(session, property_id)
+
+
+@router.delete("/properties/{property_id}/comparables/{other_id}",
+               summary="Cofnij zmianę ręczną próby (CALC-09)")  # fmt: skip
+def delete_comparable(
+    property_id: int, other_id: int, session: SessionDep, cfg: CfgDep
+) -> list[dict[str, Any]]:
+    prop = actions.get_property(session, property_id)
+    actions.remove_comparable(session, cfg, prop, other_id)
+    return _comparables(session, property_id)
 
 
 @router.post("/jobs", status_code=202, summary="Uruchom zadanie w tle (WEB-07, JOB-01)")

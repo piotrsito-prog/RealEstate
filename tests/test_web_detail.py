@@ -202,3 +202,28 @@ def test_force_analyze_button(client, prop, launcher, session):
 
 def test_unknown_job_kind(client):
     assert client.post("/api/v1/jobs", json={"kind": "xyz"}).status_code == 422
+
+
+# --- E1.8: próba rabatu (CALC-09) --------------------------------------------------------
+
+
+def test_comparables_section_and_actions(client, session, cfg, prop):
+    others = [sale(session, i) for i in range(10, 16)]
+    session.commit()
+    recalc(session, cfg, now=NOW)
+    html = client.get(f"/properties/{prop.id}").text
+    assert 'id="comparables"' in html and 'href="#comparables">próba 6</a>' in html
+    r = client.post(f"/properties/{prop.id}/comparables/{others[0].id}/exclude",
+                    data={"excluded": "true"}, follow_redirects=False)  # fmt: skip
+    assert r.status_code == 303 and r.headers["location"].endswith("#comparables")
+    rows = client.get(f"/api/v1/properties/{prop.id}/comparables").json()
+    assert [x["state"] for x in rows].count("excluded") == 1
+    rows = client.patch(f"/api/v1/properties/{prop.id}/comparables/{others[0].id}",
+                        json={"excluded": False}).json()  # fmt: skip
+    assert "excluded" not in {x["state"] for x in rows} and len(rows) == 6
+    r = client.post(f"/api/v1/properties/{prop.id}/comparables", json={"ref": str(prop.id)})
+    assert r.status_code == 422
+    r = client.post(f"/properties/{prop.id}/comparables", data={"ref": "abc"})
+    assert "Nie dodano oferty" in r.text
+    detail = client.get(f"/api/v1/properties/{prop.id}").json()
+    assert len(detail["comparables"]) == 6

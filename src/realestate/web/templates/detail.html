@@ -33,7 +33,8 @@
     <tr><th>Najem (mediana)</th><td>{{ a.monthly_rent|money }} zł/mies. · próba {{ a.rent_sample_size }}{% if a.low_data %} — mało danych{% endif %}</td></tr>
     <tr><th>Przychód brutto / netto</th><td>{{ a.annual_rent_gross|money }} / {{ a.annual_rent_net|money }} zł/rok</td></tr>
     <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}</td></tr>
-    <tr><th>Rabat</th><td>{{ r.discount_pct|pct }}{% if r.discount_source %} vs {{ SOURCE_LABELS[r.discount_source] }} (próba {{ a.offers_sample_size }}){% endif %}{% if a.is_opportunity %} — <strong>okazja</strong>{% endif %}</td></tr>
+    <tr><th>Rabat</th><td>{{ r.discount_pct|pct }}{% if r.discount_source %} vs {{ SOURCE_LABELS[r.discount_source] }}{% endif %}
+      (<a href="#comparables">próba {{ a.offers_sample_size or 0 }}</a>){% if a.is_opportunity %} — <strong>okazja</strong>{% endif %}</td></tr>
   </table>
   <h3>Kredyt</h3>
   <table class="kv">
@@ -129,6 +130,41 @@
   </tr>
   {% else %}
   <tr><td colspan="10">Brak dopasowanych ofert najmu{% if 'no_location' in r.flags %} — nieruchomość nie ma lokalizacji (uzupełnij adres lub współrzędne){% endif %}.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2 id="comparables">Oferty sprzedaży do rabatu ({{ d.comparables|selectattr('state', 'ne', 'excluded')|list|length }}){% if a and a.inputs.get('offers_median_m2') %} — mediana {{ a.inputs['offers_median_m2']|money }} zł/m²{% endif %}</h2>
+<p class="muted">Próba automatyczna: aktywne oferty z tej samej dzielnicy i rynku (bez tej nieruchomości).
+  Rabat liczony, gdy próba ma co najmniej {{ min_offer_samples }} ofert.</p>
+<form method="post" action="/properties/{{ r.id }}/comparables" class="criteria">
+  <input name="ref" placeholder="link do oferty sprzedaży (Otodom) albo ID nieruchomości" required size="60" aria-label="Oferta do próby">
+  <button>Dodaj do próby</button>
+</form>
+<table class="list">
+  <thead><tr><th>Nieruchomość</th><th>Rynek</th><th>m²</th><th>Cena</th><th>zł/m²</th><th>Ogłoszenie</th><th>Stan</th><th></th></tr></thead>
+  <tbody>
+  {% for c in d.comparables %}
+  <tr class="{{ 'excluded' if c.state == 'excluded' else '' }}">
+    <td><a href="/properties/{{ c.property_id }}">{{ c.address }}</a>{% if c.district %}<br><small>{{ c.district }}</small>{% endif %}</td>
+    <td>{{ market_labels.get(c.market, '—') }}</td>
+    <td class="n">{{ c.area_m2|num }}</td>
+    <td class="n">{{ c.price|money }}</td>
+    <td class="n">{{ c.price_m2|money }}</td>
+    <td>{% if c.url %}<a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">portal ↗</a>{% endif %}</td>
+    <td>{{ {'auto': 'auto', 'manual': 'ręczna', 'excluded': 'usunięta'}[c.state] }}{% if not c.active %} · nieaktywna{% endif %}</td>
+    <td>
+      <form method="post" action="/properties/{{ r.id }}/comparables/{{ c.property_id }}/exclude" class="inline">
+        <input type="hidden" name="excluded" value="{{ 'false' if c.state == 'excluded' else 'true' }}">
+        <button>{{ 'Przywróć' if c.state == 'excluded' else 'Usuń z próby' }}</button></form>
+      {% if c.state == 'manual' %}
+      <form method="post" action="/properties/{{ r.id }}/comparables/{{ c.property_id }}/remove" class="inline">
+        <button title="Cofnij dodanie ręczne">Cofnij dodanie</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8">Brak ofert w próbie{% if not r.district %} — nieruchomość nie ma dzielnicy{% endif %}.</td></tr>
   {% endfor %}
   </tbody>
 </table>
