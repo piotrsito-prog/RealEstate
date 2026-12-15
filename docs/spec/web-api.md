@@ -22,7 +22,7 @@ updated: 2026-12-14
 | `db upgrade` | migracje |
 
 Kod wyjścia ≠ 0 przy błędzie; komendy działają bez interakcji (nadają się do crona).
-- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login; E1.3: scan (najem, lokalizacja ofert najmu); E1.4: analyze; E1.5: recalc, run bez raportu; scan i analyze przeliczają zmienione nieruchomości; E1.6: serve)
+- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login; E1.3: scan (najem, lokalizacja ofert najmu); E1.4: analyze; E1.5: recalc, run bez raportu; scan i analyze przeliczają zmienione nieruchomości; E1.6: serve; E1.7: wszystkie przebiegi zapisują `job_run` pod blokadą, opcje globalne `--trigger cli|cron|web` i `--job-id`)
 
 # Strona WWW
 
@@ -43,12 +43,12 @@ Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy 
 
 ### WEB-04 — Szczegóły nieruchomości
 Wszystkie dane z WEB-01, rozbicie kosztów i przychodu, scenariusz kredytowy, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
-- Etap: E1.7 · Status: planned
+- Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2, kandydaci do scalenia — E3, telefony — E3)
 
 ### WEB-05 — Edycja i przeliczenie
 Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02), wykluczanie/ignorowanie/dodawanie ofert najmu (RENT-05), przycisk „przelicz” (pojedyncza) i „wymuś ponowną analizę LLM”. Wynik przeliczenia widoczny od razu.
 - Akceptacja: zmiana stanu remontu na ekranie zmienia ROI po przeliczeniu.
-- Etap: E1.7 · Status: planned
+- Etap: E1.7 · Status: done (2026-12-15; puste pole = wartość ze skanu/LLM, zmiana adresu → geokodowanie, wpisane współrzędne = lokalizacja ręczna; „wymuś analizę” = zadanie w tle)
 
 ### WEB-06 — Scalanie
 Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie duplikat”, „rozdziel” (dla scalonej nieruchomości).
@@ -56,14 +56,14 @@ Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie dup
 
 ### WEB-07 — Uruchamianie zadań
 Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.
-- Etap: E1.7 · Status: planned
+- Etap: E1.7 · Status: done (2026-12-15; `rcn-sync` i `report` — przyciski nieaktywne do E2; zadanie = osobny proces CLI `--job-id`)
 
 # REST API
 
 ### API-01 — `/api/v1`
 REST JSON pod `/api/v1` z automatyczną dokumentacją OpenAPI. Obejmuje wszystkie operacje strony WWW: lista z filtrami, szczegóły, edycja/nadpisania, statusy, wykluczenia najmu, przeliczanie, zadania, kryteria, scalanie.
 - Akceptacja: test — każda akcja WEB ma endpoint API.
-- Etap: E1.6–E1.7 (bieżąco), E5 (kompletność pod Androida) · Status: in-progress (E1.6: lista, status/notatki, kryteria, meta; test `test_every_page_action_has_api_endpoint`)
+- Etap: E1.6–E1.7 (bieżąco), E5 (kompletność pod Androida) · Status: in-progress (E1.6–E1.7: każda akcja strony ma endpoint — test `test_every_page_action_has_api_endpoint`; kompletność pod Androida — E5)
 
 ### API-02 — Gotowość na uwierzytelnienie
 Bez logowania teraz; API zaprojektowane tak, by dało się dodać token (middleware) bez zmian w endpointach. Dostęp spoza domu (VPN, np. Tailscale + token) — wymaganie przyszłe.
@@ -73,9 +73,9 @@ Bez logowania teraz; API zaprojektowane tak, by dało się dodać token (middlew
 
 ### JOB-01 — Wykonanie w tle
 Zadanie uruchomione z WWW wykonuje się w tle; strona nie czeka. Każdy przebieg zapisuje `job_run` (wyzwalacz, czas, postęp, log, błędy).
-- Etap: E1.7 · Status: planned
+- Etap: E1.7 · Status: done (2026-12-15; także CLI i cron — `--trigger`; log przebiegu z maskowaniem sekretów, wynik w `job_run.summary`)
 
 ### JOB-02 — Blokada
 Blokada w bazie (`job_lock`) nie pozwala uruchomić drugiego przebiegu tego samego rodzaju (oraz `run` równolegle ze składowymi). Dotyczy CLI, crona i WWW. Blokada osierocona (proces nie żyje, przekroczony limit czasu) jest zwalniana.
 - Akceptacja: test — druga próba `scan` w trakcie trwającego kończy się komunikatem „zadanie już trwa”.
-- Etap: E1.7 · Status: planned
+- Etap: E1.7 · Status: done (2026-12-15; martwy proces wykrywany po PID, limit `jobs.lock_timeout_h`; CLI kod 1, API 409)

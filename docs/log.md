@@ -7,6 +7,13 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.7 WWW: szczegóły, edycja, zadania (done)
+- Zrealizowano [E1.7](plans/E1.7.md): `services/jobs.py`, `details.py`, `edit.py`, `rentals_admin.py`, strony szczegółów i panelu zadań, pełne `/api/v1`, migracja `0006` (`job_run.pid/args/summary`); wszystkie przebiegi CLI zapisują `job_run` pod blokadą; 318 testów.
+- Statusy: done — WEB-04, WEB-05, WEB-07, RENT-05, JOB-01, JOB-02, DATA-02, GEO-02; in-progress — API-01 (E5), CALC-08 (RCN), LLM-04 (raport, serwer), GEN-01, CLI-01.
+- Spec: WEB-04/05/07, JOB-01/02, RENT-05 (przywrócenie ignorowanej przelicza wszystkie), `config.md` — `jobs.lock_timeout_h`, `data-model.md` — `job_run`.
+- Wiki: `architecture.md`, `tech-stack.md`; źródło `sources/web-check-2026-12-15.md` (część E1.7).
+- Weryfikacja na żywo: edycja stanu remontu zmienia ROI, zadanie `recalc` z panelu wykonane przez osobny proces, druga próba — 409. Poprawione w trakcie: przywrócenie ignorowanej oferty nie wracało do dopasowania; ostrzeżenie SQLAlchemy przy dodawaniu oferty po linku.
+
 ## 2026-12-15 — E1.6 WWW: lista (done)
 - Plany [E1.6](plans/E1.6.md) i [E1.7](plans/E1.7.md); odpowiedzi użytkownika: htmx, zadania z WWW jako osobny proces CLI, `serve` domyślnie na 127.0.0.1 ([decyzja 0008](decisions/0008-adres-nasluchu-serwera.md)).
 - Zrealizowano E1.6: `services/listing_query.py`, `services/criteria.py`, `web/` (FastAPI, Jinja2, htmx 2.0.11, `/api/v1`), komenda `serve`; 264 testy.

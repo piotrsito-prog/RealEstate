@@ -36,12 +36,12 @@ Pola uzupełniane zawsze z LLM: `renovation`, `furnished`, `broker_fee_pct`, `ke
 ### LLM-03 — Kolejka i limit
 Analizowane są nieruchomości w stanie „oczekuje”, aktywne, z pobranym opisem ogłoszenia (bez opisu czekają na szczegóły ze skanu), najstarsze pierwsze, maks. `llm.max_per_run` (100) na przebieg; reszta czeka na następny przebieg. Ponowną analizę można wymusić z UI/CLI dla pojedynczej nieruchomości.
 - Akceptacja: przy 150 oczekujących przebieg analizuje 100, 50 pozostaje w kolejce.
-- Etap: E1.4 · Status: done (2026-12-14; CLI `analyze --property ID [--force]`; z UI — E1.7)
+- Etap: E1.4 · Status: done (2026-12-14; CLI `analyze --property ID [--force]`; z UI — przycisk „wymuś analizę LLM”, E1.7)
 
 ### LLM-04 — Przełączanie i błędy uwierzytelnienia
 Błąd uwierzytelnienia lub niedostępność dostawcy głównego → przełączenie na `fallback_provider` (jeśli skonfigurowany). Błąd trafia do historii przebiegu i do raportu. Dla `claude_cli` system wykrywa zbliżający się koniec ważności tokena (jeśli da się ustalić) i ostrzega w raporcie 30 dni wcześniej. Wiedza: [claude-headless.md](../knowledge/claude-headless.md).
 - Akceptacja: test z dostawcą zwracającym 401 — użyty zapasowy, błąd w logu przebiegu.
-- Etap: E1.4 (przełączanie), E4 (token na serwerze) · Status: in-progress (przełączanie i ostrzeżenie o tokenie w CLI `analyze` na podstawie `CLAUDE_TOKEN_CREATED`: E1.4; historia przebiegu — E1.7; raport — E2; serwer — E4)
+- Etap: E1.4 (przełączanie), E4 (token na serwerze) · Status: in-progress (przełączanie i ostrzeżenie o tokenie: E1.4; błędy w historii przebiegu `job_run`: E1.7; raport — E2; serwer — E4)
 
 ### LLM-05 — Nadpisania mają pierwszeństwo
 Wynik LLM nie zmienia pól z ręcznym nadpisaniem (DATA-02).
@@ -58,4 +58,4 @@ Nieruchomości (w `analyze`, po LLM): ulica + numer → Nominatim; budynek w pro
 
 ### GEO-02 — Brak współrzędnych
 Nieruchomość bez współrzędnych nie jest dopasowywana do najmu ani RCN; ma flagę „brak lokalizacji” do ręcznego uzupełnienia (adres lub współrzędne na ekranie edycji).
-- Etap: E1.4 (flaga), E1.5 (pomijanie w dopasowaniu), E1.7 (edycja) · Status: in-progress (`has_location`, liczba bez lokalizacji w `analyze`: E1.4; brak dopasowań i założenie `no_location` w analizie: E1.5; edycja: E1.7)
+- Etap: E1.4 (flaga), E1.5 (pomijanie w dopasowaniu), E1.7 (edycja) · Status: done (2026-12-15)

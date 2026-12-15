@@ -91,4 +91,4 @@ Dla każdej nieruchomości: mediana ceny/m² aktywnych ofert sprzedaży w tej sa
 
 ### CALC-08 — Przeliczanie
 Analiza jest przeliczana (jedna bieżąca analiza na nieruchomość — przeliczenie zastępuje poprzednią): po analizie LLM, po zmianie ceny, po zmianie dopasowań najmu, po edycji danych, po synchronizacji RCN, na żądanie (pojedyncza nieruchomość lub wszystkie) z UI/CLI. Zmiana konfiguracji kosztów wymaga przeliczenia wszystkich (`recalc --all`).
-- Etap: E1.5 · Status: in-progress (po analizie LLM, po zmianie ceny w skanie, po zmianie ofert najmu — wszystkie, na żądanie `recalc`: E1.5; po edycji: E1.7; po RCN: E2)
+- Etap: E1.5 · Status: in-progress (po analizie LLM, zmianie ceny, zmianie ofert najmu, na żądanie: E1.5; po edycji i zmianach najmu z WWW: E1.7; po RCN: E2)
