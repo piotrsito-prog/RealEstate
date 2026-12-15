@@ -439,11 +439,22 @@ def run() -> None:
 
 @app.command()
 def serve(
-    host: Annotated[str, typer.Option(help="Adres nasłuchu.")] = "127.0.0.1",
-    port: Annotated[int, typer.Option(help="Port.")] = 8000,
+    host: Annotated[str | None, typer.Option(help="Adres nasłuchu (domyślnie web.host).")] = None,
+    port: Annotated[int | None, typer.Option(help="Port (domyślnie web.port).")] = None,
 ) -> None:
-    """Strona WWW i REST API."""
-    _not_implemented("serve", "E1.6")
+    """Strona WWW i REST API (/api/v1, dokumentacja /docs)."""
+    cfg = _load()
+    import uvicorn
+
+    from realestate.web import create_app
+
+    h, p = host or cfg.web.host, port or cfg.web.port
+    try:
+        app_ = create_app(cfg)
+    except Exception as e:
+        _fail(e)
+    typer.echo(f"Strona: http://{h}:{p}/  (Ctrl+C - koniec)")
+    uvicorn.run(app_, host=h, port=p, log_level="warning")
 
 
 if __name__ == "__main__":

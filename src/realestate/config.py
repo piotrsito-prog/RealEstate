@@ -181,6 +181,13 @@ class Geocode(_Strict):
 
 class Ui(_Strict):
     new_badge_days: PosInt = 3
+    price_drop_days: PosInt = 14  # flaga „obniżka” na liście (WEB-01)
+    page_size: Annotated[int, Field(gt=0, le=500)] = 50
+
+
+class Web(_Strict):
+    host: str = "127.0.0.1"  # 0.0.0.0 = dostęp z LAN (decyzja 0008)
+    port: Annotated[int, Field(gt=0, lt=65536)] = 8000
 
 
 class Report(_Strict):
@@ -211,6 +218,7 @@ class AppConfig(_Strict):
     llm: Llm = Field(default_factory=Llm)
     geocode: Geocode = Field(default_factory=Geocode)
     ui: Ui = Field(default_factory=Ui)
+    web: Web = Field(default_factory=Web)
     report: Report = Field(default_factory=Report)
     backup: Backup = Field(default_factory=Backup)
 
@@ -248,6 +256,10 @@ class AppConfig(_Strict):
     @property
     def snapshot_dir(self) -> Path:
         return self.resolve(self.paths.snapshot_dir)
+
+    @property
+    def criteria_dir(self) -> Path:
+        return self.resolve(self.paths.criteria_dir)
 
     @property
     def browser_profile_dir(self) -> Path:

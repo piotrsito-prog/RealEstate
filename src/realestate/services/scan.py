@@ -90,7 +90,7 @@ class UnknownProfile(ValueError):
 # --- filtr lokalny (SCAN-02) ------------------------------------------------------
 
 
-def _in_range(v: float | None, lo: float | None, hi: float | None) -> bool:
+def in_range(v: float | None, lo: float | None, hi: float | None) -> bool:
     if v is None:
         return True  # nieznane — nie odrzucamy
     return (lo is None or v >= lo) and (hi is None or v <= hi)
@@ -98,13 +98,13 @@ def _in_range(v: float | None, lo: float | None, hi: float | None) -> bool:
 
 def matches(profile: SearchProfile, s: ListingSummary, now: datetime) -> bool:
     """Czy pozycja spełnia kryteria profilu (portal mógł nie zastosować części z nich)."""
-    if not _in_range(s.price, profile.price_min, profile.price_max):
+    if not in_range(s.price, profile.price_min, profile.price_max):
         return False
-    if not _in_range(s.price_m2, profile.price_m2_min, profile.price_m2_max):
+    if not in_range(s.price_m2, profile.price_m2_min, profile.price_m2_max):
         return False
-    if not _in_range(s.area_m2, profile.area_min, profile.area_max):
+    if not in_range(s.area_m2, profile.area_min, profile.area_max):
         return False
-    if not _in_range(s.rooms, profile.rooms_min, profile.rooms_max):
+    if not in_range(s.rooms, profile.rooms_min, profile.rooms_max):
         return False
     if (
         profile.max_age_days is not None

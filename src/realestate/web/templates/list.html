@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Nieruchomości — RealEstate{% endblock %}
+{% block content %}
+<form class="filters" method="get" action="/properties">
+  <fieldset>
+    <legend>Filtry</legend>
+    <label>Profil
+      <select name="profile"><option value="">— dowolny —</option>
+        {% for p in profiles %}<option {% if c.profile == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select></label>
+    <label>Dzielnice
+      <select name="districts" multiple size="4">
+        {% for d in districts %}<option {% if d in c.districts %}selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select></label>
+    {% for key, label in [("price", "Cena"), ("price_m2", "zł/m²"), ("area", "Metraż"), ("rooms", "Pokoje"), ("roi", "ROI %"), ("discount", "Rabat %")] %}
+    <label>{{ label }}
+      <span class="range">
+        <input type="number" step="any" name="{{ key }}_min" value="{{ c[key ~ '_min'] if c[key ~ '_min'] is not none else '' }}" placeholder="od">
+        <input type="number" step="any" name="{{ key }}_max" value="{{ c[key ~ '_max'] if c[key ~ '_max'] is not none else '' }}" placeholder="do">
+      </span></label>
+    {% endfor %}
+    <label>Status
+      <select name="statuses" multiple size="4">
+        {% for s in statuses %}<option value="{{ s }}" {% if s in c.statuses %}selected{% endif %}>{{ STATUS_LABELS[s] }}</option>{% endfor %}
+      </select></label>
+    <label>Flagi (wszystkie wymagane)
+      <select name="flags" multiple size="4">
+        {% for f in flags %}<option value="{{ f }}" {% if f in c.flags %}selected{% endif %}>{{ FLAG_LABELS[f] }}</option>{% endfor %}
+      </select></label>
+    <label>Pojawiła się
+      <span class="range">
+        <input type="date" name="first_seen_from" value="{{ c.first_seen_from or '' }}">
+        <input type="date" name="first_seen_to" value="{{ c.first_seen_to or '' }}">
+      </span></label>
+    <label>Aktywność
+      <select name="active">
+        <option value="true" {% if c.active == true %}selected{% endif %}>aktywne</option>
+        <option value="false" {% if c.active == false %}selected{% endif %}>nieaktywne</option>
+        <option value="" {% if c.active is none %}selected{% endif %}>wszystkie</option>
+      </select></label>
+    <input type="hidden" name="sort" value="{{ c.sort }}">
+    <input type="hidden" name="order" value="{{ c.order }}">
+    <div class="actions">
+      <button type="submit">Filtruj</button>
+      <a href="/properties?active=true">Wyczyść</a>
+    </div>
+  </fieldset>
+</form>
+
+<section class="criteria">
+  <form method="post" action="/criteria">
+    <input type="hidden" name="query" value="{{ criteria_query(c) }}">
+    <input name="name" placeholder="nazwa kryteriów" required>
+    <button type="submit">Zapisz kryteria</button>
+  </form>
+  {% if saved %}
+  <span>Zapisane:</span>
+  {% for name in saved %}
+    <span class="saved"><a href="/criteria/{{ name }}">{{ name }}</a>
+      <form method="post" action="/criteria/{{ name }}/delete" class="inline"><button title="Usuń" class="link">×</button></form></span>
+  {% endfor %}
+  {% endif %}
+</section>
+
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<p class="summary">Znaleziono: <strong>{{ page.total }}</strong></p>
+
+<div class="table-wrap">
+<table class="list">
+  <thead><tr>
+    {% for key, label in columns %}
+    <th class="{{ 'sorted ' ~ c.order if c.sort == key else '' }}">
+      <a href="/properties?{{ criteria_query(c, sort=key, order=('asc' if c.sort == key and c.order == 'desc' else 'desc'), page=1) }}">{{ label }}</a></th>
+    {% endfor %}
+    <th>Flagi</th><th>Notatki</th>
+  </tr></thead>
+  <tbody>
+  {% for r in page.rows %}
+  <tr class="{{ 'opportunity' if 'opportunity' in r.flags else '' }}">
+    <td><a href="/properties/{{ r.id }}">{{ r.address }}</a>{% if r.district %}<br><small>{{ r.district }}</small>{% endif %}
+      {% if r.url %}<br><small><a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.portal }} ↗</a></small>{% endif %}</td>
+    <td class="n">{{ r.area_m2|num }}</td>
+    <td class="n">{{ r.price|money }}</td>
+    <td class="n">{{ r.price_m2|money }}</td>
+    <td class="n">{{ r.renovation_cost|money }}</td>
+    <td class="n">{{ r.broker_cost|money }}</td>
+    <td class="n">{{ r.pcc_cost|money }}</td>
+    <td class="n">{{ r.final_price_m2|money }}</td>
+    <td class="n">{{ r.total_investment|money }}</td>
+    <td class="n">{{ r.annual_rent_net|money }}</td>
+    <td class="n strong">{{ r.roi_pct|pct }}</td>
+    <td class="n">{{ r.cash_on_cash_pct|pct }}</td>
+    <td class="n">{{ r.discount_pct|pct }}{% if r.discount_source %}<br><small>{{ SOURCE_LABELS[r.discount_source] }}</small>{% endif %}</td>
+    <td>{{ r.first_seen_at|dt }}</td>
+    <td>{% with saved=false %}{% include "_status.html" %}{% endwith %}</td>
+    <td>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}</span> {% endfor %}</td>
+    <td><form method="post" action="/properties/{{ r.id }}/notes" hx-post="/properties/{{ r.id }}/notes"
+              hx-trigger="change" hx-target="next .note-ok" class="inline">
+          <input name="notes" value="{{ r.notes or '' }}" aria-label="Notatki">
+        </form><span class="note-ok"></span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="{{ columns|length + 2 }}">Brak nieruchomości dla tych kryteriów.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if page.pages > 1 %}
+<nav class="pager">
+  {% if page.page > 1 %}<a href="/properties?{{ criteria_query(c, page=page.page - 1) }}">‹ poprzednia</a>{% endif %}
+  <span>strona {{ page.page }} z {{ page.pages }}</span>
+  {% if page.page < page.pages %}<a href="/properties?{{ criteria_query(c, page=page.page + 1) }}">następna ›</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

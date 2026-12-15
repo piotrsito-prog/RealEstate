@@ -19,9 +19,21 @@ def test_help_lists_all_commands():
 
 
 def test_not_implemented_exit_code():
-    r = runner.invoke(app, ["serve"])
+    r = runner.invoke(app, ["report"])
     assert r.exit_code == EXIT_NOT_IMPLEMENTED
-    assert "E1.6" in r.output
+    assert "E2" in r.output
+
+
+def test_serve_uses_config(config_file, monkeypatch):
+    import uvicorn
+
+    calls = []
+    monkeypatch.setattr(uvicorn, "run", lambda app_, host, port, **kw: calls.append((host, port)))
+    r = runner.invoke(app, ["--config", str(config_file), "serve"])
+    assert r.exit_code == 0, r.output
+    assert calls == [("127.0.0.1", 8000)]
+    runner.invoke(app, ["--config", str(config_file), "serve", "--host", "0.0.0.0", "--port", "9"])
+    assert calls[-1] == ("0.0.0.0", 9)
 
 
 def test_config_check_bad_file(tmp_path):

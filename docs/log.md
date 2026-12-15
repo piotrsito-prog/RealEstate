@@ -7,6 +7,13 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.6 WWW: lista (done)
+- Plany [E1.6](plans/E1.6.md) i [E1.7](plans/E1.7.md); odpowiedzi użytkownika: htmx, zadania z WWW jako osobny proces CLI, `serve` domyślnie na 127.0.0.1 ([decyzja 0008](decisions/0008-adres-nasluchu-serwera.md)).
+- Zrealizowano E1.6: `services/listing_query.py`, `services/criteria.py`, `web/` (FastAPI, Jinja2, htmx 2.0.11, `/api/v1`), komenda `serve`; 264 testy.
+- Statusy: done — WEB-01, WEB-02, WEB-03, DATA-05; in-progress — DATA-06 (raport E2), API-01, GEN-01, CLI-01.
+- Spec: `web-api.md` (htmx, adres nasłuchu, szczegóły WEB-01/02), `config.md` — `ui.price_drop_days`, `ui.page_size`, `web.host`, `web.port`.
+- Wiki: `architecture.md`, `tech-stack.md`, `dev-environment.md` (zablokowany `pytest-current` — przyczyna zawieszeń pytest, obejście); źródło `sources/web-check-2026-12-15.md`.
+
 ## 2026-12-14 — E1.5 dopasowanie najmu i opłacalność (done)
 - Zrealizowano [E1.5](plans/E1.5.md): `services/calc.py`, `matching.py`, `recalc.py`, komendy `recalc` i `run` (bez raportu), przeliczanie po `scan`/`analyze`, migracja `0005` (rozbicie kosztów w `analysis`); 218 testów.
 - Statusy: done — RENT-03, RENT-04, CALC-01, CALC-02, CALC-03, CALC-05, CALC-06; in-progress — CALC-04 (E5), CALC-07 (RCN: E2), CALC-08 (edycja: E1.7, RCN: E2), DATA-03 („obniżka”: E2), GEO-02 (edycja: E1.7), CLI-01.
