@@ -197,6 +197,10 @@ class Report(_Strict):
     send_empty: bool = True
 
 
+class Jobs(_Strict):
+    lock_timeout_h: Annotated[float, Field(gt=0)] = 6  # blokada starsza = osierocona (JOB-02)
+
+
 class Backup(_Strict):
     dir: Path = Path("backups")
     keep_daily: Annotated[int, Field(ge=0)] = 14
@@ -221,9 +225,12 @@ class AppConfig(_Strict):
     web: Web = Field(default_factory=Web)
     report: Report = Field(default_factory=Report)
     backup: Backup = Field(default_factory=Backup)
+    jobs: Jobs = Field(default_factory=Jobs)
 
     # katalog bazowy dla ścieżek względnych (ustawiany przy wczytaniu)
     base_dir: Path = Field(default_factory=Path.cwd, exclude=True)
+    # plik, z którego wczytano konfigurację (zadania w tle uruchamiane z WWW)
+    config_file: Path | None = Field(default=None, exclude=True)
 
     @model_validator(mode="after")
     def _unique_profiles(self) -> Self:
@@ -326,6 +333,7 @@ def load_config(path: Path | None = None) -> AppConfig:
     except ValidationError as e:
         raise ConfigError(_format_errors(e)) from e
     cfg.base_dir = p.resolve().parent
+    cfg.config_file = p.resolve()
     return cfg
 
 

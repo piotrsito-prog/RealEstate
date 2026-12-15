@@ -1,0 +1,10 @@
+<div id="job-{{ run.id }}" class="job"
+  {% if run.state.value == 'running' %}hx-get="/jobs/{{ run.id }}/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <p><strong>#{{ run.id }} {{ run.kind.value }}</strong> ({{ run.trigger.value }}) — <span class="state state-{{ run.state.value }}">{{ run.state.value }}</span>
+     · {{ (run.progress * 100)|round|int }}% · start {{ run.started_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC
+     {% if run.finished_at %}· koniec {{ run.finished_at.strftime('%H:%M:%S') }}{% endif %}</p>
+  <progress max="1" value="{{ run.progress }}"></progress>
+  {% if run.errors %}<ul class="error">{% for e in run.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+  {% if run.summary %}<details><summary>Wynik</summary><pre class="raw">{{ run.summary|tojson(indent=2) }}</pre></details>{% endif %}
+  <pre class="log">{{ run.log or '(brak wpisów)' }}</pre>
+</div>

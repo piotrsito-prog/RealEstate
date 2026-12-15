@@ -4,22 +4,26 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
-from realestate.db.models import Property, PropertyStatus
+from realestate.db.models import JobRun, Property, PropertyStatus
 from realestate.services import criteria as crit
+from realestate.services import details
 from realestate.services import listing_query as lq
 from realestate.services.properties import set_notes, set_status
 
-from .deps import get_cfg, get_session
+from . import actions
+from .deps import get_cfg, get_session, launcher
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 CfgDep = Annotated[AppConfig, Depends(get_cfg)]
+LaunchDep = Annotated[Any, Depends(launcher)]
 
 
 class PropertyPage(BaseModel):
@@ -132,3 +136,143 @@ def meta(session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
         "flags": list(lq.FLAGS),
         "sort_keys": list(lq.SORT_KEYS),
     }
+
+
+# --- E1.7: szczegóły, edycja, najem, przeliczanie, zadania ---------------------------------
+
+
+class OverrideValue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    value: Any
+
+
+class ExcludedBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    excluded: bool
+
+
+class IgnoredBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ignored: bool
+
+
+class RentalUrl(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str
+
+
+class JobBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    property_id: int | None = None
+
+
+def _detail(session: Session, cfg: AppConfig, property_id: int) -> dict[str, Any]:
+    d = details.property_detail(session, cfg, property_id)
+    if d is None:
+        raise HTTPException(404, f"Brak nieruchomości {property_id}")
+    return d.as_dict()
+
+
+@router.get("/properties/{property_id}", summary="Szczegóły (WEB-04)")
+def get_property(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    return _detail(session, cfg, property_id)
+
+
+@router.patch("/properties/{property_id}/overrides", summary="Edycja wielu pól (WEB-05)")
+def patch_overrides(
+    property_id: int, body: dict[str, Any], request: Request, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    """Wartość `null` lub pusta usuwa nadpisanie (wraca wartość ze skanu/LLM). Przelicza."""
+    prop = actions.get_property(session, property_id)
+    actions.apply_edits(request, session, cfg, prop, body)
+    return _detail(session, cfg, property_id)
+
+
+@router.put("/properties/{property_id}/overrides/{field}", summary="Nadpisanie pola (DATA-02)")
+def put_override(
+    property_id: int, field: str, body: OverrideValue, request: Request,
+    session: SessionDep, cfg: CfgDep,
+) -> dict[str, Any]:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    actions.apply_edits(request, session, cfg, prop, {field: body.value})
+    return _detail(session, cfg, property_id)
+
+
+@router.delete("/properties/{property_id}/overrides/{field}", summary="Usuń nadpisanie")
+def delete_override(
+    property_id: int, field: str, request: Request, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    prop = actions.get_property(session, property_id)
+    actions.apply_edits(request, session, cfg, prop, {field: None})
+    return _detail(session, cfg, property_id)
+
+
+@router.post("/properties/{property_id}/recalc", summary="Przelicz (CALC-08)")
+def recalc_property(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    actions.recalc_one(session, cfg, actions.get_property(session, property_id))
+    return _detail(session, cfg, property_id)
+
+
+@router.post("/properties/{property_id}/analyze", status_code=202,
+             summary="Wymuś analizę LLM — zadanie w tle (LLM-03)")  # fmt: skip
+def analyze_property(
+    property_id: int, session: SessionDep, cfg: CfgDep, launch_fn: LaunchDep
+) -> dict[str, Any]:
+    actions.get_property(session, property_id)
+    run = actions.launch(launch_fn, session, cfg, "analyze", property_id)
+    return actions.job_dict(run)
+
+
+@router.post("/properties/{property_id}/rentals", summary="Dodaj ofertę najmu po linku (RENT-05)")
+def add_rental(
+    property_id: int, body: RentalUrl, request: Request, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    prop = actions.get_property(session, property_id)
+    actions.add_rental(request, session, cfg, prop, body.url)
+    return _detail(session, cfg, property_id)
+
+
+@router.patch("/properties/{property_id}/rentals/{rental_id}",
+              summary="Wyklucz/przywróć ofertę dla nieruchomości (RENT-05)")  # fmt: skip
+def patch_property_rental(
+    property_id: int, rental_id: int, body: ExcludedBody, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    prop = actions.get_property(session, property_id)
+    actions.set_excluded(session, cfg, prop, rental_id, body.excluded)
+    return _detail(session, cfg, property_id)
+
+
+@router.patch("/rentals/{rental_id}", summary="Ignoruj ofertę globalnie (RENT-05)")
+def patch_rental(
+    rental_id: int, body: IgnoredBody, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    res = actions.set_ignored(session, cfg, rental_id, body.ignored)
+    return {"rental_id": rental_id, "ignored": body.ignored, "recalculated": res.computed}
+
+
+@router.post("/jobs", status_code=202, summary="Uruchom zadanie w tle (WEB-07, JOB-01)")
+def start_job(
+    body: JobBody, session: SessionDep, cfg: CfgDep, launch_fn: LaunchDep
+) -> dict[str, Any]:
+    run = actions.launch(launch_fn, session, cfg, body.kind, body.property_id)
+    return actions.job_dict(run)
+
+
+@router.get("/jobs", summary="Historia przebiegów (JOB-01)")
+def list_jobs(session: SessionDep, limit: int = 50) -> list[dict[str, Any]]:
+    q = select(JobRun).order_by(JobRun.id.desc()).limit(max(1, min(limit, 500)))
+    return [actions.job_dict(r) for r in session.scalars(q)]
+
+
+@router.get("/jobs/{job_id}", summary="Przebieg z logiem")
+def get_job(job_id: int, session: SessionDep) -> dict[str, Any]:
+    run = session.get(JobRun, job_id)
+    if run is None:
+        raise HTTPException(404, f"Brak przebiegu {job_id}")
+    return actions.job_dict(run, with_log=True)

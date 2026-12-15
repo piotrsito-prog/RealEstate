@@ -1,0 +1,204 @@
+"""Strony i API E1.7: szczegóły, edycja, najem, przeliczanie, zadania (WEB-04/05/07, RENT-05)."""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from realestate.db.models import Analysis, JobRun, JobState, Rental
+from realestate.db.session import engine_for, session_factory
+from realestate.services import jobs
+from realestate.services.recalc import recalc
+from realestate.web import create_app
+
+from .test_edit_rentals import AdFetcher
+from .test_matching import NOW, make_rental
+from .test_recalc import sale
+from .test_scan_rent import FakeGeocoder
+
+
+@pytest.fixture
+def prop(session, cfg):
+    p = sale(session, 1)
+    for i, rent in enumerate([3000, 3400, 3500, 9000]):
+        make_rental(session, i, rent=rent)
+    session.commit()
+    recalc(session, cfg, now=NOW)
+    return p
+
+
+class Launcher:
+    """Zamiast procesu CLI: zakłada przebieg jak `launch_background` (blokada, wyzwalacz web)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, session, cfg, kind, property_id=None):
+        self.calls.append((kind.value, property_id))
+        return jobs.start(session, cfg, kind, jobs.JobTrigger.WEB,
+                          args=jobs.command_args(kind, property_id), pid=os.getpid())  # fmt: skip
+
+
+@pytest.fixture
+def launcher():
+    return Launcher()
+
+
+@pytest.fixture
+def client(session, cfg, prop, launcher):
+    app = create_app(cfg, session_factory(engine_for(cfg)))
+    app.state.make_fetcher = lambda cfg: AdFetcher()
+    app.state.make_geocoder = lambda cfg: FakeGeocoder()
+    app.state.launch = launcher
+    with TestClient(app) as c:
+        yield c
+
+
+def roi(session, p):
+    session.expire_all()
+    return session.scalar(select(Analysis).where(Analysis.property_id == p.id)).roi_pct
+
+
+# --- WEB-04 --------------------------------------------------------------------------------
+
+
+def test_detail_page(client, prop):
+    r = client.get(f"/properties/{prop.id}")
+    assert r.status_code == 200
+    html = r.text
+    for part in ["Opłacalność", "Inwestycja", "Cash-on-cash", "Oferty najmu (4)", "Wyklucz",
+                 "Ignoruj wszędzie", "Dane (edycja)", "Ogłoszenia", "https://s/1"]:  # fmt: skip
+        assert part in html, part
+    assert client.get("/properties/999").status_code == 404
+
+
+def test_api_detail(client, prop):
+    d = client.get(f"/api/v1/properties/{prop.id}").json()
+    assert d["property"]["id"] == prop.id and len(d["rentals"]) == 4
+    assert d["analysis"]["monthly_rent"] == 3450
+    assert {f["name"] for f in d["fields"]} >= {"renovation", "price", "monthly_rent_estimate"}
+
+
+# --- WEB-05 --------------------------------------------------------------------------------
+
+
+def test_edit_form_changes_roi(client, session, prop):
+    """Akceptacja WEB-05: zmiana stanu remontu na ekranie zmienia ROI po przeliczeniu."""
+    before = roi(session, prop)
+    form = {"renovation": "full", "furnished": "", "street": "", "price": ""}
+    r = client.post(f"/properties/{prop.id}/edit", data=form, follow_redirects=False)
+    assert r.status_code == 303 and "Zapisano" in client.get(r.headers["location"]).text
+    assert roi(session, prop) < before
+    page = client.get(f"/properties/{prop.id}").text
+    assert "ręcznie" in page and 'value="full" selected' in page
+
+
+def test_edit_form_error(client, prop):
+    r = client.post(f"/properties/{prop.id}/edit", data={"area_m2": "abc"})
+    assert r.status_code == 422 and "niepoprawna wartość" in r.text
+
+
+def test_api_overrides(client, session, prop):
+    before = roi(session, prop)
+    r = client.put(f"/api/v1/properties/{prop.id}/overrides/renovation", json={"value": "full"})
+    assert r.status_code == 200 and r.json()["analysis"]["roi_pct"] < before
+    r = client.delete(f"/api/v1/properties/{prop.id}/overrides/renovation")
+    assert r.json()["analysis"]["roi_pct"] == pytest.approx(before)
+    r = client.patch(
+        f"/api/v1/properties/{prop.id}/overrides", json={"monthly_rent_estimate": 5000}
+    )
+    assert r.json()["analysis"]["monthly_rent"] == 5000
+    bad = client.put(f"/api/v1/properties/{prop.id}/overrides/nieznane", json={"value": 1})
+    assert bad.status_code == 422
+
+
+def test_recalc_buttons(client, prop):
+    r = client.post(f"/properties/{prop.id}/recalc", follow_redirects=False)
+    assert r.status_code == 303 and "Przeliczono" in client.get(r.headers["location"]).text
+    assert client.post(f"/api/v1/properties/{prop.id}/recalc").json()["analysis"]
+
+
+# --- RENT-05 --------------------------------------------------------------------------------
+
+
+def test_exclude_and_restore(client, session, prop):
+    big = session.scalar(select(Rental).where(Rental.rent == 9000))
+    client.post(f"/properties/{prop.id}/rentals/{big.id}/exclude", data={"excluded": "true"})
+    d = client.get(f"/api/v1/properties/{prop.id}").json()
+    assert d["analysis"]["monthly_rent"] == 3400
+    assert next(x for x in d["rentals"] if x["rental_id"] == big.id)["excluded"]
+    r = client.patch(f"/api/v1/properties/{prop.id}/rentals/{big.id}", json={"excluded": False})
+    assert r.json()["analysis"]["monthly_rent"] == 3450
+    assert client.patch(f"/api/v1/properties/{prop.id}/rentals/999",
+                        json={"excluded": True}).status_code == 404  # fmt: skip
+
+
+def test_ignore_globally(client, session, prop):
+    small = session.scalar(select(Rental).where(Rental.rent == 3000))
+    r = client.post(f"/rentals/{small.id}/ignore", data={"ignored": "true", "property_id": prop.id},
+                    follow_redirects=False)  # fmt: skip
+    assert r.status_code == 303 and "ignorowana" in client.get(r.headers["location"]).text
+    assert client.get(f"/api/v1/properties/{prop.id}").json()["analysis"]["rent_sample_size"] == 3
+    r = client.patch(f"/api/v1/rentals/{small.id}", json={"ignored": False})
+    assert r.json() == {"rental_id": small.id, "ignored": False, "recalculated": 1}
+    d = client.get(f"/api/v1/properties/{prop.id}").json()
+    assert d["analysis"]["rent_sample_size"] == 4  # przywrócona oferta znów dopasowana
+
+
+def test_add_rental_by_link(client, prop):
+    url = "https://www.otodom.pl/pl/oferta/miedzylesie-spokojna-okolica-ID4Eptf"
+    r = client.post(f"/properties/{prop.id}/rentals", data={"url": url}, follow_redirects=False)
+    assert "Dodano" in client.get(r.headers["location"]).text
+    d = client.get(f"/api/v1/properties/{prop.id}").json()
+    assert any(x["manual"] and x["portal_id"] == "68736377" for x in d["rentals"])
+    r = client.post(f"/api/v1/properties/{prop.id}/rentals", json={"url": "https://x.pl/a"})
+    assert r.status_code == 422
+
+
+# --- WEB-07 / JOB-01 / JOB-02 ---------------------------------------------------------------
+
+
+def test_jobs_panel_start_and_busy(client, session, launcher):
+    r = client.post("/jobs", data={"kind": "recalc"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/jobs/")
+    assert launcher.calls == [("recalc", None)]
+    page = client.get(r.headers["location"]).text
+    assert "recalc" in page and 'hx-trigger="every 2s"' in page  # trwa → odświeżanie
+    # druga próba — „zadanie już trwa”
+    r2 = client.post("/api/v1/jobs", json={"kind": "run"})
+    assert r2.status_code == 409 and "już trwa" in r2.json()["detail"]
+    r3 = client.post("/jobs", data={"kind": "run"}, follow_redirects=False)
+    assert "error=" in r3.headers["location"]
+    assert "już trwa" in client.get(r3.headers["location"]).text
+    assert "disabled" in client.get("/jobs").text  # przyciski zablokowane
+
+
+def test_job_status_fragment_and_history(client, session, cfg):
+    run = jobs.start(session, cfg, jobs.JobKind.SCAN, jobs.JobTrigger.CRON)
+    run.log = "ts=... msg=strona 1\n"
+    jobs.finish(session, run, errors=["otodom: captcha"], summary={"scan": {"new": 3}})
+    frag = client.get(f"/jobs/{run.id}/status").text
+    assert "every 2s" not in frag and "captcha" in frag and "strona 1" in frag
+    hist = client.get("/api/v1/jobs").json()
+    assert hist[0]["id"] == run.id and hist[0]["state"] == "failed" and "log" not in hist[0]
+    one = client.get(f"/api/v1/jobs/{run.id}").json()
+    assert one["log"].startswith("ts=") and one["summary"] == {"scan": {"new": 3}}
+    assert "captcha" in client.get("/jobs").text
+    assert client.get("/api/v1/jobs/999").status_code == 404
+
+
+def test_force_analyze_button(client, prop, launcher, session):
+    r = client.post(f"/properties/{prop.id}/analyze", follow_redirects=False)
+    assert r.status_code == 303 and launcher.calls == [("analyze", prop.id)]
+    run = session.scalar(select(JobRun))
+    assert run.args == ["analyze", "--property", str(prop.id), "--force"]
+    assert run.state is JobState.RUNNING
+    r = client.post(f"/api/v1/properties/{prop.id}/analyze")
+    assert r.status_code == 409  # analiza już trwa
+
+
+def test_unknown_job_kind(client):
+    assert client.post("/api/v1/jobs", json={"kind": "xyz"}).status_code == 422

@@ -377,6 +377,9 @@ class JobRun(Base):
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     log: Mapped[str] = mapped_column(Text, default="")
     errors: Mapped[list[str]] = mapped_column(JSON, default=list)
+    pid: Mapped[int | None] = mapped_column(Integer)  # proces wykonujący (blokady osierocone)
+    args: Mapped[list[str]] = mapped_column(JSON, default=list)  # argumenty komendy
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # wynik (liczniki)
 
 
 class JobLock(Base):

@@ -6,6 +6,7 @@ Kody wyjścia: 0 OK, 1 błąd wykonania, 2 błędna konfiguracja, 3 komenda jesz
 from __future__ import annotations
 
 import logging
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn
 
@@ -39,6 +40,8 @@ app.add_typer(config_app, name="config")
 
 class _State:
     config_path: Path | None = None
+    trigger: str = "cli"
+    job_id: int | None = None
 
 
 state = _State()
@@ -63,8 +66,18 @@ def main(
     version: Annotated[
         bool, typer.Option("--version", callback=_version, is_eager=True, help="Wersja.")
     ] = False,
+    trigger: Annotated[
+        str, typer.Option(help="Wyzwalacz przebiegu w historii: cli, cron, web.")
+    ] = "cli",
+    job_id: Annotated[
+        int | None, typer.Option(help="Przejmij przebieg założony przez stronę WWW.", hidden=True)
+    ] = None,
 ) -> None:
+    if trigger not in ("cli", "cron", "web"):
+        raise typer.BadParameter("--trigger: cli, cron albo web")
     state.config_path = config
+    state.trigger = trigger
+    state.job_id = job_id
 
 
 def _load() -> AppConfig:
@@ -156,11 +169,99 @@ def backup() -> None:
     cfg = _load()
     from realestate.services.backup import backup as do_backup
 
+    engine = None
     try:
-        res = do_backup(cfg.db_path, cfg.backup_dir, cfg.backup.keep_daily, cfg.backup.keep_monthly)
-    except Exception as e:
-        _fail(e)
+        engine, factory = _session(cfg)
+        with _job(cfg, factory, "backup", ["backup"]) as t:
+            try:
+                res = do_backup(
+                    cfg.db_path, cfg.backup_dir, cfg.backup.keep_daily, cfg.backup.keep_monthly
+                )
+            except Exception as e:
+                t.errors.append(f"kopia: {e}")
+                _fail(e)
+            t.summary["backup"] = {"created": str(res.created), "removed": len(res.removed)}
+    finally:
+        if engine is not None:
+            engine.dispose()
     typer.echo(f"Kopia: {res.created} (usunięto starych: {len(res.removed)})")
+
+
+# --- przebiegi zadań (JOB-01, JOB-02) -------------------------------------------------
+
+
+class _Tracker:
+    """Błędy, wynik i postęp bieżącego przebiegu."""
+
+    def __init__(self, factory, run) -> None:
+        self.factory = factory
+        self.run_id = run.id
+        self.errors: list[str] = []
+        self.summary: dict = {}
+
+    def add(self, name: str, res) -> None:
+        self.errors.extend(getattr(res, "errors", []) or [])
+        self.summary[name] = _summary(res)
+
+    def progress(self, value: float) -> None:
+        from realestate.db.models import JobRun
+        from realestate.services import jobs
+
+        with self.factory() as s:
+            run = s.get(JobRun, self.run_id)
+            if run is not None:
+                jobs.set_progress(s, run, value)
+
+
+def _summary(res) -> dict:
+    import dataclasses
+
+    if not dataclasses.is_dataclass(res):
+        return {}
+    out = {}
+    for f in dataclasses.fields(res):
+        v = getattr(res, f.name)
+        out[f.name] = sorted(v) if isinstance(v, set) else v
+    return out
+
+
+@contextmanager
+def _job(cfg: AppConfig, factory, kind: str, args: list[str]):
+    """Przebieg z blokadą i zapisem w `job_run`; zajęta blokada → kod 1."""
+    from realestate.db.models import JobKind, JobRun, JobTrigger
+    from realestate.services import jobs
+
+    with factory() as s:
+        try:
+            if state.job_id is not None:
+                run = jobs.adopt(s, state.job_id)
+            else:
+                run = jobs.start(s, cfg, JobKind(kind), JobTrigger(state.trigger), args=args)
+        except jobs.JobBusy as e:
+            typer.echo(f"{e} (zadanie już trwa)", err=True)
+            raise typer.Exit(EXIT_ERROR) from e
+        except ValueError as e:
+            typer.echo(str(e), err=True)
+            raise typer.Exit(EXIT_ERROR) from e
+    tracker = _Tracker(factory, run)
+    secrets = load_secrets(cfg.base_dir / ".env").values()
+    failed: str | None = None
+    try:
+        with jobs.job_logging(factory, run, secrets):
+            yield tracker
+    except typer.Exit as e:
+        if e.exit_code and not tracker.errors:
+            failed = f"kod wyjścia {e.exit_code}"
+        raise
+    except BaseException as e:
+        failed = f"{type(e).__name__}: {e}"
+        raise
+    finally:
+        with factory() as s:
+            r = s.get(JobRun, tracker.run_id)
+            if r is not None:
+                jobs.finish(s, r, errors=tracker.errors + ([failed] if failed else []),
+                            summary=tracker.summary, failed=failed is not None)  # fmt: skip
 
 
 # --- kroki przebiegu (wspólne dla komend i `run`) --------------------------------
@@ -277,13 +378,19 @@ def scan(
     engine = None
     try:
         engine, factory = _session(cfg)
-        with factory() as session:
+        args = ["scan"] + (["--profile", profile] if profile else [])
+        with _job(cfg, factory, "scan", args) as t, factory() as session:
             res = _scan_step(session, cfg, profile)
+            t.add("scan", res)
+            t.progress(0.8)
             rec = _recalc_step(session, cfg, _ids_after_scan(res))
+            t.add("recalc", rec)
             ok = res.ok and not rec.errors
     except UnknownProfile as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(EXIT_CONFIG) from e
+    except typer.Exit:
+        raise
     except Exception as e:
         _fail(e)
     finally:
@@ -335,12 +442,19 @@ def analyze(
     engine = None
     try:
         engine, factory = _session(cfg)
-        with factory() as session:
+        args = ["analyze"] + (["--property", str(property)] if property else [])
+        args += ["--force"] if force else []
+        with _job(cfg, factory, "analyze", args) as t, factory() as session:
             res = _analyze_step(session, cfg, property, force)
+            t.add("analyze", res)
+            t.progress(0.9)
             rec = _recalc_step(session, cfg, sorted(res.analyzed_ids))
+            t.add("recalc", rec)
     except (UnknownProperty, NotPending) as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(EXIT_CONFIG) from e
+    except typer.Exit:
+        raise
     except Exception as e:
         _fail(e)
     finally:
@@ -363,24 +477,26 @@ def recalc(
     from realestate.db.models import Property
 
     engine = None
-    missing = False
     try:
         engine, factory = _session(cfg)
         with factory() as session:
             if property is not None and session.get(Property, property) is None:
-                missing = True
-            elif property is not None:
+                typer.echo(f"Brak nieruchomości {property}", err=True)
+                raise typer.Exit(EXIT_CONFIG)
+        args = ["recalc"] + (["--property", str(property)] if property is not None else ["--all"])
+        with _job(cfg, factory, "recalc", args) as t, factory() as session:
+            if property is not None:
                 res = _recalc_step(session, cfg, [property], any_state=True)
             else:
                 res = _recalc_step(session, cfg, None)
+            t.add("recalc", res)
+    except typer.Exit:
+        raise
     except Exception as e:
         _fail(e)
     finally:
         if engine is not None:
             engine.dispose()
-    if missing:
-        typer.echo(f"Brak nieruchomości {property}", err=True)
-        raise typer.Exit(EXIT_CONFIG)
     if res.errors:
         raise typer.Exit(EXIT_ERROR)
 
@@ -410,24 +526,29 @@ def run() -> None:
     engine = None
     try:
         engine, factory = _session(cfg)
-        with factory() as session:
+        with _job(cfg, factory, "run", ["run"]) as t, factory() as session:
             steps = [
                 ("scan", lambda: _scan_step(session, cfg, None)),
                 ("analyze", lambda: _analyze_step(session, cfg)),
                 ("recalc", lambda: _recalc_step(session, cfg, None)),
             ]
-            for title, step in steps:
+            for i, (title, step) in enumerate(steps):
                 typer.echo(f"== {title} ==")
                 try:
                     res = step()
                 except Exception as e:
                     log.exception("krok %s", title)
                     typer.echo(f"Błąd kroku {title}: {e}", err=True)
+                    t.errors.append(f"{title}: {e}")
                     session.rollback()
                     ok = False
-                    continue
-                ok = ok and not res.errors
+                else:
+                    t.add(title, res)
+                    ok = ok and not res.errors
+                t.progress((i + 1) / (len(steps) + 1))
             typer.echo("== report == pominięty — etap E2")
+    except typer.Exit:
+        raise
     except Exception as e:
         _fail(e)
     finally:

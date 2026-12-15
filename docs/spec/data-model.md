@@ -25,7 +25,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |
 | `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool), attempts, error |
 | `geocode_cache` | query, lat, lon, precision, created_at |
-| `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[] |
+| `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[], pid, args[], summary (JSON) |
 | `job_lock` | kind, holder_run_id, acquired_at |
 | `report_sent` | sent_at, criteria_files[], recipients[], success |
 
@@ -39,7 +39,7 @@ Jedna nieruchomość ma wiele ogłoszeń (różne portale, ponowne wystawienia).
 ### DATA-02 — Nadpisania ręczne
 Edycja pola na ekranie zapisuje `property_override`. Wartość efektywna = nadpisanie, jeśli istnieje, w przeciwnym razie wartość ze skanu/LLM. Skan i LLM nigdy nie zmieniają nadpisań. Interfejs oznacza wartości pochodzące z nadpisań i pozwala je usunąć.
 - Akceptacja: test — po nadpisaniu `renovation` i ponownej analizie LLM wartość efektywna pozostaje ręczna.
-- Etap: E1.1 (model), E1.7 (UI) · Status: in-progress (model i usługa: E1.1; UI: E1.7)
+- Etap: E1.1 (model), E1.7 (UI) · Status: done (2026-12-15; UI: formularz szczegółów, oznaczenie „ręcznie”, usunięcie przez puste pole; API `overrides`)
 
 ### DATA-03 — Historia cen
 Każda zmiana ceny ogłoszenia zapisuje wpis w `price_history`. Spadek ceny powoduje ponowne przeliczenie analizy i oznaczenie „obniżka” dla raportu.

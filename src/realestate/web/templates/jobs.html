@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Zadania — RealEstate{% endblock %}
+{% block content %}
+<h1>Zadania</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="actions">
+  {% for kind, label in buttons %}
+  <form method="post" action="/jobs" class="inline"><input type="hidden" name="kind" value="{{ kind }}">
+    <button {% if current %}disabled title="trwa zadanie"{% endif %}>{{ label }}</button></form>
+  {% endfor %}
+  <button disabled title="etap E2">RCN</button><button disabled title="etap E2">Raport</button>
+</div>
+{% for run in current %}{% include "_job.html" %}{% endfor %}
+<h2>Historia</h2>
+<table class="list">
+  <thead><tr><th>#</th><th>Zadanie</th><th>Wyzwalacz</th><th>Start (UTC)</th><th>Czas</th><th>Stan</th><th>Błędy</th></tr></thead>
+  <tbody>
+  {% for r in runs %}
+  <tr>
+    <td><a href="/jobs/{{ r.id }}">{{ r.id }}</a></td>
+    <td>{{ r.kind.value }} {{ (r.args or [])[1:]|join(' ') }}</td>
+    <td>{{ r.trigger.value }}</td>
+    <td>{{ r.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+    <td>{% if r.finished_at %}{{ ((r.finished_at - r.started_at).total_seconds())|round|int }} s{% else %}…{% endif %}</td>
+    <td><span class="state state-{{ r.state.value }}">{{ r.state.value }}</span></td>
+    <td>{{ (r.errors or [])|length or '' }}{% if r.errors %}: {{ r.errors[0][:120] }}{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="7">Brak przebiegów.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

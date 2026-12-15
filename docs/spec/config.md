@@ -83,6 +83,7 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `report.recipients` | [] | odbiorcy raportu |
 | `report.criteria_files` | [] | pliki kryteriów = sekcje raportu |
 | `report.send_empty` | true | wysyłaj raport także bez nowości (REP-03) |
+| `jobs.lock_timeout_h` | 6 | blokada zadania starsza niż N godzin jest zwalniana (JOB-02) |
 | `backup.dir` | `./backups` | katalog kopii |
 | `backup.keep_daily` / `keep_monthly` | 14 / 6 | rotacja kopii |
 | `paths.db_path` | `data/realestate.db` | baza |

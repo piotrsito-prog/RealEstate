@@ -31,6 +31,18 @@ def make_templates() -> Jinja2Templates:
     return t
 
 
+def _default_fetcher(cfg: AppConfig):
+    from realestate.fetch import Fetcher
+
+    return Fetcher(cfg.scan)  # bez przeglądarki: blokada → błąd widoczny na stronie
+
+
+def _default_geocoder(cfg: AppConfig):
+    from realestate.geo import Geocoder
+
+    return Geocoder(cfg.geocode)
+
+
 def create_app(cfg: AppConfig, session_factory: sessionmaker | None = None) -> FastAPI:
     """Aplikacja dla konfiguracji `cfg`; bez `session_factory` — baza z konfiguracji."""
     if session_factory is None:
@@ -50,6 +62,10 @@ def create_app(cfg: AppConfig, session_factory: sessionmaker | None = None) -> F
     app.state.cfg = cfg
     app.state.session_factory = session_factory
     app.state.templates = make_templates()
+    # zależności zewnętrzne (w testach podmieniane): pobieranie ofert, geokoder, zadania w tle
+    app.state.make_fetcher = _default_fetcher
+    app.state.make_geocoder = _default_geocoder
+    app.state.launch = None  # None → services.jobs.launch_background
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     from .api import router as api_router

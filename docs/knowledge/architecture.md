@@ -2,14 +2,14 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.6 zrealizowany (skan, geokodowanie, LLM, opłacalność, lista WWW i API); szczegóły i zadania w tle — E1.7
+status: E1.7 zrealizowany — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.6)
+## Stan faktyczny (po E1.7)
 
 ```
 src/realestate/
@@ -23,7 +23,7 @@ src/realestate/
     session.py        engine (SQLite: foreign_keys=ON, WAL), sessionmaker
   migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
-                      0005_analysis_breakdown.py
+                      0005_analysis_breakdown.py, 0006_job_run_process.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -47,11 +47,14 @@ src/realestate/
     registry.py       make_providers(cfg): główny + zapasowy; anthropic_api/google → „E4”
   web/                (E1.6) — tylko interfejs
     app.py            create_app(cfg, session_factory=None): FastAPI, Jinja2, /static (htmx, CSS)
-    api.py            /api/v1: properties (GET lista, PATCH status/notatki), criteria (CRUD), meta
+    api.py            /api/v1: properties (lista, szczegóły, PATCH status/notatki, overrides, recalc,
+                      analyze, rentals), rentals (ignorowanie), criteria (CRUD), jobs, meta
+    actions.py        (E1.7) akcje wspólne stron i API: błędy usług → HTTP 404/409/422
     pages.py          /properties (lista, filtry, sortowanie, strony), status/notatki (htmx lub
-                      formularz + przekierowanie), /criteria (zapis, wczytanie, usunięcie)
+                      formularz + przekierowanie), /criteria; E1.7: /properties/{id} (szczegóły,
+                      edycja, przelicz, wymuś analizę, najem), /jobs (panel, przebieg, fragment htmx)
     deps.py, format.py  sesja na żądanie; formatowanie liczb (spacja nierozdzielająca, przecinek)
-    templates/, static/ base, list, _status; app.css, htmx.min.js 2.0.11
+    templates/, static/ base, list, _status, detail, jobs, job, _job; app.css, htmx.min.js 2.0.11
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
     properties.py     effective_value / set_override / clear_override / current_price / has_location
@@ -60,6 +63,13 @@ src/realestate/
     listing_query.py  (E1.6) PropertyRow (wartości efektywne + bieżąca analiza + flagi), Criteria,
                       filtrowanie/sortowanie w Pythonie, stronicowanie, filtr profilu
     criteria.py       (E1.6) pliki kryteriów YAML w criteria_dir, `.last.yaml`
+    details.py        (E1.7) property_detail: pola (efektywne/źródłowe/nadpisane), analiza, ogłoszenia,
+                      historia cen, oferty najmu, wynik LLM
+    edit.py           (E1.7) apply_edits: typy i walidacja, nadpisania, geokodowanie po zmianie
+                      adresu, współrzędne ręczne, przeliczenie
+    rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku
+    jobs.py           (E1.7) job_run + job_lock: start/adopt/finish, konflikty (run ↔ scan/analyze/
+                      recalc), blokady osierocone (PID, czas), JobLogHandler, launch_background
     calc.py           (E1.5) czyste obliczenia: compute(CalcInputs) → CalcResult, median, loan_payment,
                       discount_pct, opportunity; założenia dla braków
     matching.py       (E1.5) match_property: bbox w SQL + haversine, metraż/pokoje, precyzja
@@ -113,6 +123,13 @@ Zasady wprowadzone w E1.6:
 - **Strony i API wołają te same usługi**; test pilnuje, że każda trasa strony ma odpowiednik w `/api/v1`. Strony działają bez JS (formularze + przekierowanie 303), htmx podmienia fragmenty.
 - **Kryteria** = model `Criteria` (pydantic) — parametry adresu listy, parametry API (`Query()` z modelem) i zawartość plików YAML (raport E2).
 - `serve` domyślnie na `127.0.0.1` (decyzja 0008); migracje przy starcie.
+
+Zasady wprowadzone w E1.7:
+- **Każdy przebieg** (`scan`, `analyze`, `recalc`, `run`, `backup`) — z CLI, crona i WWW — ma `job_run` pod blokadą; log przebiegu = rekordy `logging` (INFO+, maskowanie sekretów); wynik usług w `summary`.
+- **Zadania z WWW** = osobny proces CLI: serwer zakłada przebieg i blokadę (od razu 409 przy kolizji), proces dostaje `--job-id` i przejmuje przebieg (PID). Wyjście procesu → `logs/jobs-web.log`.
+- **Edycja = nadpisania** (DATA-02); pusta wartość usuwa nadpisanie. Po każdej zmianie przeliczenie nieruchomości; ignorowanie oferty przelicza powiązane, przywrócenie — wszystkie.
+- SQLite: `busy_timeout` 15 s (serwer i procesy zadań piszą równolegle, WAL).
+- Wykrywanie żywego procesu bez sygnałów (`os.kill` na Windows kończy proces) — `OpenProcess`/`GetExitCodeProcess`.
 
 ## Docelowo — warstwy
 

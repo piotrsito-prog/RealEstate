@@ -1,0 +1,150 @@
+"""Szczegóły nieruchomości (WEB-04): wszystkie dane widoku w jednej strukturze dla WWW i API."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from realestate.config import AppConfig
+from realestate.db.base import utcnow
+from realestate.db.models import Analysis, LlmResult, Property
+
+from .edit import FIELD_TYPES
+from .listing_query import PropertyRow, load_rows
+from .properties import effective_value, has_override
+
+FIELD_LABELS = {
+    "title": "Tytuł", "street": "Ulica", "building_no": "Numer budynku", "district": "Dzielnica",
+    "city": "Miasto", "lat": "Szerokość geogr.", "lon": "Długość geogr.", "area_m2": "Metraż [m²]",
+    "rooms": "Pokoje", "floor": "Piętro", "floors_total": "Liczba pięter", "market": "Rynek",
+    "renovation": "Stan (remont)", "furnished": "Umeblowane", "broker": "Pośrednik",
+    "broker_fee_pct": "Prowizja [%]", "monthly_admin_fee": "Czynsz admin. [zł/mies.]",
+    "key_money": "Odstępne [zł]", "utilities_desc": "Media (opis)", "price": "Cena [zł]",
+    "monthly_rent_estimate": "Szacowany najem [zł/mies.]",
+}  # fmt: skip
+FIELD_ORDER = list(FIELD_LABELS)
+assert set(FIELD_ORDER) == set(FIELD_TYPES)
+
+
+def _plain(v: Any) -> Any:
+    return getattr(v, "value", v)
+
+
+@dataclass
+class FieldView:
+    name: str
+    label: str
+    value: Any  # efektywna
+    source_value: Any  # ze skanu/LLM (kolumna)
+    overridden: bool
+    kind: str  # str/float/int/bool/enum
+
+
+@dataclass
+class PropertyDetail:
+    row: PropertyRow
+    prop: Property
+    fields: list[FieldView]
+    analysis: Analysis | None
+    llm: LlmResult | None
+    listings: list[dict[str, Any]] = field(default_factory=list)
+    rentals: list[dict[str, Any]] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        a = self.analysis
+        return {
+            "property": self.row.as_dict(),
+            "fields": [
+                {
+                    "name": f.name,
+                    "value": f.value,
+                    "source_value": f.source_value,
+                    "overridden": f.overridden,
+                }
+                for f in self.fields
+            ],
+            "analysis": None
+            if a is None
+            else {
+                c.name: _plain(getattr(a, c.name))
+                for c in Analysis.__table__.columns
+                if c.name not in ("id",)
+            }
+            | {"computed_at": a.computed_at.isoformat()},
+            "listings": self.listings,
+            "rentals": self.rentals,
+            "llm": None
+            if self.llm is None
+            else {
+                "provider": self.llm.provider,
+                "model": self.llm.model,
+                "created_at": self.llm.created_at.isoformat(),
+                "valid": self.llm.valid,
+                "attempts": self.llm.attempts,
+                "error": self.llm.error,
+                "raw": self.llm.raw_json,
+            },
+        }
+
+
+def _kind(name: str) -> str:
+    t = FIELD_TYPES[name]
+    return t.__name__ if t in (str, float, int, bool) else "enum"
+
+
+def property_detail(
+    session: Session, cfg: AppConfig, property_id: int, now: datetime | None = None
+) -> PropertyDetail | None:
+    prop = session.get(Property, property_id)
+    if prop is None:
+        return None
+    now = now or utcnow()
+    [row] = load_rows(session, cfg, now, ids=[property_id])
+    fields = []
+    for name in FIELD_ORDER:
+        src = None if name in ("price", "monthly_rent_estimate") else getattr(prop, name, None)
+        if name == "price":
+            src = row.price if not has_override(prop, "price") else None
+        fields.append(FieldView(
+            name=name, label=FIELD_LABELS[name], value=_plain(effective_value(prop, name)),
+            source_value=_plain(src), overridden=has_override(prop, name), kind=_kind(name),
+        ))  # fmt: skip
+    a = session.scalar(
+        select(Analysis)
+        .where(Analysis.property_id == prop.id)
+        .order_by(Analysis.computed_at.desc())
+    )
+    llm = session.scalar(
+        select(LlmResult).where(LlmResult.property_id == prop.id).order_by(LlmResult.id.desc())
+    )
+    listings = []
+    for lst in sorted(prop.listings, key=lambda x: (not x.active, x.id)):
+        listings.append({
+            "id": lst.id, "portal": lst.portal, "portal_id": lst.portal_id, "url": lst.url,
+            "title": lst.title, "price": lst.price, "active": lst.active,
+            "published_at": lst.published_at.isoformat() if lst.published_at else None,
+            "first_seen_at": lst.first_seen_at.isoformat(), "agency_name": lst.agency_name,
+            "agent_name": lst.agent_name, "phone": lst.phone, "is_business": lst.is_business,
+            "price_history": [
+                {"observed_at": h.observed_at.isoformat(), "price": h.price}
+                for h in sorted(lst.price_history, key=lambda h: (h.observed_at, h.id))
+            ],
+        })  # fmt: skip
+    rentals = []
+    links = sorted(prop.rental_links, key=lambda x: (x.distance_m is None, x.distance_m or 0))
+    for link in links:
+        r = link.rental
+        rentals.append({
+            "rental_id": r.id, "portal_id": r.portal_id, "url": r.url, "title": r.title,
+            "street": " ".join(x for x in (r.street, r.building_no) if x) or None,
+            "district": r.district, "rent": r.rent, "admin_fee": r.admin_fee,
+            "area_m2": r.area_m2, "rooms": r.rooms, "distance_m": link.distance_m,
+            "precision": _plain(r.geo_precision), "active": r.active, "ignored": r.ignored,
+            "excluded": link.excluded, "manual": link.manual, "auto": link.auto,
+        })  # fmt: skip
+    return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
+                          listings=listings, rentals=rentals)  # fmt: skip

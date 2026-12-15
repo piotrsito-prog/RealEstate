@@ -1,0 +1,100 @@
+"""Akcje wspólne dla stron i API (E1.7): cienkie opakowania usług z zależnościami aplikacji."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import HTTPException, Request
+from sqlalchemy.orm import Session
+
+from realestate.config import AppConfig
+from realestate.db.models import JobKind, JobRun, Property
+from realestate.services import edit as edit_svc
+from realestate.services import jobs
+from realestate.services import rentals_admin as ra
+from realestate.services.recalc import recalc
+
+
+def get_property(session: Session, property_id: int) -> Property:
+    prop = session.get(Property, property_id)
+    if prop is None:
+        raise HTTPException(404, f"Brak nieruchomości {property_id}")
+    return prop
+
+
+def _close(obj: Any) -> None:
+    close = getattr(obj, "close", None)
+    if close is not None:
+        close()
+
+
+def apply_edits(request: Request, session: Session, cfg: AppConfig, prop: Property,
+                values: dict[str, Any]) -> edit_svc.EditResult:  # fmt: skip
+    geocoder = request.app.state.make_geocoder(cfg)
+    try:
+        return edit_svc.apply_edits(session, cfg, prop, values, geocoder=geocoder)
+    except edit_svc.EditError as e:
+        session.rollback()
+        raise HTTPException(422, str(e)) from e
+    finally:
+        _close(geocoder)
+
+
+def recalc_one(session: Session, cfg: AppConfig, prop: Property):
+    return recalc(session, cfg, [prop.id], any_state=True)
+
+
+def set_excluded(session: Session, cfg: AppConfig, prop: Property, rental_id: int, value: bool):
+    try:
+        return ra.set_excluded(session, cfg, prop, rental_id, value)
+    except ra.RentalAdminError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+def set_ignored(session: Session, cfg: AppConfig, rental_id: int, value: bool):
+    try:
+        return ra.set_ignored(session, cfg, rental_id, value)
+    except ra.RentalAdminError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Property, url: str):
+    fetcher = request.app.state.make_fetcher(cfg)
+    geocoder = request.app.state.make_geocoder(cfg)
+    try:
+        return ra.add_by_url(session, cfg, prop, url.strip(), fetcher, geocoder)
+    except ra.RentalAdminError as e:
+        session.rollback()
+        raise HTTPException(422, str(e)) from e
+    finally:
+        _close(fetcher)
+        _close(geocoder)
+
+
+def launch(launch_fn, session: Session, cfg: AppConfig, kind: str,
+           property_id: int | None = None) -> JobRun:  # fmt: skip
+    try:
+        k = JobKind(kind)
+    except ValueError as e:
+        raise HTTPException(422, f"Nieznane zadanie: {kind}") from e
+    try:
+        return launch_fn(session, cfg, k, property_id=property_id)
+    except jobs.JobBusy as e:
+        raise HTTPException(409, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except OSError as e:
+        raise HTTPException(500, f"Nie udało się uruchomić zadania: {e}") from e
+
+
+def job_dict(run: JobRun, with_log: bool = False) -> dict[str, Any]:
+    d = {
+        "id": run.id, "kind": run.kind.value, "trigger": run.trigger.value,
+        "state": run.state.value, "progress": run.progress, "args": run.args or [],
+        "started_at": run.started_at.isoformat(),
+        "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+        "errors": run.errors or [], "summary": run.summary,
+    }  # fmt: skip
+    if with_log:
+        d["log"] = run.log or ""
+    return d

@@ -42,4 +42,4 @@ Na ekranie edycji nieruchomości użytkownik może:
 - dodać ofertę najmu **ręcznie po linku** (pobranie i zapis jak w RENT-01, `manual = true`).
 Wykluczenia i ręczne dodania przetrwają ponowne dopasowanie automatyczne. Każda zmiana uruchamia przeliczenie analizy.
 - Akceptacja: wykluczona oferta nie wraca po ponownym dopasowaniu; zmienia się mediana i ROI.
-- Etap: E1.7 · Status: planned
+- Etap: E1.7 · Status: done (2026-12-15; dodanie po linku — Otodom; przywrócenie ignorowanej oferty przelicza wszystkie nieruchomości)
