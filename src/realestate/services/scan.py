@@ -34,6 +34,7 @@ from realestate.fetch import FetchError, NotFound, PortalBlocked
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 from realestate.portals import ListingDetail, ListingSummary, Portal, get_portal
 from realestate.portals.base import ParseError, fold
+from realestate.services.jobs import checkpoint
 
 log = logging.getLogger(__name__)
 
@@ -332,6 +333,7 @@ def _scan_profile(
             res.pages += 1
             store(sp.items)
             session.commit()  # przerwanie skanu nie traci zapisanych stron
+            checkpoint()  # JOB-03
             if not sp.items or sp.current_page >= sp.total_pages:
                 break
     return any_ok
@@ -416,6 +418,7 @@ def _fetch_details(
             res.changed_property_ids.add(lst.property_id)
         res.details_fetched += 1
         session.commit()
+        checkpoint()
 
 
 def deactivate_stale(session: Session, cfg: AppConfig, now: datetime, portals: set[str]) -> int:
@@ -634,6 +637,7 @@ def locate_rentals(
             log.error("geokodowanie: %s", e)
             nominatim_off = True
         session.commit()
+        checkpoint()
 
     budget = cfg.scan.max_rental_details_per_run
     for pname, portal in portals.items():
@@ -675,6 +679,7 @@ def locate_rentals(
                     log.info("geokodowanie dzielnicy: %s", e)
                     nominatim_off = True
             session.commit()
+            checkpoint()
 
     res.rentals_locate_pending = _count_locate_pending(session)
 

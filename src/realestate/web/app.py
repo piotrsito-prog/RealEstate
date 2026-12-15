@@ -66,6 +66,7 @@ def create_app(cfg: AppConfig, session_factory: sessionmaker | None = None) -> F
     app.state.make_fetcher = _default_fetcher
     app.state.make_geocoder = _default_geocoder
     app.state.launch = None  # None → services.jobs.launch_background
+    app.state.kill = None  # None → services.jobs.kill_tree
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     from .api import router as api_router

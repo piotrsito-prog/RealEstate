@@ -24,6 +24,7 @@ from realestate.db.models import Analysis, AnalysisState, Listing, Property
 from realestate.portals.base import fold
 
 from . import calc
+from .jobs import checkpoint
 from .matching import match_property, rent_sample
 from .properties import current_price, effective_value, has_location
 
@@ -209,5 +210,6 @@ def recalc(
             log.exception("przeliczenie nieruchomości %s", prop.id)
             continue
         session.commit()
+        checkpoint()  # JOB-03
     log.info("przeliczenie: %s", res)
     return res

@@ -93,6 +93,7 @@ class JobState(enum.StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class Property(Base):
@@ -380,6 +381,9 @@ class JobRun(Base):
     pid: Mapped[int | None] = mapped_column(Integer)  # proces wykonujący (blokady osierocone)
     args: Mapped[list[str]] = mapped_column(JSON, default=list)  # argumenty komendy
     summary: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # wynik (liczniki)
+    # żądanie zatrzymania (JOB-03): czas i tryb `stop` / `rollback`
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
+    cancel_mode: Mapped[str | None] = mapped_column(String(10))
 
 
 class JobLock(Base):

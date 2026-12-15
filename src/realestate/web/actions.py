@@ -87,6 +87,20 @@ def launch(launch_fn, session: Session, cfg: AppConfig, kind: str,
         raise HTTPException(500, f"Nie udało się uruchomić zadania: {e}") from e
 
 
+def cancel(session: Session, cfg: AppConfig, job_id: int, rollback: bool, force: bool,
+           kill=None) -> JobRun:  # fmt: skip
+    """JOB-03: 404 — brak przebiegu, 409 — już zakończony, 422 — wycofanie niedostępne."""
+    kw = {} if kill is None else {"kill": kill}
+    try:
+        return jobs.request_cancel(session, cfg, job_id, rollback=rollback, force=force, **kw)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except jobs.NotRunning as e:
+        raise HTTPException(409, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
 def job_dict(run: JobRun, with_log: bool = False) -> dict[str, Any]:
     d = {
         "id": run.id, "kind": run.kind.value, "trigger": run.trigger.value,
@@ -94,6 +108,10 @@ def job_dict(run: JobRun, with_log: bool = False) -> dict[str, Any]:
         "started_at": run.started_at.isoformat(),
         "finished_at": run.finished_at.isoformat() if run.finished_at else None,
         "errors": run.errors or [], "summary": run.summary,
+        "cancel_requested_at": (
+            run.cancel_requested_at.isoformat() if run.cancel_requested_at else None
+        ),
+        "cancel_mode": run.cancel_mode,
     }  # fmt: skip
     if with_log:
         d["log"] = run.log or ""

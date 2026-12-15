@@ -17,13 +17,14 @@ from realestate.services import listing_query as lq
 from realestate.services.properties import set_notes, set_status
 
 from . import actions
-from .deps import get_cfg, get_session, launcher
+from .deps import get_cfg, get_session, killer, launcher
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 CfgDep = Annotated[AppConfig, Depends(get_cfg)]
 LaunchDep = Annotated[Any, Depends(launcher)]
+KillDep = Annotated[Any, Depends(killer)]
 
 
 class PropertyPage(BaseModel):
@@ -165,6 +166,13 @@ class RentalUrl(BaseModel):
     url: str
 
 
+class CancelBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rollback: bool = False
+    force: bool = False
+
+
 class JobBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -276,3 +284,13 @@ def get_job(job_id: int, session: SessionDep) -> dict[str, Any]:
     if run is None:
         raise HTTPException(404, f"Brak przebiegu {job_id}")
     return actions.job_dict(run, with_log=True)
+
+
+@router.post("/jobs/{job_id}/cancel", summary="Zatrzymaj (i wycofaj) przebieg (JOB-03)")
+def cancel_job(
+    job_id: int, body: CancelBody, session: SessionDep, cfg: CfgDep, kill: KillDep
+) -> dict[str, Any]:
+    """Żywy proces kończy się sam w bezpiecznym punkcie (stan `running` z `cancel_requested_at`);
+    martwy lub `force` — od razu `cancelled`. `rollback` usuwa rekordy utworzone przez przebieg."""
+    run = actions.cancel(session, cfg, job_id, body.rollback, body.force, kill)
+    return actions.job_dict(run)
