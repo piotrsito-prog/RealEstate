@@ -2,14 +2,14 @@
 type: concept
 title: Architektura
 updated: 2026-12-15
-status: E1.8 zrealizowany (mapa, najem z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
+status: E1.9 zrealizowany (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.8)
+## Stan faktyczny (po E1.9)
 
 ```
 src/realestate/
@@ -28,7 +28,8 @@ src/realestate/
                       SQLite: migracja w jednej transakcji (jawne BEGIN), foreign_keys=OFF na czas migracji
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
                       0005_analysis_breakdown.py, 0006_job_run_process.py,
-                      0007_job_cancel.py, 0008_llm_queue.py, 0009_comparables_heating.py
+                      0007_job_cancel.py, 0008_llm_queue.py, 0009_comparables_heating.py,
+                      0010_share_auction.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -64,7 +65,9 @@ src/realestate/
     deps.py, format.py  sesja na żądanie; formatowanie liczb (spacja nierozdzielająca, przecinek)
     templates/, static/ base, list, _status, detail, jobs, job, _job, stats, _db_state, rental_map;
                       app.css (ciemny motyw na zmiennych CSS), htmx.min.js 2.0.11,
-                      leaflet/ (1.9.4), map.js (mapa najmu: dane z #map-data, zmiany przez /api/v1)
+                      leaflet/ (1.9.4); map-core.js (kafelki, okręgi, znacznik, punkty okolicy z
+                      Overpass) + rental-map.js, sale-map.js, area-map.js (dane z #map-data,
+                      zmiany przez /api/v1); _maps.html — makro przycisków map (kolor + ikona)
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
     properties.py     effective_value / set_override / clear_override / current_price / has_location
@@ -79,7 +82,9 @@ src/realestate/
                       adresu, współrzędne ręczne, przeliczenie
     rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku;
                       (E1.8) link_rentals (z mapy), unlink (ręczna — usuń, automatyczna — wyklucz)
-    rental_map.py     (E1.8) oferty najmu w promieniu map_radius_m ze stanem względem nieruchomości
+    rental_map.py     (E1.8) oferty najmu w promieniu map_radius_m ze stanem względem nieruchomości;
+                      (E1.9) property_point, area_map (mapa okolicy)
+    sale_map.py       (E1.9) oferty sprzedaży wokół nieruchomości ze stanem względem próby rabatu
     comparables.py    (E1.8) próba rabatu: sample_rows, add (ID/link, spoza bazy — pobranie),
                       set_excluded, remove
     explain.py        (E1.8) formulas(analysis): wzory z liczbami z analysis.inputs
@@ -168,6 +173,12 @@ Zasady wprowadzone w E1.8:
 - **Wzory** z `analysis.inputs` (wejścia + migawka konfiguracji), nie z bieżącej konfiguracji; wybór stanu i prowizji (`resolve_renovation`, `broker_fee`) wspólny dla obliczeń i wzorów.
 - **Mapa**: dane w JSON osadzonym w stronie, zmiany przez `/api/v1` (odpowiedź = nowe dane mapy, bez przeładowania); formularze jako zapas bez JS. Kafelki ładuje przeglądarka (decyzja 0009).
 - **Migracje SQLite transakcyjne** (pysqlite nie obejmuje DDL transakcją — przerwana migracja zostawiała bazę w połowie); `foreign_keys=OFF` na czas migracji, bo przebudowa tabeli (batch) usuwa starą tabelę; nowe naruszenia kluczy obcych wycofują migrację. Wykryte na kopii bazy użytkownika — testy na pustej bazie tego nie pokazywały.
+
+Zasady wprowadzone w E1.9:
+- **Udział** (`share_pct`) — przeliczenie na całość w jednym miejscu: `calc.compute` (`CalcInputs.share`: remont, umeblowanie, najem × udział), `recalc` (cena/m² całości, udziały poza próbami — `offer_price_m2` → `None`, bez okazji), lista (`price_m2` całości). **Licytacja** — tylko oznaczenie.
+- **Edycja z wartościami bieżącymi**: formularz wypełniony wartościami efektywnymi (`edit.input_value` — postać, która po sparsowaniu daje tę samą wartość); `apply_edits` porównuje z wartością efektywną (bez zmian = brak nadpisania), a wartość równa źródłowej (`edit.source_value`) usuwa nadpisanie.
+- **Mapy**: jeden rdzeń JS (`REMap`) i trzy strony; punkty okolicy z Overpass ładowane w przeglądarce tylko po włączeniu warstwy (na mapie okolicy — od razu). Odświeżenie tabeli bez przewijania strony (`keepScroll`).
+- Klasy CSS przycisków nie mogą kolidować z klasami kontenerów (`.map` → `.btn-map`) — wykryte na zrzucie ekranu, testy HTML tego nie widzą.
 
 ## Docelowo — warstwy
 

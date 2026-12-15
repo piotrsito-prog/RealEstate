@@ -14,7 +14,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | Encja | Najważniejsze pola |
 |---|---|
 | `search_profile` | name, portal(e), transaction (sale/rent), city, districts[], price_min/max, price_m2_min/max, area_min/max, rooms_min/max, max_age_days, max_pages, enabled — źródło: plik konfiguracji |
-| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), heating (urban/gas/electric/boiler_room/tiled_stove/heat_pump/other), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at, geocoded_at (NULL = lokalizacja do ustalenia), llm_queued_at (kolejka analizy LLM) |
+| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), heating (urban/gas/electric/boiler_room/tiled_stove/heat_pump/other), share_pct (udział %, NULL = całość), auction (licytacja), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at, geocoded_at (NULL = lokalizacja do ustalenia), llm_queued_at (kolejka analizy LLM) |
 | `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone, is_business, raw_snapshot_ref, description, details_fetched_at |
 | `price_history` | listing_id, observed_at, price |
 | `property_override` | property_id, field, value, created_at — ręczne nadpisania |
@@ -76,3 +76,12 @@ Każda zmiana schematu ma migrację Alembic; baza jest tworzona i aktualizowana 
 Pole `property.heating`: `urban` (miejskie), `gas`, `electric`, `boiler_room` (kotłownia), `tiled_stove` (piece kaflowe), `heat_pump`, `other`. Źródła: portal (SCAN-05) > LLM (tylko gdy brak z portalu, LLM-02) — nadpisanie ręczne wygrywa (DATA-02). Widoczne i edytowalne w szczegółach, filtr na liście, w API.
 - Akceptacja: parsowanie z zapisanej strony; LLM nie nadpisuje wartości z portalu.
 - Etap: E1.8 · Status: done (2026-12-15)
+
+### DATA-10 — Udział
+Pole `property.share_pct`: udział we współwłasności w procentach, gdy sprzedawany jest tylko udział (np. 1/2 → 50); `NULL` = całość (100 %). Źródło: LLM (LLM-02); nadpisanie ręczne wygrywa (0 < udział ≤ 100). Wpływ na obliczenia (decyzja użytkownika, 2026-12-15): przeliczenie na całość — CALC-01, CALC-02, CALC-06, CALC-07. Flaga „udział N %” i filtr „całość / udział” na liście.
+- Akceptacja: udział 50 % — remont, umeblowanie i najem × 0,5; cena/m² całości; poza próbami innych; bez okazji.
+- Etap: E1.9 · Status: done (2026-12-15)
+
+### DATA-11 — Licytacja
+Pole `property.auction`: licytacja (komornicza, syndyk, przetarg); `NULL`/`false` = zwykła sprzedaż. Źródło: LLM; nadpisanie ręczne wygrywa. Tylko oznaczenie (decyzja użytkownika): flaga „licytacja” i filtr na liście, bez wpływu na obliczenia.
+- Etap: E1.9 · Status: done (2026-12-15)

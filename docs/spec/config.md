@@ -45,7 +45,8 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `rental_match.area_tolerance_pct` | 20 | tolerancja metrażu |
 | `rental_match.rooms_tolerance` | 1 | tolerancja liczby pokoi |
 | `rental_match.min_samples` | 3 | poniżej → „mało danych” |
-| `rental_match.map_radius_m` | 4000 | promień mapy „Dodaj oferty najmu z mapy” (WEB-12) |
+| `rental_match.map_radius_m` | 4000 | promień map najmu i próby rabatu (WEB-12, WEB-15) |
+| `map.poi_radius_m` | 1000 | promień punktów okolicy z Overpass (WEB-14) |
 | `rental.inactive_after_days` | 7 | oferta najmu niewidziana → nieaktywna |
 | `rental.history_days` | 90 | nieaktywne oferty liczone do średniej |
 | `listing_inactive_after_days` | 7 | ogłoszenie sprzedaży niewidziane → nieaktywne |

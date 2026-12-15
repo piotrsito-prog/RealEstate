@@ -35,22 +35,22 @@ Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu,
 - Etap: E1.6 · Status: done (2026-12-14; kolumna/flaga „kandydat do scalenia” — E3, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
 
 ### WEB-02 — Filtry, sortowanie, zapisane kryteria
-Filtrowanie po: profilu, dzielnicy, rynku (pierwotny / wtórny — nieznany liczony jako wtórny, jak w CALC-01), ogrzewaniu (DATA-09), cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
+Filtrowanie po: profilu, dzielnicy, rynku (pierwotny / wtórny — nieznany liczony jako wtórny, jak w CALC-01), ogrzewaniu (DATA-09), udziale (całość / udział, DATA-10), licytacji (DATA-11), cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
 - Akceptacja: zapisany plik kryteriów wczytany ponownie daje tę samą listę.
-- Etap: E1.6, E1.8.1 (rynek) · Status: done (2026-12-15; filtr „profil” = bieżące kryteria profilu na wartościach efektywnych; ostatnie kryteria w `criteria/.last.yaml`; plik: `name`, `filters`, `sort`, `order`)
+- Etap: E1.6, E1.8.1 (rynek), E1.9 (udział, licytacja) · Status: done (2026-12-15; filtr „profil” = bieżące kryteria profilu na wartościach efektywnych; ostatnie kryteria w `criteria/.last.yaml`; plik: `name`, `filters`, `sort`, `order`)
 
 ### WEB-03 — Statusy
 Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy i ze szczegółów.
 - Etap: E1.6 · Status: done (2026-12-14; z listy — htmx; ze szczegółów — E1.7)
 
 ### WEB-04 — Szczegóły nieruchomości
-Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk „Pokaż na mapie OSM” (WEB-12), wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
+Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk mapy okolicy (WEB-14), liczba ofert przy medianie najmu jako link do sekcji ofert najmu, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
 - Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2, kandydaci do scalenia — E3, telefony — E3)
 
 ### WEB-05 — Edycja i przeliczenie
-Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02), wykluczanie/ignorowanie/dodawanie ofert najmu (RENT-05), przycisk „przelicz” (pojedyncza) i „wymuś ponowną analizę LLM”. Wynik przeliczenia widoczny od razu.
+Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02) — kolumny: pole | wartość bieżąca (przy nadpisaniu także ze skanu/LLM) | pole edycji wypełnione wartością bieżącą; zapis zmienia tylko pola różne od bieżących, wpisanie wartości ze skanu/LLM lub puste pole przywraca automat; wykluczanie/ignorowanie/dodawanie ofert najmu (RENT-05), przycisk „przelicz” (pojedyncza) i „wymuś ponowną analizę LLM”. Wynik przeliczenia widoczny od razu.
 - Akceptacja: zmiana stanu remontu na ekranie zmienia ROI po przeliczeniu.
-- Etap: E1.7 · Status: done (2026-12-15; puste pole = wartość ze skanu/LLM, zmiana adresu → geokodowanie, wpisane współrzędne = lokalizacja ręczna; „wymuś analizę” = zadanie w tle)
+- Etap: E1.7, E1.9 (układ, wartości startowe) · Status: done (2026-12-15; puste pole = wartość ze skanu/LLM, zmiana adresu → geokodowanie, wpisane współrzędne = lokalizacja ręczna; „wymuś analizę” = zadanie w tle)
 
 ### WEB-06 — Scalanie
 Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie duplikat”, „rozdziel” (dla scalonej nieruchomości).
@@ -65,9 +65,19 @@ Na liście nieruchomości: pole wyboru przy każdej pozycji, akcje „dodaj zazn
 - Etap: E1.7.3 · Status: done (2026-12-15; komunikat po akcji — jednorazowe ciasteczko, bo parametry listy to wyłącznie kryteria)
 
 ### WEB-12 — Mapa i oferty najmu z mapy
-Na szczegółach: „Pokaż na mapie OSM” — openstreetmap.org z pinezką w nowej karcie; przy „Oferty najmu” przycisk „Dodaj oferty najmu z mapy” — strona z mapą (Leaflet) wyśrodkowaną na mieszkaniu, okręgami 1, 2, 3 km i maksymalnym `rental_match.map_radius_m` (4000 m), warstwą komunikacji miejskiej (ÖPNVKarte) i OSM do wyboru, wszystkimi ofertami najmu liczącymi się do średniej (RENT-02) w promieniu maksymalnym z lokalizacją `building`/`street` (kolor wg stanu: w porównaniu / wykluczona / pasuje metrażem i pokojami / nie pasuje). Dodawanie do porównania i usuwanie z dymka oferty, wiersza tabeli i zaznaczonych hurtem (RENT-05); po zmianie odświeżone stany, mediana najmu i ROI. Bez lokalizacji przyciski nieaktywne. API: `GET /api/v1/properties/{id}/rental-map`, `POST .../rentals/link`, `DELETE .../rentals/{rental_id}`.
+Na szczegółach: mapa okolicy (WEB-14; od E1.9 zamiast samego linku do openstreetmap.org, który zostaje jako „otwórz w OSM”); przy „Oferty najmu” przycisk „Dodaj oferty najmu z mapy” — strona z mapą (Leaflet) wyśrodkowaną na mieszkaniu, okręgami 1, 2, 3 km i maksymalnym `rental_match.map_radius_m` (4000 m), warstwą komunikacji miejskiej (ÖPNVKarte) i OSM do wyboru, wszystkimi ofertami najmu liczącymi się do średniej (RENT-02) w promieniu maksymalnym z lokalizacją `building`/`street` (kolor wg stanu: w porównaniu / wykluczona / pasuje metrażem i pokojami / nie pasuje). Dodawanie do porównania i usuwanie z dymka oferty, wiersza tabeli i zaznaczonych hurtem (RENT-05); po zmianie odświeżone stany, mediana najmu i ROI. Bez lokalizacji przyciski nieaktywne. API: `GET /api/v1/properties/{id}/rental-map`, `POST .../rentals/link`, `DELETE .../rentals/{rental_id}`.
 - Akceptacja: dodanie oferty z mapy zmienia medianę najmu i ROI; oferty poza promieniem i z lokalizacją tylko do dzielnicy nie są pokazywane.
-- Etap: E1.8 · Status: done (2026-12-15; kafelki ładuje przeglądarka z internetu — decyzja 0009; oferty z lokalizacją do dzielnicy tylko policzone)
+Przyciski map (wszystkie strony) wyróżnione kolorem i ikoną mapy. Wybór punktu na mapie lub dodanie/usunięcie oferty nie przewija strony (E1.9).
+- Etap: E1.8, E1.9 (przyciski, przewijanie) · Status: done (2026-12-15; kafelki ładuje przeglądarka z internetu — decyzja 0009; oferty z lokalizacją do dzielnicy tylko policzone)
+
+### WEB-14 — Mapa okolicy
+„Pokaż na mapie” na szczegółach otwiera stronę mapy okolicy: mieszkanie, okręgi 500 m i 1 km, warstwa komunikacji miejskiej (ÖPNVKarte), punkty w promieniu `map.poi_radius_m` (1000 m) z OpenStreetMap (Overpass API, pobiera przeglądarka): przystanki (autobus, tramwaj, metro, kolej), sklepy, usługi (apteka, poczta, bank/bankomat, przychodnia/lekarz, fryzjer, gastronomia, przedszkole/szkoła, paczkomat…), z licznikami. Te same warstwy (wyłączone) na mapach najmu i próby. Link „otwórz w OSM”. API: `GET /api/v1/properties/{id}/area-map`.
+- Etap: E1.9 · Status: done (2026-12-15; bez internetu — komunikat „punkty niedostępne”; wynik Overpass w sessionStorage)
+
+### WEB-15 — Próba rabatu z mapy
+Przy sekcji „Oferty sprzedaży do rabatu” przycisk „Edytuj próbę z mapy”: mapa ofert sprzedaży (aktywne, z ceną i lokalizacją, bez udziałów) w promieniu `rental_match.map_radius_m` oraz wszystkie oferty próby; kolor wg stanu (w próbie / usunięta / ten sam rynek poza próbą / inny rynek), cena/m² w dymku i etykietach (po przybliżeniu); dodawanie do próby i usuwanie z dymka i tabeli (CALC-09) z odświeżeniem mediany i rabatu. API: `GET /api/v1/properties/{id}/sale-map` + `comparables`.
+- Akceptacja: usunięcie oferty z mapy zmienia liczebność próby; oferta innego rynku dodana z mapy jest w próbie jako ręczna.
+- Etap: E1.9 · Status: done (2026-12-15)
 
 ### WEB-13 — Wzory przy opłacalności
 Przy liczbach w sekcji „Opłacalność” i „Kredyt” w nawiasie wzór z podstawionymi wartościami (np. „57,3 m² × 1 200 zł/m² — do odświeżenia”, „cena × 2 %”, „1 − 11 336 / mediana 15 859 zł/m²”). Wzory z wejść i migawki konfiguracji zapisanych w `analysis.inputs`, więc zgadzają się z wynikiem także po zmianie konfiguracji. Także w API szczegółów (`analysis.formulas`).

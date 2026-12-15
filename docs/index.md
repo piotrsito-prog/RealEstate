@@ -51,6 +51,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.7.3 | Analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe (LLM-06, WEB-11) | **done** — [plan](plans/E1.7.3.md) |
 | E1.8 | Mapa OSM, oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski (WEB-12, WEB-13, CALC-09, DATA-09) | **done** — [plan](plans/E1.8.md) |
 | E1.8.1 | Filtr rynku (pierwotny / wtórny) na liście (WEB-02) | **done** |
+| E1.9 | Mapy okolicy (Overpass) i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi (WEB-14, WEB-15, DATA-10, DATA-11) | **done** — [plan](plans/E1.9.md) |
 | E2 | Raport e-mail, Rejestr Cen Nieruchomości | planned |
 | E3 | OLX, telefony, kandydaci do scalenia | planned |
 | E4 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
