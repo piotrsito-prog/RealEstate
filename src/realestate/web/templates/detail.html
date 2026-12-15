@@ -71,7 +71,7 @@
         <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ '' if cur is none else cur }}">
         {% endif %}
       </td>
-      <td class="muted">{{ '—' if f.source_value is none else f.source_value }}</td>
+      <td class="muted">{% if f.source_value is none %}—{% elif f.kind == 'enum' %}{{ dict(enum_options[f.name]).get(f.source_value, f.source_value) }}{% elif f.kind == 'bool' %}{{ 'tak' if f.source_value else 'nie' }}{% elif f.kind == 'float' %}{{ f.source_value|num(6 if f.name in ('lat', 'lon') else 2) }}{% else %}{{ f.source_value }}{% endif %}</td>
     </tr>
     {% endfor %}
   </table>

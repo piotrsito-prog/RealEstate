@@ -91,7 +91,7 @@
     <td class="n strong">{{ r.roi_pct|pct }}</td>
     <td class="n">{{ r.cash_on_cash_pct|pct }}</td>
     <td class="n">{{ r.discount_pct|pct }}{% if r.discount_source %}<br><small>{{ SOURCE_LABELS[r.discount_source] }}</small>{% endif %}</td>
-    <td>{{ r.first_seen_at|dt }}</td>
+    <td class="nowrap">{{ r.first_seen_at|dt }}</td>
     <td>{% with saved=false %}{% include "_status.html" %}{% endwith %}</td>
     <td>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}</span> {% endfor %}</td>
     <td><form method="post" action="/properties/{{ r.id }}/notes" hx-post="/properties/{{ r.id }}/notes"
