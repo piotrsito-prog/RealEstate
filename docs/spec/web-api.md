@@ -35,9 +35,9 @@ Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu,
 - Etap: E1.6 · Status: done (2026-12-14; kolumna/flaga „kandydat do scalenia” — E3, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
 
 ### WEB-02 — Filtry, sortowanie, zapisane kryteria
-Filtrowanie po: profilu, dzielnicy, cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
+Filtrowanie po: profilu, dzielnicy, rynku (pierwotny / wtórny — nieznany liczony jako wtórny, jak w CALC-01), ogrzewaniu (DATA-09), cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
 - Akceptacja: zapisany plik kryteriów wczytany ponownie daje tę samą listę.
-- Etap: E1.6 · Status: done (2026-12-14; filtr „profil” = bieżące kryteria profilu na wartościach efektywnych; ostatnie kryteria w `criteria/.last.yaml`; plik: `name`, `filters`, `sort`, `order`)
+- Etap: E1.6, E1.8.1 (rynek) · Status: done (2026-12-15; filtr „profil” = bieżące kryteria profilu na wartościach efektywnych; ostatnie kryteria w `criteria/.last.yaml`; plik: `name`, `filters`, `sort`, `order`)
 
 ### WEB-03 — Statusy
 Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy i ze szczegółów.

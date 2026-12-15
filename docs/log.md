@@ -7,6 +7,10 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.8.1 filtr rynku na liście (done)
+- Zgłoszenie użytkownika: filtr „Rynek — pierwotny czy wtórny” na ekranie Nieruchomości.
+- `Criteria.markets` (wielokrotny wybór, także w plikach kryteriów i API `markets=`). Nieznany rynek liczy się jako wtórny, spójnie z CALC-01 i grupami rabatu. Spec WEB-02. Testy: filtr, formularz, API.
+
 ## 2026-12-15 — E1.8 mapa, najem z mapy, wzory, próba rabatu, ogrzewanie (done)
 - Zgłoszenie użytkownika (7 punktów):
   1. mapa OSM z lokalizacją oferty;
