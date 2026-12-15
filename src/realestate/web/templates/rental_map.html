@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% set p = m.property %}
+{% block title %}Mapa najmu — {{ p.address }} — RealEstate{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<script src="/static/leaflet/leaflet.js" defer></script>
+<script src="/static/map.js" defer></script>{% endblock %}
+{% block content %}
+<p><a href="/properties/{{ p.id }}">‹ szczegóły nieruchomości</a></p>
+<h1>Oferty najmu z mapy: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+<p id="map-summary">
+  {{ p.area_m2|num }} m²{% if p.rooms %}, {{ p.rooms }} pok.{% endif %} ·
+  {% if m.analysis %}najem (mediana) <strong data-k="monthly_rent">{{ m.analysis.monthly_rent|money }}</strong> zł/mies.
+  z <span data-k="rent_sample_size">{{ m.analysis.rent_sample_size }}</span> ofert · ROI <strong data-k="roi_pct">{{ m.analysis.roi_pct|pct }}</strong>{% else %}brak analizy{% endif %}
+</p>
+<p class="legend">
+  <span class="dot st-compared"></span> w porównaniu (<span data-c="compared">{{ m.counts.compared }}</span>)
+  <span class="dot st-excluded"></span> wykluczone (<span data-c="excluded">{{ m.counts.excluded }}</span>)
+  <span class="dot st-fits"></span> pasują metrażem i pokojami (<span data-c="fits">{{ m.counts.fits }}</span>)
+  <span class="dot st-other"></span> pozostałe (<span data-c="other">{{ m.counts.other }}</span>)
+  · okręgi {% for r in m.rings_m %}{{ (r / 1000)|int }}{{ ', ' if not loop.last }}{% endfor %} km i {{ m.max_radius_m|num }} m (maks.)
+  · automatyczne dopasowanie do {{ m.match_radius_m|num }} m
+  <label class="inline"><input type="checkbox" id="only-fits" checked> tylko pasujące metrażem/pokojami</label>
+</p>
+<div id="map" class="map" aria-label="Mapa ofert najmu"></div>
+<p class="muted">Tło mapy: kafelki OpenStreetMap / ÖPNVKarte (komunikacja miejska) ładowane z internetu.
+  {% if m.district_only %}Pominięto {{ m.district_only }} ofert z lokalizacją tylko do dzielnicy.{% endif %}</p>
+<script type="application/json" id="map-data">{{ m|tojson }}</script>
+
+<form id="link-form" method="post" action="/properties/{{ p.id }}/rentals/link">
+  <button type="submit">Dodaj zaznaczone do porównania</button>
+</form>
+<table class="list" id="rental-table">
+  <thead><tr><th></th><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
+  <tbody>
+  {% for x in m.rentals %}
+  <tr data-id="{{ x.id }}" class="st-row-{{ x.state }}">
+    <td>{% if x.state != 'compared' %}<input type="checkbox" name="rental_ids" value="{{ x.id }}" form="link-form" aria-label="Zaznacz ofertę {{ x.portal_id }}">{% endif %}</td>
+    <td><a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.portal_id }} ↗</a></td>
+    <td>{{ x.street or '—' }}{% if x.district %}<br><small>{{ x.district }}</small>{% endif %}</td>
+    <td class="n">{{ x.rent|money }}</td>
+    <td class="n">{{ x.admin_fee|money }}</td>
+    <td class="n">{{ x.area_m2|num }}</td>
+    <td class="n">{{ x.rooms or '—' }}</td>
+    <td class="n">{{ x.distance_m|money }} m</td>
+    <td><span class="dot st-{{ x.state }}"></span> {{ STATE_LABELS[x.state] }}{% if x.manual %} · ręczna{% endif %}</td>
+    <td>
+      {% if x.state == 'compared' %}
+      <form method="post" action="/properties/{{ p.id }}/rentals/{{ x.id }}/unlink" class="inline"><button data-act="unlink" data-id="{{ x.id }}">Usuń z porównania</button></form>
+      {% else %}
+      <form method="post" action="/properties/{{ p.id }}/rentals/link" class="inline"><input type="hidden" name="rental_ids" value="{{ x.id }}"><button data-act="link" data-id="{{ x.id }}">Dodaj</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="10">Brak ofert najmu w promieniu {{ m.max_radius_m|num }} m.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

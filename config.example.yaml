@@ -59,6 +59,7 @@ rental_match:
   area_tolerance_pct: 20
   rooms_tolerance: 1
   min_samples: 3
+  map_radius_m: 4000 # promień mapy „Dodaj oferty najmu z mapy” (WEB-12)
 
 rental:
   inactive_after_days: 7

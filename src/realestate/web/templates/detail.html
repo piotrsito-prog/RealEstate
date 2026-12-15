@@ -16,6 +16,11 @@
     <button>Zapisz notatkę</button></form>
   <form method="post" action="/properties/{{ r.id }}/recalc" class="inline"><button>Przelicz</button></form>
   <form method="post" action="/properties/{{ r.id }}/analyze" class="inline"><button>Wymuś analizę LLM</button></form>
+  {% if loc %}
+  <a class="button" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">Pokaż na mapie OSM ↗</a>
+  {% else %}
+  <button type="button" disabled title="Uzupełnij adres lub współrzędne">Pokaż na mapie OSM</button>
+  {% endif %}
 </div>
 
 {% set fx = d.formulas %}
@@ -102,7 +107,9 @@
   </tbody>
 </table>
 
-<h2>Oferty najmu ({{ d.rentals|length }})</h2>
+<h2>Oferty najmu ({{ d.rentals|length }})
+  {% if loc %}<a class="button" href="/properties/{{ r.id }}/rentals/map">Dodaj oferty najmu z mapy</a>
+  {% else %}<button type="button" disabled title="Uzupełnij adres lub współrzędne">Dodaj oferty najmu z mapy</button>{% endif %}</h2>
 <form method="post" action="/properties/{{ r.id }}/rentals" class="criteria">
   <input name="url" type="url" placeholder="link do oferty najmu (Otodom)" required size="60">
   <button>Dodaj ofertę</button>

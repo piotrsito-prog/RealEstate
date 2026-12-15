@@ -180,6 +180,12 @@ def test_every_page_action_has_api_endpoint(client):
         ("POST", "/queue"): ("post", "/api/v1/llm-queue"),
         ("GET", "/stats/status"): ("get", "/api/v1/stats"),
         # E1.8
+        ("GET", "/properties/{property_id}/rentals/map"):
+            ("get", "/api/v1/properties/{property_id}/rental-map"),
+        ("POST", "/properties/{property_id}/rentals/link"):
+            ("post", "/api/v1/properties/{property_id}/rentals/link"),
+        ("POST", "/properties/{property_id}/rentals/{rental_id}/unlink"):
+            ("delete", "/api/v1/properties/{property_id}/rentals/{rental_id}"),
         ("POST", "/properties/{property_id}/comparables"):
             ("post", "/api/v1/properties/{property_id}/comparables"),
         ("POST", "/properties/{property_id}/comparables/{other_id}/exclude"):

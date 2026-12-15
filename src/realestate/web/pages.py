@@ -18,7 +18,7 @@ from realestate.services import criteria as crit
 from realestate.services import details, llm_queue
 from realestate.services import listing_query as lq
 from realestate.services import stats as stats_svc
-from realestate.services.properties import set_notes, set_status
+from realestate.services.properties import effective_value, set_notes, set_status
 
 from . import actions
 from .deps import get_cfg, get_session, killer, launcher
@@ -196,7 +196,16 @@ def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> 
     own = (a.total_investment - a.loan_amount) if a and a.total_investment is not None else None
     return {"d": d, "a": a, "own_funds": own, "enum_options": ENUM_OPTIONS,
             "assumption_labels": ASSUMPTION_LABELS, "market_labels": MARKET_LABELS,
-            "min_offer_samples": cfg.opportunity.min_offer_samples, **extra}  # fmt: skip
+            "min_offer_samples": cfg.opportunity.min_offer_samples,
+            "loc": _location(d.prop), **extra}  # fmt: skip
+
+
+def _location(prop: Property) -> dict[str, str] | None:
+    """Współrzędne do linków mapy (WEB-12) — efektywne, z 6 miejscami po przecinku."""
+    lat, lon = effective_value(prop, "lat"), effective_value(prop, "lon")
+    if lat is None or lon is None:
+        return None
+    return {"lat": f"{float(lat):.6f}", "lon": f"{float(lon):.6f}"}
 
 
 @router.get("/properties/{property_id}", response_class=HTMLResponse)
@@ -282,6 +291,42 @@ def ignore_page(
     if property_id is not None:
         return _to_detail(property_id, f"{what}. Przeliczono nieruchomości: {res.computed}.")
     return _back(request)
+
+
+# --- E1.8: mapa ofert najmu (WEB-12) ------------------------------------------------------
+
+
+@router.get("/properties/{property_id}/rentals/map", response_class=HTMLResponse)
+def rental_map_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep, msg: str = ""
+) -> Response:
+    prop = actions.get_property(session, property_id)
+    try:
+        data = actions.rental_map(session, cfg, prop)
+    except HTTPException as e:
+        return _to_detail(property_id, str(e.detail))
+    return _render(request, "rental_map.html", {"m": data, "msg": msg})
+
+
+@router.post("/properties/{property_id}/rentals/link")
+def link_rentals_page(
+    property_id: int, session: SessionDep, cfg: CfgDep,
+    rental_ids: Annotated[list[int], Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    actions.link_rentals(session, cfg, prop, rental_ids)
+    msg = urlencode({"msg": f"Dodano do porównania: {len(set(rental_ids))}. Przeliczono."})
+    return RedirectResponse(f"/properties/{property_id}/rentals/map?{msg}", status_code=303)
+
+
+@router.post("/properties/{property_id}/rentals/{rental_id}/unlink")
+def unlink_rental_page(
+    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep
+) -> Response:
+    prop = actions.get_property(session, property_id)
+    actions.unlink_rental(session, cfg, prop, rental_id)
+    msg = urlencode({"msg": f"Usunięto ofertę {rental_id} z porównania. Przeliczono."})
+    return RedirectResponse(f"/properties/{property_id}/rentals/map?{msg}", status_code=303)
 
 
 # --- E1.8: próba rabatu (CALC-09) ---------------------------------------------------------

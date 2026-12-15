@@ -66,6 +66,42 @@ def set_ignored(
     return recalc(session, cfg, ids, now)
 
 
+def link_rentals(
+    session: Session, cfg: AppConfig, prop: Property, rental_ids: list[int],
+    now: datetime | None = None,
+) -> RecalcResult:  # fmt: skip
+    """Dodaj oferty z bazy do porównania (np. z mapy — WEB-12): powiązanie ręczne, przelicz."""
+    plat, plon = effective_value(prop, "lat"), effective_value(prop, "lon")
+    existing = {link.rental_id: link for link in prop.rental_links}
+    for rid in dict.fromkeys(rental_ids):
+        r = session.get(Rental, rid)
+        if r is None:
+            raise RentalAdminError(f"Brak oferty najmu {rid}")
+        link = existing.get(rid)
+        if link is None:
+            link = PropertyRental(property_id=prop.id, rental_id=rid, auto=False)
+            prop.rental_links.append(link)
+        link.manual, link.excluded = True, False
+        if None not in (plat, plon, r.lat, r.lon):
+            link.distance_m = haversine_m(float(plat), float(plon), r.lat, r.lon)
+    session.commit()
+    return recalc(session, cfg, [prop.id], now, any_state=True)
+
+
+def unlink(
+    session: Session, cfg: AppConfig, prop: Property, rental_id: int, now: datetime | None = None
+) -> RecalcResult:
+    """Usuń ofertę z porównania: dodana tylko ręcznie — powiązanie usuwane; dopasowana
+    automatycznie — wykluczona (inaczej wróciłaby przy następnym dopasowaniu)."""
+    link = _link(prop, rental_id)
+    if link.manual and not link.auto:
+        prop.rental_links.remove(link)
+    else:
+        link.excluded, link.manual = True, False
+    session.commit()
+    return recalc(session, cfg, [prop.id], now, any_state=True)
+
+
 def portal_for_url(url: str) -> str:
     host = (urlsplit(url).hostname or "").lower()
     for suffix, name in PORTAL_HOSTS.items():

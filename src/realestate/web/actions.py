@@ -13,6 +13,7 @@ from realestate.db.models import JobKind, JobRun, Property
 from realestate.services import comparables as comp
 from realestate.services import edit as edit_svc
 from realestate.services import jobs
+from realestate.services import rental_map as rmap
 from realestate.services import rentals_admin as ra
 from realestate.services.recalc import recalc
 
@@ -71,6 +72,28 @@ def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Propert
     finally:
         _close(fetcher)
         _close(geocoder)
+
+
+def rental_map(session: Session, cfg: AppConfig, prop: Property) -> dict[str, Any]:
+    try:
+        return rmap.rental_map(session, cfg, prop)
+    except rmap.NoLocation as e:
+        raise HTTPException(409, str(e)) from e
+
+
+def link_rentals(session: Session, cfg: AppConfig, prop: Property, ids: list[int]):
+    try:
+        return ra.link_rentals(session, cfg, prop, ids)
+    except ra.RentalAdminError as e:
+        session.rollback()
+        raise HTTPException(404, str(e)) from e
+
+
+def unlink_rental(session: Session, cfg: AppConfig, prop: Property, rental_id: int):
+    try:
+        return ra.unlink(session, cfg, prop, rental_id)
+    except ra.RentalAdminError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 def add_comparable(request: Request, session: Session, cfg: AppConfig, prop: Property,

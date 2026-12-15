@@ -285,6 +285,39 @@ def patch_rental(
     return {"rental_id": rental_id, "ignored": body.ignored, "recalculated": res.computed}
 
 
+class RentalIds(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rental_ids: list[int] = Field(min_length=1)
+
+
+@router.get("/properties/{property_id}/rental-map",
+            summary="Oferty najmu na mapie wokół nieruchomości (WEB-12)")  # fmt: skip
+def get_rental_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    prop = actions.get_property(session, property_id)
+    return actions.rental_map(session, cfg, prop)
+
+
+@router.post("/properties/{property_id}/rentals/link",
+             summary="Dodaj oferty najmu z bazy do porównania (WEB-12, RENT-05)")  # fmt: skip
+def link_rentals(
+    property_id: int, body: RentalIds, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    prop = actions.get_property(session, property_id)
+    actions.link_rentals(session, cfg, prop, body.rental_ids)
+    return actions.rental_map(session, cfg, prop)
+
+
+@router.delete("/properties/{property_id}/rentals/{rental_id}",
+               summary="Usuń ofertę najmu z porównania (WEB-12, RENT-05)")  # fmt: skip
+def unlink_rental(
+    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    prop = actions.get_property(session, property_id)
+    actions.unlink_rental(session, cfg, prop, rental_id)
+    return actions.rental_map(session, cfg, prop)
+
+
 class ComparableRef(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

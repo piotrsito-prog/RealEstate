@@ -234,3 +234,49 @@ def test_formulas_on_detail_page_and_api(client, prop):
     assert 'class="formula">(50' in html and "mediana z 4 ofert najmu" in html
     a = client.get(f"/api/v1/properties/{prop.id}").json()["analysis"]
     assert a["formulas"]["pcc_cost"].startswith("cena")
+
+
+# --- E1.8: mapa (WEB-12) -------------------------------------------------------------------
+
+
+def test_osm_link_and_map_page(client, session, cfg, prop):
+    html = client.get(f"/properties/{prop.id}").text
+    assert "https://www.openstreetmap.org/?mlat=52.200000&amp;mlon=21.000000#map=17/" in html
+    assert f'href="/properties/{prop.id}/rentals/map"' in html
+    page = client.get(f"/properties/{prop.id}/rentals/map")
+    assert page.status_code == 200
+    assert "/static/leaflet/leaflet.js" in page.text and 'id="map-data"' in page.text
+    assert "tile.memomaps.de" not in page.text  # adresy kafelków w map.js
+    assert client.get("/static/map.js").status_code == 200
+    assert client.get("/static/leaflet/images/marker-icon.png").status_code == 200
+
+
+def test_map_api_link_unlink(client, session, cfg, prop):
+    far = make_rental(session, 50, dist=2500, rent=5000)
+    session.commit()
+    m = client.get(f"/api/v1/properties/{prop.id}/rental-map").json()
+    st = {x["id"]: x["state"] for x in m["rentals"]}
+    assert st[far.id] == "fits"
+    m = client.post(f"/api/v1/properties/{prop.id}/rentals/link",
+                    json={"rental_ids": [far.id]}).json()  # fmt: skip
+    assert {x["id"]: x["state"] for x in m["rentals"]}[far.id] == "compared"
+    assert m["analysis"]["rent_sample_size"] == 5
+    m = client.delete(f"/api/v1/properties/{prop.id}/rentals/{far.id}").json()
+    assert {x["id"]: x["state"] for x in m["rentals"]}[far.id] == "fits"
+    r = client.post(f"/properties/{prop.id}/rentals/link", data={"rental_ids": [str(far.id)]},
+                    follow_redirects=False)  # fmt: skip
+    assert r.status_code == 303 and "/rentals/map?msg=" in r.headers["location"]
+    r = client.post(f"/properties/{prop.id}/rentals/{far.id}/unlink", follow_redirects=False)
+    assert r.status_code == 303
+    assert client.post(f"/api/v1/properties/{prop.id}/rentals/link",
+                       json={"rental_ids": [9999]}).status_code == 404  # fmt: skip
+
+
+def test_map_without_location(client, session, cfg):
+    p = sale(session, 77, lat=None, lon=None)
+    session.commit()
+    html = client.get(f"/properties/{p.id}").text
+    assert "Pokaż na mapie OSM</button>" in html
+    r = client.get(f"/properties/{p.id}/rentals/map", follow_redirects=False)
+    assert r.status_code == 303
+    assert client.get(f"/api/v1/properties/{p.id}/rental-map").status_code == 409

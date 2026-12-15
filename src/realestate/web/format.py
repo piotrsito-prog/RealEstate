@@ -24,6 +24,8 @@ FLAG_LABELS = {
 STATUS_LABELS = {"new": "nowa", "watched": "obserwowana", "contact": "kontakt",
                  "rejected": "odrzucona"}  # fmt: skip
 SOURCE_LABELS = {"offers": "oferty", "rcn": "RCN"}
+RENTAL_STATE_LABELS = {"compared": "w porównaniu", "excluded": "wykluczona",
+                       "fits": "pasuje", "other": "nie pasuje"}  # fmt: skip  # WEB-12
 
 
 def dt(v: datetime | None) -> str:

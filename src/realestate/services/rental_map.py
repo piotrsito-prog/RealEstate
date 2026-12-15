@@ -1,0 +1,107 @@
+"""Mapa ofert najmu wokół nieruchomości (WEB-12).
+
+Oferty liczące się do średniej (RENT-02) w promieniu `rental_match.map_radius_m` z
+lokalizacją `building`/`street`; oferty zlokalizowane tylko do dzielnicy są pominięte
+(ich pinezka to środek dzielnicy) i tylko policzone. Stan oferty względem nieruchomości:
+`compared` (w porównaniu), `excluded` (wykluczona), `fits` (pasuje metrażem i pokojami,
+poza porównaniem), `other` (nie pasuje).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from realestate.config import AppConfig
+from realestate.db.base import utcnow
+from realestate.db.models import Analysis, Property, Rental
+from realestate.geo import haversine_m
+from realestate.geo.distance import bbox
+
+from .matching import MATCHABLE_PRECISION, fits
+from .properties import effective_value
+from .scan import rentals_for_average
+
+RINGS_M = (1000, 2000, 3000)
+STATE_ORDER = {"compared": 0, "excluded": 1, "fits": 2, "other": 3}
+
+
+class NoLocation(ValueError):
+    pass
+
+
+def _plain(v: Any) -> Any:
+    return getattr(v, "value", v)
+
+
+def rental_map(
+    session: Session, cfg: AppConfig, prop: Property, now: datetime | None = None
+) -> dict[str, Any]:
+    now = now or utcnow()
+    lat, lon = effective_value(prop, "lat"), effective_value(prop, "lon")
+    if lat is None or lon is None:
+        raise NoLocation("Nieruchomość nie ma lokalizacji — uzupełnij adres lub współrzędne")
+    lat, lon = float(lat), float(lon)
+    radius = cfg.rental_match.map_radius_m
+    area, rooms = effective_value(prop, "area_m2"), effective_value(prop, "rooms")
+    links = {link.rental_id: link for link in prop.rental_links}
+    lat0, lat1, lon0, lon1 = bbox(lat, lon, radius)
+    q = select(Rental).where(
+        rentals_for_average(cfg, now),
+        Rental.lat.between(lat0, lat1),
+        Rental.lon.between(lon0, lon1),
+    )
+    rentals, district_only = [], 0
+    for r in session.scalars(q):
+        d = haversine_m(lat, lon, r.lat, r.lon)
+        if d > radius:
+            continue
+        if r.geo_precision not in MATCHABLE_PRECISION:
+            district_only += 1
+            continue
+        link = links.get(r.id)
+        ok = fits(cfg, area, rooms, r)
+        if link is not None and link.excluded:
+            state = "excluded"
+        elif link is not None:
+            state = "compared"
+        else:
+            state = "fits" if ok else "other"
+        rentals.append({
+            "id": r.id, "portal_id": r.portal_id, "url": r.url, "title": r.title,
+            "street": " ".join(x for x in (r.street, r.building_no) if x) or None,
+            "district": r.district, "rent": r.rent, "admin_fee": r.admin_fee,
+            "area_m2": r.area_m2, "rooms": r.rooms, "lat": r.lat, "lon": r.lon,
+            "distance_m": round(d), "precision": _plain(r.geo_precision), "active": r.active,
+            "state": state, "fits": ok, "manual": bool(link and link.manual),
+        })  # fmt: skip
+    rentals.sort(key=lambda x: (STATE_ORDER[x["state"]], x["distance_m"]))
+    a = session.scalar(
+        select(Analysis).where(Analysis.property_id == prop.id).order_by(Analysis.id.desc())
+    )
+    street, no = effective_value(prop, "street"), effective_value(prop, "building_no")
+    return {
+        "property": {
+            "id": prop.id, "lat": lat, "lon": lon, "area_m2": area, "rooms": rooms,
+            "address": " ".join(x for x in (street, no) if x) or (prop.title or f"#{prop.id}"),
+            "district": effective_value(prop, "district"),
+            "precision": _plain(prop.geo_precision) if prop.geo_precision else None,
+        },
+        "rings_m": [x for x in RINGS_M if x < radius],
+        "max_radius_m": radius,
+        "match_radius_m": cfg.rental_match.radius_m,
+        "rentals": rentals,
+        "district_only": district_only,
+        "counts": {s: sum(1 for x in rentals if x["state"] == s) for s in STATE_ORDER},
+        "analysis": None
+        if a is None
+        else {
+            "monthly_rent": a.monthly_rent,
+            "rent_sample_size": a.rent_sample_size,
+            "roi_pct": a.roi_pct,
+            "low_data": a.low_data,
+        },
+    }  # fmt: skip
