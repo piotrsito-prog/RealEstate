@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RealEstate{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/properties">RealEstate</a>
+    <nav>
+      <a href="/properties">Nieruchomości</a>
+      {% block nav %}{% endblock %}
+      <a href="/docs">API</a>
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>v{{ version }} · dane lokalne, bez logowania</footer>
+</body>
+</html>

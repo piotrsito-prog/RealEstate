@@ -1,0 +1,10 @@
+<form class="status-form" method="post" action="/properties/{{ r.id }}/status"
+      hx-post="/properties/{{ r.id }}/status" hx-trigger="change" hx-swap="outerHTML">
+  <select name="status" aria-label="Status">
+    {% for s, label in STATUS_LABELS.items() %}
+    <option value="{{ s }}" {% if r.status == s %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit">Zapisz</button></noscript>
+  {% if saved %}<span class="ok">✓</span>{% endif %}
+</form>
