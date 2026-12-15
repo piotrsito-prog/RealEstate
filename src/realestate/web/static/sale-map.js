@@ -15,6 +15,12 @@
   var ctx = M.create(data, { poiStatus: document.getElementById("poi-status") });
   var map = ctx.map;
   var markers = L.layerGroup().addTo(map);
+  // stałe etykiety cen tylko po przybliżeniu — przy całej próbie nachodzą na siebie
+  var LABEL_ZOOM = 15, labelsOn = map.getZoom() >= LABEL_ZOOM;
+  map.on("zoomend", function () {
+    var on = map.getZoom() >= LABEL_ZOOM;
+    if (on !== labelsOn) { labelsOn = on; renderMarkers(); }
+  });
 
   function k(v) { return v === null || v === undefined ? "—" : (v / 1000).toFixed(1).replace(".", ","); }
 
@@ -57,7 +63,8 @@
         fillColor: COLORS[x.state], fillOpacity: 0.9,
       });
       m.bindTooltip(k(x.price_m2) + " tys.", {
-        permanent: x.state === "sample", direction: "top", className: "price-tip", offset: [0, -4],
+        permanent: x.state === "sample" && map.getZoom() >= LABEL_ZOOM, direction: "top",
+        className: "price-tip", offset: [0, -4],
       });
       m.bindPopup(function () { return popup(x); });
       m.on("click", function () { highlight(x.id); });

@@ -278,7 +278,7 @@ def test_map_without_location(client, session, cfg):
     html = client.get(f"/properties/{p.id}").text
     assert (
         "Pokaż na mapie (komunikacja, sklepy, usługi)</button>" in html
-        and 'button" class="map" disabled' in html
+        and 'button" class="btn-map" disabled' in html
     )
     r = client.get(f"/properties/{p.id}/rentals/map", follow_redirects=False)
     assert r.status_code == 303
@@ -332,7 +332,7 @@ def test_map_buttons_and_rentals_link(client, prop):
     html = client.get(f"/properties/{prop.id}").text
     for href in ("map", "rentals/map", "comparables/map"):
         assert (
-            f'<a class="button map" href="/properties/{prop.id}/{href}"><svg class="map-icon"'
+            f'<a class="button btn-map" href="/properties/{prop.id}/{href}"><svg class="map-icon"'
             in html
         )
     assert 'id="rentals"' in html and 'mediana z <a href="#rentals">4 ofert najmu</a>' in html

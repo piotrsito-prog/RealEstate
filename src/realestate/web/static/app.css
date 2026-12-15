@@ -75,7 +75,7 @@ input[type=checkbox] { accent-color:var(--accent); }
 .formula { color:var(--muted); font-size:.85em; margin-left:.25em; }
 
 /* E1.8: mapa ofert najmu (WEB-12); kafelki zostają jasne */
-.map { height:65vh; min-height:420px; border:1px solid var(--line); border-radius:6px; margin:.5em 0; }
+div.map { height:65vh; min-height:420px; border:1px solid var(--line); border-radius:6px; margin:.5em 0; }
 .dot { display:inline-block; width:.8em; height:.8em; border-radius:50%; vertical-align:middle; border:1px solid #0d1117; }
 .st-compared { background:#3fb950; } .st-excluded { background:#f85149; }
 .st-fits { background:#58a6ff; } .st-other { background:#8b949e; }
@@ -91,9 +91,9 @@ h2 a.button, h2 button { vertical-align:middle; margin-left:.5em; }
 .flag-share { background:#5a3a00; color:#ffd58a; } .flag-auction { background:#5c1f4a; color:#ffb3e6; }
 
 /* E1.9: przyciski map — wyróżniony kolor i ikona (WEB-12) */
-a.button.map, button.map { background:#1f6f6b; color:#fff; border-color:#2a9d94; font-weight:600; }
-a.button.map:hover { background:#25867f; border-color:#5cd6cb; }
-button.map:disabled { background:var(--surface2); color:var(--muted); border-color:var(--line); font-weight:normal; }
+a.button.btn-map, button.btn-map { background:#1f6f6b; color:#fff; border-color:#2a9d94; font-weight:600; }
+a.button.btn-map:hover { background:#25867f; border-color:#5cd6cb; }
+button.btn-map:disabled { background:var(--surface2); color:var(--muted); border-color:var(--line); font-weight:normal; }
 .map-icon { vertical-align:-3px; margin-right:.15em; }
 .small-link { font-size:12px; margin-left:.3em; }
 table.kv.edit td.current { min-width:9em; }
