@@ -22,6 +22,7 @@ from realestate.db.models import (
     AnalysisState,
     Heating,
     Listing,
+    Market,
     Property,
     PropertyStatus,
 )
@@ -45,7 +46,7 @@ SORT_KEYS: tuple[str, ...] = SortKey.__args__  # type: ignore[attr-defined]
 DEFAULT_STATUSES = [PropertyStatus.NEW, PropertyStatus.WATCHED, PropertyStatus.CONTACT]
 
 
-LIST_FIELDS = ("districts", "heating", "statuses", "flags")  # pola wielokrotnego wyboru
+LIST_FIELDS = ("districts", "markets", "heating", "statuses", "flags")  # pola wielokrotnego wyboru
 
 
 class Criteria(BaseModel):
@@ -55,6 +56,7 @@ class Criteria(BaseModel):
 
     profile: str | None = None
     districts: list[str] = Field(default_factory=list)
+    markets: list[Market] = Field(default_factory=list)  # nieznany rynek = wtórny (CALC-01)
     heating: list[Heating] = Field(default_factory=list)  # DATA-09
     price_min: float | None = None
     price_max: float | None = None
@@ -303,6 +305,8 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
     if c.districts and (
         r.district is None or fold(r.district) not in {fold(d) for d in c.districts}
     ):
+        return False
+    if c.markets and (r.market or Market.SECONDARY.value) not in {m.value for m in c.markets}:
         return False
     if c.heating and r.heating not in {h.value for h in c.heating}:
         return False

@@ -49,6 +49,7 @@ ASSUMPTION_LABELS = {
 }
 
 
+MARKET_FILTER_LABELS = {"primary": "pierwotny", "secondary": "wtórny (lub nieznany)"}
 FLASH = "flash"  # jednorazowy komunikat dla listy (parametry listy to wyłącznie kryteria)
 
 
@@ -95,7 +96,8 @@ def list_page(
         "c": criteria, "page": page, "columns": COLUMNS, "error": error,
         "profiles": [p.name for p in cfg.search_profiles],
         "districts": lq.districts(session), "statuses": [s.value for s in PropertyStatus],
-        "flags": lq.FLAGS, "heating_labels": HEATING_LABELS, "saved": crit.list_names(cfg),
+        "flags": lq.FLAGS, "heating_labels": HEATING_LABELS,
+        "market_labels": MARKET_FILTER_LABELS, "saved": crit.list_names(cfg),
         "flash": flash,
         "queued": llm_queue.queued_count(session),
     })  # fmt: skip

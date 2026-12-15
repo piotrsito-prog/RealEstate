@@ -194,3 +194,23 @@ def test_market_unknown_row(session, cfg):
     session.commit()
     [row] = load_rows(session, cfg, NOW, ids=[p.id])
     assert row.roi_pct is None and "no_location" not in row.flags
+
+
+def test_market_filter_unknown_is_secondary(session, cfg):
+    """WEB-02: filtr rynku; nieznany rynek liczony jako wtórny (jak w CALC-01)."""
+    from realestate.db.models import Market
+    from realestate.services.listing_query import Criteria, query
+
+    from .test_recalc import sale
+
+    prim = sale(session, 1, market=Market.PRIMARY)
+    sec = sale(session, 2, market=Market.SECONDARY)
+    unknown = sale(session, 3, market=None)
+    session.commit()
+
+    def ids(**kw):
+        return {r.id for r in query(session, cfg, Criteria(statuses=[], **kw)).rows}
+
+    assert ids(markets=["primary"]) == {prim.id}
+    assert ids(markets=["secondary"]) == {sec.id, unknown.id}
+    assert ids(markets=["primary", "secondary"]) == ids() == {prim.id, sec.id, unknown.id}

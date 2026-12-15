@@ -200,3 +200,11 @@ def test_every_page_action_has_api_endpoint(client):
     paths = client.get("/openapi.json").json()["paths"]
     for method, path in page_to_api.values():
         assert method in paths[path], (method, path)
+
+
+def test_market_filter_in_form_and_api(client):
+    html = client.get("/properties?markets=primary&statuses=new").text
+    assert 'name="markets"' in html and '<option value="primary" selected>' in html
+    r = client.get("/api/v1/properties", params={"markets": ["primary"]})
+    assert r.status_code == 200
+    assert client.get("/api/v1/properties", params={"markets": "x"}).status_code == 422
