@@ -7,6 +7,33 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.8 mapa, najem z mapy, wzory, próba rabatu, ogrzewanie (done)
+- Zgłoszenie użytkownika (7 punktów):
+  1. mapa OSM z lokalizacją oferty;
+  2. „Dodaj oferty najmu z mapy”: okręgi 1/2/3 km, komunikacja miejska, oferty w promieniu do 4 km, dodawanie do porównania;
+  3. wzory przy opłacalności;
+  4. lista ofert próby rabatu z dodawaniem i usuwaniem;
+  5. liczba ofert przy rabacie jako link do tej listy;
+  6. pole „Ogrzewanie” (portal + LLM);
+  7. rynek pierwotny → stan deweloperski.
+- Zrealizowano plan [E1.8](plans/E1.8.md); 382 testy.
+- Nowe wymagania: WEB-12, WEB-13, CALC-09, DATA-09.
+- Zmienione wymagania:
+  - CALC-01 — kolejność ustalania stanu, rynek pierwotny → deweloperski;
+  - CALC-06 — próba bez samej nieruchomości;
+  - LLM-02 — `heating`, `null` nie kasuje stanu z portalu;
+  - SCAN-05 — ogrzewanie, `construction_status`;
+  - RENT-05 — z mapy;
+  - DATA-08 — migracje w transakcji;
+  - CLI-01 — `db refresh-details`;
+  - `config.md` — `rental_match.map_radius_m`.
+- Migracja `0009`: `property.heating`, tabela `property_comparable`.
+- Na kopii bazy użytkownika migracja wywracała się na kluczach obcych i zostawiała bazę w połowie. `migrations/env.py`: transakcja z jawnym `BEGIN`, `foreign_keys=OFF` na czas migracji. Dwa testy regresji.
+- Decyzja [0009](decisions/0009-kafelki-mapy-z-internetu.md): Leaflet w repo, kafelki ÖPNVKarte i OSM ładuje przeglądarka.
+- Wiki: `architecture.md`, `tech-stack.md` (Leaflet 1.9.4, serwery kafelków), `otodom.md` (`heating`, `construction_status` — rozkład w 330 migawkach), `dev-environment.md` (migracje na prawdziwej bazie, CRLF z `write_text`).
+- Źródło: [e18-check-2026-12-15.md](sources/e18-check-2026-12-15.md).
+- Uwaga: identyfikator DATA-07 był już zajęty (kandydaci do scalenia), więc ogrzewanie ma DATA-09. Plan i kod zostały poprawione przed scaleniem.
+
 ## 2026-12-15 — E1.7.3 analiza LLM dla wybranych ofert (done)
 - Zgłoszenie użytkownika („racjonalizacja”): nie analizować wszystkich ofert przez LLM — zaznaczanie ofert (pojedynczo, strona, wszystkie wyniki), bez ponownej analizy przeanalizowanych (z opcją), w zadaniach od najnowszych z filtrem „od” z dokładnością do godziny (domyślnie teraz − 1 dzień).
 - Odpowiedzi: zaznaczanie = kolejka; automat = kolejka + 24 h; data = publikacja na portalu; scalanie po zakończeniu skanu użytkownika.

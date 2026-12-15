@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from realestate.config import SearchProfile
-from realestate.db.models import Market
+from realestate.db.models import Heating, Market, Renovation
 
 
 class ParseError(Exception):
@@ -61,6 +61,8 @@ class ListingDetail:
     market: Market | None = None
     admin_fee: float | None = None
     build_year: int | None = None
+    heating: Heating | None = None
+    renovation: Renovation | None = None  # ze stanu wykończenia portalu (gdy jednoznaczny)
     lat: float | None = None
     lon: float | None = None
     map_radius_m: float | None = None
@@ -96,6 +98,10 @@ class Portal(Protocol):
     def parse_search(self, html: str) -> SearchPage: ...
 
     def parse_detail(self, html: str) -> ListingDetail: ...
+
+    def parse_raw(self, raw: dict[str, Any]) -> ListingDetail:
+        """Surowe dane z migawki (`ListingDetail.raw`) → dane ogłoszenia."""
+        ...
 
 
 _REGISTRY: dict[str, Portal] = {}

@@ -48,6 +48,16 @@ class Renovation(enum.StrEnum):
     DEVELOPER = "developer"
 
 
+class Heating(enum.StrEnum):
+    URBAN = "urban"  # miejskie
+    GAS = "gas"
+    ELECTRIC = "electric"
+    BOILER_ROOM = "boiler_room"  # kotłownia
+    TILED_STOVE = "tiled_stove"  # piece kaflowe
+    HEAT_PUMP = "heat_pump"
+    OTHER = "other"
+
+
 class PropertyStatus(enum.StrEnum):
     NEW = "new"
     WATCHED = "watched"
@@ -118,6 +128,7 @@ class Property(Base):
     market: Mapped[Market | None] = mapped_column(_enum(Market, "market"))
     renovation: Mapped[Renovation | None] = mapped_column(_enum(Renovation, "renovation"))
     furnished: Mapped[bool | None] = mapped_column(Boolean)
+    heating: Mapped[Heating | None] = mapped_column(_enum(Heating, "heating"))
     broker: Mapped[bool | None] = mapped_column(Boolean)
     broker_fee_pct: Mapped[float | None] = mapped_column(Float)
     monthly_admin_fee: Mapped[float | None] = mapped_column(Float)
@@ -148,6 +159,11 @@ class Property(Base):
     )
     analyses: Mapped[list[Analysis]] = relationship(
         back_populates="property", cascade="all, delete-orphan"
+    )
+    comparables: Mapped[list[PropertyComparable]] = relationship(
+        back_populates="property",
+        cascade="all, delete-orphan",
+        foreign_keys="PropertyComparable.property_id",
     )
 
 
@@ -281,6 +297,27 @@ class PropertyRental(Base):
 
     property: Mapped[Property] = relationship(back_populates="rental_links")
     rental: Mapped[Rental] = relationship(back_populates="property_links")
+
+
+class PropertyComparable(Base):
+    """Ręczna zmiana próby ofert sprzedaży do rabatu (CALC-09).
+
+    Próba automatyczna (grupa dzielnica + rynek) nie jest zapisywana; tu tylko oferty dodane
+    ręcznie (`manual`) i usunięte z próby (`excluded`).
+    """
+
+    __tablename__ = "property_comparable"
+
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), primary_key=True)
+    other_property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), primary_key=True)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+    excluded: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    property: Mapped[Property] = relationship(
+        back_populates="comparables", foreign_keys=[property_id]
+    )
+    other: Mapped[Property] = relationship(foreign_keys=[other_property_id])
 
 
 class Analysis(Base):

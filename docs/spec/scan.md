@@ -2,7 +2,7 @@
 type: spec
 title: Skanowanie portali
 area: SCAN
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Skanowanie portali
@@ -30,9 +30,10 @@ Ogłoszenie identyfikowane jest przez (`portal`, `portal_id`). Nowe → tworzy `
 - Etap: E1.2 · Status: done (2026-12-14)
 
 ### SCAN-05 — Szczegóły ogłoszenia
-Dla nowych nieruchomości skaner otwiera ogłoszenie i uzupełnia brakujące dane podstawowe (piętro, liczba pokoi, liczba pięter, rynek, czynsz, rok budowy, współrzędne z portalu) oraz pobiera pełny opis do analizy LLM. Dane kontaktowe dostępne w danych strony (biuro, agent, czy firma) są zapisywane w `listing`. Surowe dane ogłoszenia (JSON) trafiają do `paths.snapshot_dir`. Kolejka: ogłoszenia z `details_fetched_at IS NULL`, najnowsze najpierw, maks. `scan.max_details_per_run` na przebieg; reszta czeka na kolejny przebieg. Ogłoszenie usunięte (404) → nieaktywne, bez ponowień. Nadpisania ręczne nie są zmieniane (DATA-02).
+Dla nowych nieruchomości skaner otwiera ogłoszenie i uzupełnia brakujące dane podstawowe (piętro, liczba pokoi, liczba pięter, rynek, czynsz, rok budowy, ogrzewanie, współrzędne z portalu; stan wykończenia `construction_status`: `to_completion` → `developer`, `ready_to_use` → `ready`, `to_renovation` → rozstrzyga LLM — zapisywany przed analizą LLM albo gdy pole puste) oraz pobiera pełny opis do analizy LLM. Dane kontaktowe dostępne w danych strony (biuro, agent, czy firma) są zapisywane w `listing`. Surowe dane ogłoszenia (JSON) trafiają do `paths.snapshot_dir`. Kolejka: ogłoszenia z `details_fetched_at IS NULL`, najnowsze najpierw, maks. `scan.max_details_per_run` na przebieg; reszta czeka na kolejny przebieg. Ogłoszenie usunięte (404) → nieaktywne, bez ponowień. Nadpisania ręczne nie są zmieniane (DATA-02).
+Dla danych zebranych wcześniej: `db refresh-details` uzupełnia puste ogrzewanie i stan z migawek, bez sieci.
 - Akceptacja: test na zapisanej stronie ogłoszenia.
-- Etap: E1.2 · Status: done (2026-12-14)
+- Etap: E1.2, E1.8 (ogrzewanie, stan wykończenia) · Status: done (2026-12-15)
 
 ### SCAN-06 — Telefony
 Dla **nowych ogłoszeń sprzedaży**, które przeszły kryteria profilu, skaner pobiera numer telefonu (osobne zapytanie „pokaż numer”), z opóźnieniem jak inne zapytania. Wyłącznik `scan.fetch_phones`. Dla ofert najmu telefony nie są pobierane. Telefon można też wpisać ręcznie.

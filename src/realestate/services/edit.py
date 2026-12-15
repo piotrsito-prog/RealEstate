@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.base import utcnow
-from realestate.db.models import Market, Property, Renovation
+from realestate.db.models import Heating, Market, Property, Renovation
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 
 from .analyze import geocode_property
@@ -29,6 +29,7 @@ FIELD_TYPES: dict[str, Any] = {
     "title": str, "street": str, "building_no": str, "district": str, "city": str,
     "lat": float, "lon": float, "area_m2": float, "rooms": int, "floor": int,
     "floors_total": int, "market": Market, "renovation": Renovation, "furnished": bool,
+    "heating": Heating,
     "broker": bool, "broker_fee_pct": float, "monthly_admin_fee": float, "key_money": float,
     "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
 }  # fmt: skip

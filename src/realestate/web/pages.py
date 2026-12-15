@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.models import JobRun, JobState, Property, PropertyStatus
+from realestate.labels import HEATING_LABELS, MARKET_LABELS, RENOVATION_LABELS
 from realestate.services import criteria as crit
 from realestate.services import details, llm_queue
 from realestate.services import listing_query as lq
 from realestate.services import stats as stats_svc
-from realestate.services.properties import set_notes, set_status
+from realestate.services.properties import effective_value, set_notes, set_status
 
 from . import actions
 from .deps import get_cfg, get_session, killer, launcher
@@ -39,6 +40,7 @@ COLUMNS = [  # (klucz sortowania, nagłówek)
 
 ASSUMPTION_LABELS = {
     "renovation_unknown_partial": "stan remontu nieznany — przyjęto częściowy",
+    "renovation_unknown_developer": "stan nieznany, rynek pierwotny — przyjęto deweloperski",
     "furnished_unknown_unfurnished": "umeblowanie nieznane — przyjęto brak mebli",
     "market_unknown_secondary": "rynek nieznany — przyjęto wtórny (PCC)",
     "broker_unknown_default_fee": "pośrednik nieznany — przyjęto prowizję domyślną",
@@ -93,7 +95,8 @@ def list_page(
         "c": criteria, "page": page, "columns": COLUMNS, "error": error,
         "profiles": [p.name for p in cfg.search_profiles],
         "districts": lq.districts(session), "statuses": [s.value for s in PropertyStatus],
-        "flags": lq.FLAGS, "saved": crit.list_names(cfg), "flash": flash,
+        "flags": lq.FLAGS, "heating_labels": HEATING_LABELS, "saved": crit.list_names(cfg),
+        "flash": flash,
         "queued": llm_queue.queued_count(session),
     })  # fmt: skip
     if flash:
@@ -140,7 +143,7 @@ def change_notes(
 def save_criteria(
     cfg: CfgDep, name: Annotated[str, Form()], query: Annotated[str, Form()] = ""
 ) -> Response:
-    params = {k: v if len(v) > 1 or k in ("districts", "statuses", "flags") else v[0]
+    params = {k: v if len(v) > 1 or k in lq.LIST_FIELDS else v[0]
               for k, v in parse_qs(query, keep_blank_values=True).items()}  # fmt: skip
     try:
         c = lq.Criteria.model_validate(params)
@@ -173,9 +176,9 @@ def delete_criteria(request: Request, cfg: CfgDep, name: str) -> Response:
 # --- E1.7: szczegóły, edycja, najem, przeliczanie, zadania ----------------------------------
 
 ENUM_OPTIONS = {
-    "renovation": [("full", "do remontu"), ("partial", "do odświeżenia"),
-                   ("ready", "do zamieszkania"), ("developer", "stan deweloperski")],
-    "market": [("secondary", "wtórny"), ("primary", "pierwotny")],
+    "renovation": list(RENOVATION_LABELS.items()),
+    "market": list(MARKET_LABELS.items()),
+    "heating": list(HEATING_LABELS.items()),
     "bool": [("true", "tak"), ("false", "nie")],
 }  # fmt: skip
 JOB_BUTTONS = [
@@ -192,7 +195,17 @@ def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> 
     a = d.analysis
     own = (a.total_investment - a.loan_amount) if a and a.total_investment is not None else None
     return {"d": d, "a": a, "own_funds": own, "enum_options": ENUM_OPTIONS,
-            "assumption_labels": ASSUMPTION_LABELS, **extra}  # fmt: skip
+            "assumption_labels": ASSUMPTION_LABELS, "market_labels": MARKET_LABELS,
+            "min_offer_samples": cfg.opportunity.min_offer_samples,
+            "loc": _location(d.prop), **extra}  # fmt: skip
+
+
+def _location(prop: Property) -> dict[str, str] | None:
+    """Współrzędne do linków mapy (WEB-12) — efektywne, z 6 miejscami po przecinku."""
+    lat, lon = effective_value(prop, "lat"), effective_value(prop, "lon")
+    if lat is None or lon is None:
+        return None
+    return {"lat": f"{float(lat):.6f}", "lon": f"{float(lon):.6f}"}
 
 
 @router.get("/properties/{property_id}", response_class=HTMLResponse)
@@ -202,8 +215,9 @@ def detail_page(
     return _render(request, "detail.html", _detail_ctx(session, cfg, property_id, msg=msg))
 
 
-def _to_detail(property_id: int, msg: str) -> RedirectResponse:
-    return RedirectResponse(f"/properties/{property_id}?{urlencode({'msg': msg})}", status_code=303)
+def _to_detail(property_id: int, msg: str, anchor: str = "") -> RedirectResponse:
+    url = f"/properties/{property_id}?{urlencode({'msg': msg})}"
+    return RedirectResponse(url + (f"#{anchor}" if anchor else ""), status_code=303)
 
 
 @router.post("/properties/{property_id}/edit", response_class=HTMLResponse)
@@ -277,6 +291,79 @@ def ignore_page(
     if property_id is not None:
         return _to_detail(property_id, f"{what}. Przeliczono nieruchomości: {res.computed}.")
     return _back(request)
+
+
+# --- E1.8: mapa ofert najmu (WEB-12) ------------------------------------------------------
+
+
+@router.get("/properties/{property_id}/rentals/map", response_class=HTMLResponse)
+def rental_map_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep, msg: str = ""
+) -> Response:
+    prop = actions.get_property(session, property_id)
+    try:
+        data = actions.rental_map(session, cfg, prop)
+    except HTTPException as e:
+        return _to_detail(property_id, str(e.detail))
+    return _render(request, "rental_map.html", {"m": data, "msg": msg})
+
+
+@router.post("/properties/{property_id}/rentals/link")
+def link_rentals_page(
+    property_id: int, session: SessionDep, cfg: CfgDep,
+    rental_ids: Annotated[list[int], Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    actions.link_rentals(session, cfg, prop, rental_ids)
+    msg = urlencode({"msg": f"Dodano do porównania: {len(set(rental_ids))}. Przeliczono."})
+    return RedirectResponse(f"/properties/{property_id}/rentals/map?{msg}", status_code=303)
+
+
+@router.post("/properties/{property_id}/rentals/{rental_id}/unlink")
+def unlink_rental_page(
+    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep
+) -> Response:
+    prop = actions.get_property(session, property_id)
+    actions.unlink_rental(session, cfg, prop, rental_id)
+    msg = urlencode({"msg": f"Usunięto ofertę {rental_id} z porównania. Przeliczono."})
+    return RedirectResponse(f"/properties/{property_id}/rentals/map?{msg}", status_code=303)
+
+
+# --- E1.8: próba rabatu (CALC-09) ---------------------------------------------------------
+
+
+@router.post("/properties/{property_id}/comparables", response_class=HTMLResponse)
+def add_comparable_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep,
+    ref: Annotated[str, Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    try:
+        other = actions.add_comparable(request, session, cfg, prop, ref)
+    except HTTPException as e:
+        return _to_detail(property_id, f"Nie dodano oferty: {e.detail}", "comparables")
+    return _to_detail(property_id, f"Dodano ofertę #{other.id} do próby rabatu. Przeliczono.",
+                      "comparables")  # fmt: skip
+
+
+@router.post("/properties/{property_id}/comparables/{other_id}/exclude")
+def exclude_comparable_page(
+    property_id: int, other_id: int, session: SessionDep, cfg: CfgDep,
+    excluded: Annotated[bool, Form()],
+) -> Response:  # fmt: skip
+    prop = actions.get_property(session, property_id)
+    actions.set_comparable_excluded(session, cfg, prop, other_id, excluded)
+    what = "Usunięto z próby" if excluded else "Przywrócono do próby"
+    return _to_detail(property_id, f"{what} ofertę #{other_id}. Przeliczono.", "comparables")
+
+
+@router.post("/properties/{property_id}/comparables/{other_id}/remove")
+def remove_comparable_page(
+    property_id: int, other_id: int, session: SessionDep, cfg: CfgDep
+) -> Response:
+    prop = actions.get_property(session, property_id)
+    actions.remove_comparable(session, cfg, prop, other_id)
+    return _to_detail(property_id, f"Cofnięto zmianę ręczną dla #{other_id}.", "comparables")
 
 
 @router.get("/jobs", response_class=HTMLResponse)
@@ -364,8 +451,7 @@ def stats_status(request: Request, session: SessionDep, cfg: CfgDep) -> Response
 
 
 def _criteria_from_query(query: str) -> lq.Criteria:
-    lists = ("districts", "statuses", "flags")
-    params = {k: v if k in lists else v[-1]
+    params = {k: v if k in lq.LIST_FIELDS else v[-1]
               for k, v in parse_qs(query, keep_blank_values=True).items()}  # fmt: skip
     return lq.Criteria.model_validate(params)
 

@@ -25,6 +25,7 @@ OVERRIDABLE_FIELDS: frozenset[str] = frozenset(
         "market",
         "renovation",
         "furnished",
+        "heating",
         "broker",
         "broker_fee_pct",
         "monthly_admin_fee",

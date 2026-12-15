@@ -13,7 +13,9 @@ from realestate.config import AppConfig
 from realestate.db.base import utcnow
 from realestate.db.models import Analysis, LlmResult, Property
 
+from .comparables import ComparableRow, sample_rows
 from .edit import FIELD_TYPES
+from .explain import formulas
 from .listing_query import PropertyRow, load_rows
 from .properties import effective_value, has_override
 
@@ -21,7 +23,8 @@ FIELD_LABELS = {
     "title": "Tytuł", "street": "Ulica", "building_no": "Numer budynku", "district": "Dzielnica",
     "city": "Miasto", "lat": "Szerokość geogr.", "lon": "Długość geogr.", "area_m2": "Metraż [m²]",
     "rooms": "Pokoje", "floor": "Piętro", "floors_total": "Liczba pięter", "market": "Rynek",
-    "renovation": "Stan (remont)", "furnished": "Umeblowane", "broker": "Pośrednik",
+    "renovation": "Stan (remont)", "furnished": "Umeblowane", "heating": "Ogrzewanie",
+    "broker": "Pośrednik",
     "broker_fee_pct": "Prowizja [%]", "monthly_admin_fee": "Czynsz admin. [zł/mies.]",
     "key_money": "Odstępne [zł]", "utilities_desc": "Media (opis)", "price": "Cena [zł]",
     "monthly_rent_estimate": "Szacowany najem [zł/mies.]",
@@ -53,6 +56,8 @@ class PropertyDetail:
     llm: LlmResult | None
     listings: list[dict[str, Any]] = field(default_factory=list)
     rentals: list[dict[str, Any]] = field(default_factory=list)
+    comparables: list[ComparableRow] = field(default_factory=list)
+    formulas: dict[str, str] = field(default_factory=dict)  # WEB-13
 
     def as_dict(self) -> dict[str, Any]:
         a = self.analysis
@@ -74,9 +79,10 @@ class PropertyDetail:
                 for c in Analysis.__table__.columns
                 if c.name not in ("id",)
             }
-            | {"computed_at": a.computed_at.isoformat()},
+            | {"computed_at": a.computed_at.isoformat(), "formulas": self.formulas},
             "listings": self.listings,
             "rentals": self.rentals,
+            "comparables": [c.as_dict() for c in self.comparables],
             "llm": None
             if self.llm is None
             else {
@@ -147,4 +153,6 @@ def property_detail(
             "excluded": link.excluded, "manual": link.manual, "auto": link.auto,
         })  # fmt: skip
     return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
-                          listings=listings, rentals=rentals)  # fmt: skip
+                          listings=listings, rentals=rentals,
+                          comparables=sample_rows(session, prop, a),
+                          formulas=formulas(a))  # fmt: skip

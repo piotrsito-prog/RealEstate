@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe). Następny krok: **E2** (raport e-mail, RCN). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe), **E1.8** (mapa OSM i oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski). Następny krok: **E2** (raport e-mail, RCN). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -49,7 +49,8 @@ uv run pytest tests/test_config.py::test_missing_file   # pojedynczy test
 uv run ruff check . && uv run ruff format --check .     # lint i format
 uv run realestate --help                  # CLI (konfiguracja: --config / REALESTATE_CONFIG / ./config.yaml)
 uv run realestate config check
-uv run realestate db upgrade              # migracje
+uv run realestate db upgrade              # migracje (SQLite: w transakcji)
+uv run realestate db refresh-details      # ogrzewanie/stan wykończenia z migawek ogłoszeń (bez sieci)
 uv run realestate scan [--profile NAME]   # skan sprzedaży i najmu (sieć!)
 uv run realestate analyze [--since "RRRR-MM-DD GG:MM" | --since-hours N | --queue-only | --all-pending] [--include-analyzed]
                                           # analiza LLM: kolejka + okno czasowe (domyślnie 24 h), od najnowszych
@@ -61,7 +62,7 @@ uv run realestate --trigger cron run      # wyzwalacz w historii przebiegów (cl
 uv run python scripts/capture_fixture.py URL NAZWA   # nowa fixture Otodom
 ```
 
-Nowa migracja po zmianie modeli (`src/realestate/db/models.py`): wygeneruj autogenerate przez `realestate.services.db_admin.alembic_config(url)` + `alembic.command.revision(..., autogenerate=True)` na bazie po `upgrade`, przejrzyj plik w `src/realestate/migrations/versions/`; test `test_models_match_migrations` wykrywa brak migracji.
+Nowa migracja po zmianie modeli (`src/realestate/db/models.py`): wygeneruj autogenerate przez `realestate.services.db_admin.alembic_config(url)` + `alembic.command.revision(..., autogenerate=True)` na bazie po `upgrade`, przejrzyj plik w `src/realestate/migrations/versions/`; test `test_models_match_migrations` wykrywa brak migracji. Każdą nową migrację sprawdź też na kopii prawdziwej bazy (sqlite3 backup API do scratchpadu) — pusta baza testowa nie pokazuje błędów kluczy obcych przy przebudowie tabel.
 
 ## Environment notes
 

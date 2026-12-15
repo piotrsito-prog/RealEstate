@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Otodom — dane i zachowanie portalu
-updated: 2026-12-14
+updated: 2026-12-15
 sources: [../sources/research-2026-12-14.md, ../sources/otodom-fixtures-2026-12-14.md, ../sources/otodom-rent-nominatim-2026-12-14.md]
 ---
 
@@ -43,6 +43,7 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 
 - `id`, `title`, `url`, `market` (`SECONDARY`/`PRIMARY`), `advertiserType` (`business`/`private`), `createdAt`, `modifiedAt`, `status` (`active`), `description` (HTML z `<br>`, `<p>`, `<ul>`).
 - `characteristics[]{key,value,localizedValue}`: `price`, `rent`, `price_per_m`, `m`, `rooms_num`, `floor_no` (`floor_2`, `ground_floor`), `building_floors_num`, `build_year`, `market`, `building_type`, `building_material`, `heating`.
+- **Ogrzewanie i stan wykończenia** (E1.8, 330 migawek bazy użytkownika, 2026-12-15): `heating` — `urban` (243), `boiler_room` (4), `gas` (3), brak (80); znane też `electrical`, `tiled_stove`, `other`. `construction_status` — `to_completion` (do wykończenia: 97, w tym 79 z 82 ofert rynku pierwotnego), `ready_to_use` (92), `to_renovation` (64), brak (77). `to_completion` → `developer`, `ready_to_use` → `ready`; `to_renovation` nie rozróżnia remontu pełnego i częściowego — rozstrzyga LLM.
 - `target{…}` — te same dane w innej postaci (`Floor_no: ["floor_2"]`, `Extras_types`, `Rent`).
 - `location.coordinates{latitude,longitude}`, `location.address.street`, `location.reverseGeocoding` jak w wynikach.
 - `agency{name,address,…}`, `owner`, `contactDetails{name,type,hasPhoneNumber,phones:[]}`.

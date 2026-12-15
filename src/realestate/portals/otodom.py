@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from realestate.config import SearchProfile
-from realestate.db.models import Market
+from realestate.db.models import Heating, Market, Renovation
 
 from .base import (
     ListingDetail,
@@ -112,6 +112,21 @@ def _dt(v: Any) -> datetime | None:
 def _market(v: Any) -> Market | None:
     s = str(v or "").lower()
     return {"primary": Market.PRIMARY, "secondary": Market.SECONDARY}.get(s)
+
+
+HEATING = {
+    "urban": Heating.URBAN, "gas": Heating.GAS, "electrical": Heating.ELECTRIC,
+    "electric": Heating.ELECTRIC, "boiler_room": Heating.BOILER_ROOM,
+    "tiled_stove": Heating.TILED_STOVE, "heat_pump": Heating.HEAT_PUMP, "other": Heating.OTHER,
+}  # fmt: skip
+# stan wykończenia; „to_renovation” (do remontu) nie mówi, czy pełny, czy częściowy — LLM
+CONSTRUCTION_STATUS = {"to_completion": Renovation.DEVELOPER, "ready_to_use": Renovation.READY}
+
+
+def _first(v: Any) -> str:
+    if isinstance(v, list):
+        v = v[0] if v else None
+    return str(v or "").lower()
 
 
 def _locations(loc: dict[str, Any] | None) -> tuple[str | None, str | None]:
@@ -262,6 +277,10 @@ class OtodomPortal:
         ad = ((data.get("props") or {}).get("pageProps") or {}).get("ad")
         if not ad or not ad.get("id"):
             raise ParseError("brak props.pageProps.ad")
+        return self.parse_raw(ad)
+
+    def parse_raw(self, ad: dict[str, Any]) -> ListingDetail:
+        """Obiekt `ad` (także z migawki `raw_snapshot_ref`) → dane ogłoszenia."""
         ch = {c.get("key"): c.get("value") for c in ad.get("characteristics") or []}
         loc = ad.get("location") or {}
         coords = loc.get("coordinates") or {}
@@ -279,6 +298,8 @@ class OtodomPortal:
             market=_market(ad.get("market") or ch.get("market")),
             admin_fee=_num(ch.get("rent")),
             build_year=_int(ch.get("build_year")),
+            heating=HEATING.get(_first(ch.get("heating"))),
+            renovation=CONSTRUCTION_STATUS.get(_first(ch.get("construction_status"))),
             lat=_num(coords.get("latitude")),
             lon=_num(coords.get("longitude")),
             map_radius_m=_radius(loc),

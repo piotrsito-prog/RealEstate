@@ -2,7 +2,7 @@
 type: spec
 title: Oferty najmu i dopasowanie
 area: RENT
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Oferty najmu
@@ -42,4 +42,5 @@ Na ekranie edycji nieruchomości użytkownik może:
 - dodać ofertę najmu **ręcznie po linku** (pobranie i zapis jak w RENT-01, `manual = true`).
 Wykluczenia i ręczne dodania przetrwają ponowne dopasowanie automatyczne. Każda zmiana uruchamia przeliczenie analizy.
 - Akceptacja: wykluczona oferta nie wraca po ponownym dopasowaniu; zmienia się mediana i ROI.
-- Etap: E1.7 · Status: done (2026-12-15; dodanie po linku — Otodom; przywrócenie ignorowanej oferty przelicza wszystkie nieruchomości)
+Także z mapy (WEB-12): dodanie oferty z bazy do porównania (`manual = true`); usunięcie z porównania — oferta dodana tylko ręcznie traci powiązanie, dopasowana automatycznie jest wykluczana.
+- Etap: E1.7, E1.8 (mapa) · Status: done (2026-12-15; dodanie po linku — Otodom; przywrócenie ignorowanej oferty przelicza wszystkie nieruchomości)

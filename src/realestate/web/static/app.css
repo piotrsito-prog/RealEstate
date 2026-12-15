@@ -70,3 +70,21 @@ pre.raw, pre.log { background:var(--surface); border:1px solid var(--line); padd
 .queue-run { display:inline-block; margin-bottom:.6rem; }
 .inline-check { flex-direction:row; align-items:center; gap:.3rem; color:var(--fg); font-size:13px; }
 input[type=checkbox] { accent-color:var(--accent); }
+
+/* E1.8: wzory przy opłacalności (WEB-13) */
+.formula { color:var(--muted); font-size:.85em; margin-left:.25em; }
+
+/* E1.8: mapa ofert najmu (WEB-12); kafelki zostają jasne */
+.map { height:65vh; min-height:420px; border:1px solid var(--line); border-radius:6px; margin:.5em 0; }
+.dot { display:inline-block; width:.8em; height:.8em; border-radius:50%; vertical-align:middle; border:1px solid #0d1117; }
+.st-compared { background:#3fb950; } .st-excluded { background:#f85149; }
+.st-fits { background:#58a6ff; } .st-other { background:#8b949e; }
+.legend { line-height:1.9; } .legend .dot { margin-left:.6em; }
+tr.st-row-excluded, tr.st-row-other { opacity:.7; } tr.hidden { display:none; }
+.ring-label { color:#0d1117; font-weight:600; font-size:11px; text-shadow:0 0 3px #fff; white-space:nowrap; }
+.leaflet-popup-content { color:#1f2328; } .leaflet-popup-content button { margin-top:.4em; }
+.leaflet-container a.leaflet-popup-close-button { color:#57606a; }
+tr.focus { outline:2px solid var(--accent); }
+a.button { display:inline-block; padding:1px 8px; background:var(--surface2); color:var(--fg); border:1px solid var(--line); border-radius:4px; text-decoration:none; font-size:13px; font-weight:normal; }
+a.button:hover { background:#30363d; border-color:#8b949e; }
+h2 a.button, h2 button { vertical-align:middle; margin-left:.5em; }

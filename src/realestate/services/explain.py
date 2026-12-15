@@ -1,0 +1,93 @@
+"""Wzory obliczeń z podstawionymi liczbami (WEB-13).
+
+Napisy z `analysis.inputs` — wejść i migawki konfiguracji z chwili obliczenia — więc
+zgadzają się z zapisanym wynikiem także po zmianie `config.yaml`. Klucze = pola `analysis`.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import ValidationError
+
+from realestate.config import Costs, Income, Loan
+from realestate.db.models import Analysis
+from realestate.labels import RENOVATION_LABELS
+from realestate.numfmt import money, num
+
+from .calc import broker_fee, resolve_renovation
+
+M = "\u00a0×\u00a0"  # znak mnożenia z twardymi spacjami
+
+
+def _pct(v: float, digits: int = 2) -> str:
+    return f"{num(v, digits)}\u00a0%"
+
+
+def formulas(a: Analysis | None) -> dict[str, str]:
+    """Pole analizy → wzór, np. `renovation_cost` → „42 m² × 2 500 zł/m² (stan deweloperski)”."""
+    if a is None or not a.inputs or "calc" not in a.inputs:
+        return {}
+    inputs: dict[str, Any] = a.inputs
+    i = inputs["calc"]
+    conf = inputs.get("config") or {}
+    try:
+        costs = Costs.model_validate(conf.get("costs") or {})
+        income = Income.model_validate(conf.get("income") or {})
+        loan = Loan.model_validate(conf.get("loan") or {})
+    except ValidationError:
+        return {}  # migawka z innej wersji konfiguracji — bez wzorów
+    area = i["area_m2"]
+    out: dict[str, str] = {}
+
+    renovation, assumed = resolve_renovation(i.get("renovation"), i.get("market"))
+    rate = getattr(costs.renovation_per_m2, renovation)
+    label = RENOVATION_LABELS.get(renovation, renovation) + (", przyjęty" if assumed else "")
+    out["renovation_cost"] = f"{num(area)}\u00a0m²{M}{money(rate)}\u00a0zł/m² — {label}"
+
+    fee, source = broker_fee(i.get("broker"), i.get("broker_fee_pct"), costs)
+    out["broker_cost"] = {
+        "none": "sprzedaż bezpośrednia — bez prowizji",
+        "listing": f"cena{M}{_pct(fee, 3)} (prowizja z ogłoszenia)",
+        "default": f"cena{M}{_pct(fee, 3)} = {_pct(costs.broker_fee_default_pct)} + "
+        f"{_pct(costs.broker_fee_vat_pct, 0)} VAT",
+    }[source]
+    primary = (i.get("market") or "secondary") == "primary"
+    out["pcc_cost"] = "rynek pierwotny — bez PCC" if primary else f"cena{M}{_pct(costs.pcc_pct)}"
+    out["notary_cost"] = f"cena{M}{_pct(costs.notary_pct)}"
+    if i.get("furnished"):
+        out["furnishing_cost"] = "umeblowane — bez kosztu"
+    else:
+        f = costs.furnishing
+        out["furnishing_cost"] = (
+            f"{money(f.fixed)} + {money(f.per_m2)}\u00a0zł/m²{M}{num(area)}\u00a0m²"
+        )
+    out["total_investment"] = "cena + remont + pośrednik + PCC + notariusz + umeblowanie"
+    out["final_price_m2"] = "inwestycja / metraż"
+
+    if inputs.get("rent_override") is not None:
+        out["monthly_rent"] = "wpisany ręcznie"
+    elif a.monthly_rent is not None:
+        out["monthly_rent"] = f"mediana z {len(inputs.get('rent_sample') or [])} ofert najmu"
+    if a.monthly_rent is not None:
+        vac = income.vacancy_weeks
+        out["annual_rent_gross"] = f"{money(a.monthly_rent)}{M}12{M}(52 − {num(vac)}) / 52 tyg."
+        out["annual_rent_net"] = f"brutto − {_pct(income.rental_tax_pct)} ryczałtu"
+    if a.roi_pct is not None:
+        out["roi_pct"] = (
+            f"netto {money(a.annual_rent_net)} / inwestycja {money(a.total_investment)}"
+        )
+
+    median = inputs.get("offers_median_m2")
+    if a.discount_vs_offers_pct is not None and median:
+        out["discount_vs_offers_pct"] = f"1 − {money(a.price_m2)} / mediana {money(median)} zł/m²"
+
+    out["loan_amount"] = f"cena{M}(100 − {num(loan.down_payment_pct)}) %"
+    out["loan_monthly_payment"] = f"rata równa: {_pct(loan.interest_pct)} rocznie, {loan.years} lat"
+    out["own_funds"] = "inwestycja − kredyt"
+    if a.annual_cash_flow is not None:
+        out["annual_cash_flow"] = f"netto − 12{M}{money(a.loan_monthly_payment)}"
+    if a.cash_on_cash_pct is not None:
+        own = (a.total_investment or 0) - (a.loan_amount or 0)
+        out["cash_on_cash_pct"] = f"cash flow {money(a.annual_cash_flow)} / środki {money(own)}"
+    return out

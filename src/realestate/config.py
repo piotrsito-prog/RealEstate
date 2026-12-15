@@ -116,6 +116,7 @@ class RentalMatch(_Strict):
     area_tolerance_pct: Pct = 20
     rooms_tolerance: Annotated[int, Field(ge=0)] = 1
     min_samples: PosInt = 3
+    map_radius_m: PosInt = 4000  # mapa ofert najmu na szczegółach (WEB-12)
 
 
 class Rental(_Strict):

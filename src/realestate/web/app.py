@@ -25,6 +25,7 @@ def make_templates() -> Jinja2Templates:
         FLAG_LABELS=fmt.FLAG_LABELS,
         STATUS_LABELS=fmt.STATUS_LABELS,
         SOURCE_LABELS=fmt.SOURCE_LABELS,
+        STATE_LABELS=fmt.RENTAL_STATE_LABELS,
         criteria_query=fmt.criteria_query,
         version=__version__,
     )

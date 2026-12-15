@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Stos technologiczny
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Stos technologiczny
@@ -42,6 +42,8 @@ updated: 2026-12-14
 | ruff | 0.17.7 |
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
+
+E1.8: **Leaflet 1.9.4** (BSD-2-Clause) w `web/static/leaflet/` (z rejestru npm, SHA-1 `23fae724…` zgodny z rejestrem; bez mapy źródeł) — bez CDN, jak htmx. Kafelki mapy ładuje przeglądarka z internetu: **ÖPNVKarte** (`tile.memomaps.de`, CC-BY-SA, linie i przystanki komunikacji miejskiej) i **OpenStreetMap** (`tile.openstreetmap.org`, zasady użycia kafelków OSMF — mały ruch, atrybucja) — [decyzja 0009](../decisions/0009-kafelki-mapy-z-internetu.md). Serwer aplikacji nie łączy się z serwerami kafelków. Mapa rysuje znaczniki na canvasie (`preferCanvas`; ~700 ofert w 4 km na Woli).
 
 E1.7 bez nowych zależności (procesy w tle: `subprocess`, sprawdzanie PID przez `ctypes` na Windows).
 

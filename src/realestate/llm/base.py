@@ -51,6 +51,15 @@ class ListingFacts(BaseModel):
         "remontu, ready = do zamieszkania, developer = stan deweloperski",
     )
     furnished: bool | None = Field(default=None, description="czy mieszkanie jest umeblowane")
+    heating: (
+        Literal["urban", "gas", "electric", "boiler_room", "tiled_stove", "heat_pump", "other"]
+        | None
+    ) = Field(
+        default=None,
+        description="ogrzewanie: urban = miejskie/sieciowe, gas = gazowe, electric = "
+        "elektryczne, boiler_room = kotłownia (osiedlowa/budynkowa), tiled_stove = piece "
+        "kaflowe, heat_pump = pompa ciepła, other = inne",
+    )
     street: str | None = Field(default=None, description="ulica bez prefiksu „ul.”")
     building_no: str | None = Field(default=None, description="numer budynku (bez lokalu)")
     district: str | None = Field(default=None, description="dzielnica Warszawy")

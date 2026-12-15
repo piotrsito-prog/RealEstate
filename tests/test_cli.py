@@ -284,3 +284,35 @@ def test_analyze_selection_options(tmp_path, monkeypatch):
     assert "Przeanalizowane: 1" in r.output  # ponowna analiza już przeanalizowanej
     assert runner.invoke(app, [*base, "--since", "wczoraj"]).exit_code == EXIT_CONFIG
     assert runner.invoke(app, [*base, "--queue-only", "--all-pending"]).exit_code == EXIT_CONFIG
+
+
+def test_db_refresh_details(config_file, tmp_path):
+    """DATA-09 / SCAN-05: uzupełnienie z migawek bez sieci, przebieg w job_run."""
+    import json
+
+    from sqlalchemy import select
+
+    from realestate.config import load_config
+    from realestate.db.models import AnalysisState, JobRun, Listing, Property
+    from realestate.db.session import engine_for, session_factory
+    from realestate.services import db_admin
+
+    cfg = load_config(config_file)
+    engine = engine_for(cfg)  # tworzy katalog bazy
+    db_admin.upgrade(cfg.db_url)
+    snap = cfg.snapshot_dir / "otodom" / "1.json"
+    snap.parent.mkdir(parents=True)
+    snap.write_text(json.dumps({"id": 1, "characteristics": [
+        {"key": "heating", "value": "gas"}]}), encoding="utf-8")  # fmt: skip
+    with session_factory(engine)() as s:
+        p = Property(title="x", analysis_state=AnalysisState.PENDING)
+        s.add(Listing(property=p, portal="otodom", portal_id="1", url="https://x/1",
+                      raw_snapshot_ref="otodom/1.json"))  # fmt: skip
+        s.commit()
+    r = runner.invoke(app, ["--config", str(config_file), "db", "refresh-details"])
+    assert r.exit_code == 0, r.output
+    assert "Migawki: 1, uzupełnione nieruchomości: 1" in r.output
+    with session_factory(engine)() as s:
+        assert s.scalar(select(Property.heating)) == "gas"
+        assert s.scalar(select(JobRun.args)) == ["db", "refresh-details"]
+    engine.dispose()
