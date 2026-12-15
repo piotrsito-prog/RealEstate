@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Statystyki — RealEstate{% endblock %}
+{% block content %}
+<h1>Statystyki bazy</h1>
+{% with db=s.db %}{% include "_db_state.html" %}{% endwith %}
+
+<section class="tiles">
+  <div class="tile"><span class="big">{{ s.sale.properties_active|money }}</span><span>nieruchomości aktywne<br><small>z {{ s.sale.properties|money }} w bazie</small></span></div>
+  <div class="tile"><span class="big">{{ s.sale.listings_active|money }}</span><span>ogłoszenia sprzedaży aktywne<br><small>z {{ s.sale.listings|money }}</small></span></div>
+  <div class="tile"><span class="big">{{ s.rent.rentals_active|money }}</span><span>oferty najmu aktywne<br><small>z {{ s.rent.rentals|money }}; do średniej {{ s.rent.for_average|money }}</small></span></div>
+  <div class="tile"><span class="big">{{ s.sale.opportunities|money }}</span><span>okazje<br><small>mediana ROI {{ s.sale.median_roi_pct|pct }}</small></span></div>
+  <div class="tile"><span class="big">{{ s.files.db_bytes|size }}</span><span>plik bazy<br><small>snapshoty: {{ s.files.snapshots|money }} ({{ s.files.snapshot_bytes|size }})</small></span></div>
+</section>
+
+<section class="cols">
+<div>
+  <h2>Sprzedaż</h2>
+  <table class="kv">
+    <tr><th>Nieruchomości (aktywne / wszystkie)</th><td>{{ s.sale.properties_active|money }} / {{ s.sale.properties|money }}</td></tr>
+    <tr><th>Ogłoszenia (aktywne / wszystkie)</th><td>{{ s.sale.listings_active|money }} / {{ s.sale.listings|money }}</td></tr>
+    <tr><th>Czekają na szczegóły ogłoszenia</th><td>{{ s.sale.details_pending|money }}</td></tr>
+    <tr><th>Analiza LLM: oczekuje / gotowa / błędna</th><td>{{ s.sale.analysis.pending|money }} / {{ s.sale.analysis.done|money }} / {{ s.sale.analysis.failed|money }}</td></tr>
+    <tr><th>Z wyliczonym ROI</th><td>{{ s.sale.analyzed_with_roi|money }}</td></tr>
+    <tr><th>Okazje</th><td>{{ s.sale.opportunities|money }}</td></tr>
+    <tr><th>Bez lokalizacji (aktywne)</th><td>{{ s.sale.no_location|money }}</td></tr>
+    <tr><th>Nowe: 24 h / 7 dni</th><td>{{ s.sale.new_24h|money }} / {{ s.sale.new_7d|money }}</td></tr>
+    <tr><th>Zmiany cen (7 dni)</th><td>{{ s.sale.price_changes_7d|money }}</td></tr>
+    <tr><th>Statusy</th><td>{% for k, v in s.sale.status.items() %}{{ STATUS_LABELS[k] }}: {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+    <tr><th>Najnowsze ogłoszenie / ostatnio widziane</th><td>{{ s.sale.newest_listing|ts }} / {{ s.sale.last_seen|ts }}</td></tr>
+  </table>
+</div>
+<div>
+  <h2>Najem</h2>
+  <table class="kv">
+    <tr><th>Oferty (aktywne / wszystkie)</th><td>{{ s.rent.rentals_active|money }} / {{ s.rent.rentals|money }}</td></tr>
+    <tr><th>Liczące się do średniej</th><td>{{ s.rent.for_average|money }}</td></tr>
+    <tr><th>Mediana najmu</th><td>{{ s.rent.median_rent|money }} zł/mies.</td></tr>
+    <tr><th>Lokalizacja (aktywne): budynek / ulica / dzielnica / brak</th><td>{{ s.rent.precision.get('building', 0) }} / {{ s.rent.precision.get('street', 0) }} / {{ s.rent.precision.get('district', 0) }} / {{ s.rent.precision.get('none', 0) }}</td></tr>
+    <tr><th>Czekają na lokalizację</th><td>{{ s.rent.locate_pending|money }}</td></tr>
+    <tr><th>Ignorowane globalnie</th><td>{{ s.rent.ignored|money }}</td></tr>
+    <tr><th>Nowe: 24 h / 7 dni</th><td>{{ s.rent.new_24h|money }} / {{ s.rent.new_7d|money }}</td></tr>
+    <tr><th>Najnowsza oferta</th><td>{{ s.rent.newest|ts }}</td></tr>
+  </table>
+  <h2>Inne</h2>
+  <table class="kv">
+    <tr><th>Wyniki LLM (w tym niepoprawne)</th><td>{{ s.other.llm_results|money }} ({{ s.other.llm_invalid|money }})</td></tr>
+    <tr><th>Pamięć geokodowania (puste wyniki)</th><td>{{ s.other.geocode_cache|money }} ({{ s.other.geocode_cache_misses|money }})</td></tr>
+    <tr><th>Przebiegi zadań w historii</th><td>{{ s.other.job_runs|money }}</td></tr>
+  </table>
+</div>
+</section>
+
+<h2>Ostatnie przebiegi</h2>
+<table class="list">
+  <thead><tr><th>Zadanie</th><th>Ostatni</th><th>Start (UTC)</th><th>Koniec</th><th>Stan</th><th>Błędy</th><th>Ostatni udany</th></tr></thead>
+  <tbody>
+  {% for r in s.runs %}
+  <tr><td>{{ r.kind }}</td><td><a href="/jobs/{{ r.id }}">#{{ r.id }}</a></td><td>{{ r.started_at|ts }}</td><td>{{ r.finished_at|ts }}</td>
+      <td><span class="state state-{{ r.state }}">{{ r.state }}</span></td><td>{{ r.errors or '' }}</td><td>{{ r.last_success|ts }}</td></tr>
+  {% else %}<tr><td colspan="7">Brak przebiegów.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Dzielnice</h2>
+<table class="list">
+  <thead><tr><th>Dzielnica</th><th>Ogłoszenia sprzedaży</th><th>Mediana zł/m²</th><th>Mediana ROI</th><th>Oferty najmu</th><th>Mediana najmu</th></tr></thead>
+  <tbody>
+  {% for d in s.districts %}
+  <tr><td><a href="/properties?districts={{ d.district|urlencode }}&active=true">{{ d.district }}</a></td>
+      <td class="n">{{ d.sale|money }}</td><td class="n">{{ d.median_price_m2|money }}</td><td class="n">{{ d.median_roi_pct|pct }}</td>
+      <td class="n">{{ d.rentals|money }}</td><td class="n">{{ d.median_rent|money }}</td></tr>
+  {% else %}<tr><td colspan="6">Brak danych.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<p class="muted">Stan z {{ s.generated_at|ts }} UTC. Odśwież stronę, aby przeliczyć liczby; stan bazy odświeża się sam.</p>
+{% endblock %}

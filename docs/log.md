@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.7.2 statystyki bazy, ciemny motyw (done)
+- Zgłoszenie użytkownika: zakładka ze statystykami (najważniejsze: wielkość baz najmu i sprzedaży, stan — w spoczynku / aktualizowana) oraz ciemny motyw.
+- Zrealizowano [E1.7.2](plans/E1.7.2.md): nowe wymagania WEB-09, WEB-10; `services/stats.py`, `/stats` (stan odświeżany co 5 s), `GET /api/v1/stats`, ciemna paleta CSS (kontrast ≥ 4,5:1), etykiety wartości źródłowych w formularzu edycji; 337 testów.
+- Weryfikacja: zrzuty ekranu Playwright (lista, szczegóły, zadania, statystyki) na bazie testowej.
+
 ## 2026-12-15 — E1.7.1 zatrzymanie i wycofanie zadań (done)
 - Zgłoszenie użytkownika po pierwszym pełnym skanie: opcja anulowania zadań w toku z czyszczeniem wyników. Odpowiedź: dwa przyciski — „Zatrzymaj” (dane zostają) i „Zatrzymaj i wycofaj” (usuwa rekordy utworzone przez przebieg).
 - Zrealizowano [E1.7.1](plans/E1.7.1.md): nowe wymagania JOB-03, WEB-08; punkty kontrolne w `scan`/`analyze`/`recalc`, `jobs.rollback_run`, `request_cancel`, `kill_tree`, `POST /api/v1/jobs/{id}/cancel`, przyciski w panelu, migracja `0007` (stan `cancelled`, kolumny anulowania); 332 testy.

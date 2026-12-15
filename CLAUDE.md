@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań). Następny krok: **E2** (raport e-mail, RCN). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw). Następny krok: **E2** (raport e-mail, RCN). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 

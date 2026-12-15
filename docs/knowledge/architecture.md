@@ -2,14 +2,14 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.7.1 zrealizowany (zatrzymanie i wycofanie zadań) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
+status: E1.7.2 zrealizowany (statystyki bazy, ciemny motyw) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.7.1)
+## Stan faktyczny (po E1.7.2)
 
 ```
 src/realestate/
@@ -55,7 +55,8 @@ src/realestate/
                       formularz + przekierowanie), /criteria; E1.7: /properties/{id} (szczegóły,
                       edycja, przelicz, wymuś analizę, najem), /jobs (panel, przebieg, fragment htmx)
     deps.py, format.py  sesja na żądanie; formatowanie liczb (spacja nierozdzielająca, przecinek)
-    templates/, static/ base, list, _status, detail, jobs, job, _job; app.css, htmx.min.js 2.0.11
+    templates/, static/ base, list, _status, detail, jobs, job, _job, stats, _db_state;
+                      app.css (ciemny motyw na zmiennych CSS), htmx.min.js 2.0.11
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
     properties.py     effective_value / set_override / clear_override / current_price / has_location
@@ -69,6 +70,8 @@ src/realestate/
     edit.py           (E1.7) apply_edits: typy i walidacja, nadpisania, geokodowanie po zmianie
                       adresu, współrzędne ręczne, przeliczenie
     rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku
+    stats.py          (E1.7.2) statystyki: stan bazy (trwający przebieg), sprzedaż, najem, dzielnice,
+                      ostatnie przebiegi, rozmiary plików — /stats i GET /api/v1/stats
     jobs.py           (E1.7) job_run + job_lock: start/adopt/finish, konflikty (run ↔ scan/analyze/
                       recalc), blokady osierocone (PID, czas), JobLogHandler, launch_background
     calc.py           (E1.5) czyste obliczenia: compute(CalcInputs) → CalcResult, median, loan_payment,

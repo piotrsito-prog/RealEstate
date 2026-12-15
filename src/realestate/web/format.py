@@ -56,4 +56,20 @@ def criteria_query(c: Criteria, **changes: Any) -> str:
     return urlencode(out, doseq=True)
 
 
-FILTERS = {"money": money, "num": num, "pct": pct, "dt": dt}
+def size(v: Any) -> str:
+    """Bajty → czytelny rozmiar."""
+    if v is None:
+        return "—"
+    for unit in ("B", "kB", "MB", "GB"):
+        if v < 1024 or unit == "GB":
+            return f"{num(v, 0 if unit == 'B' else 1)}{NBSP}{unit}"
+        v /= 1024
+    return str(v)
+
+
+def ts(v: str | None) -> str:
+    """Czas ISO → „RRRR-MM-DD GG:MM”."""
+    return "—" if not v else v.replace("T", " ")[:16]
+
+
+FILTERS = {"money": money, "num": num, "pct": pct, "dt": dt, "size": size, "ts": ts}

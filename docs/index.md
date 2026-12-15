@@ -47,6 +47,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.6 | WWW: lista, filtry, sortowanie, zapisane kryteria, statusy | **done** — [plan](plans/E1.6.md) |
 | E1.7 | WWW: szczegóły, edycja, wykluczenia, przeliczanie, uruchamianie zadań | **done** — [plan](plans/E1.7.md) |
 | E1.7.1 | Zatrzymanie i wycofanie trwających zadań (JOB-03, WEB-08) | **done** — [plan](plans/E1.7.1.md) |
+| E1.7.2 | Statystyki bazy, ciemny motyw (WEB-09, WEB-10) | **done** — [plan](plans/E1.7.2.md) |
 | E2 | Raport e-mail, Rejestr Cen Nieruchomości | planned |
 | E3 | OLX, telefony, kandydaci do scalenia | planned |
 | E4 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
