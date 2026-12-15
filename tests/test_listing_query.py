@@ -214,3 +214,27 @@ def test_market_filter_unknown_is_secondary(session, cfg):
     assert ids(markets=["primary"]) == {prim.id}
     assert ids(markets=["secondary"]) == {sec.id, unknown.id}
     assert ids(markets=["primary", "secondary"]) == ids() == {prim.id, sec.id, unknown.id}
+
+
+def test_share_and_auction_flags_and_filters(session, cfg):
+    """WEB-02, DATA-10, DATA-11: flagi i filtry udziału i licytacji; cena/m² całości."""
+    from realestate.services.listing_query import Criteria, query
+
+    from .test_recalc import sale
+
+    whole = sale(session, 1)
+    half = sale(session, 2, share_pct=50)
+    auc = sale(session, 3, auction=True)
+    session.commit()
+
+    def rows(**kw):
+        return {r.id: r for r in query(session, cfg, Criteria(statuses=[], **kw)).rows}
+
+    r = rows()
+    assert "share" in r[half.id].flags and r[half.id].share_pct == 50
+    assert r[half.id].price_m2 == 600_000 / 25  # całość: 50 m² × 50 %
+    assert "auction" in r[auc.id].flags and "share" not in r[whole.id].flags
+    assert set(rows(share="whole")) == {whole.id, auc.id}
+    assert set(rows(share="partial")) == {half.id}
+    assert set(rows(auction=True)) == {auc.id}
+    assert set(rows(auction=False)) == {whole.id, half.id}

@@ -4,7 +4,7 @@
 {% block content %}
 <p><a href="/properties">‹ lista</a></p>
 <h1>{{ r.address }}{% if r.district %}, {{ r.district }}{% endif %}</h1>
-<p>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}</span> {% endfor %}
+<p>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}{% if f == 'share' %} {{ r.share_pct|num(2) }} %{% endif %}</span> {% endfor %}
    · stan analizy: {{ r.analysis_state }} · od {{ r.first_seen_at|dt }} · {{ 'aktywna' if r.active else 'nieaktywna' }}</p>
 {% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}

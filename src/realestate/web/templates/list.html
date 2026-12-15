@@ -16,6 +16,18 @@
       <select name="markets" multiple size="2">
         {% for v, label in market_labels.items() %}<option value="{{ v }}" {% if v in c.markets %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
+    <label>Udział
+      <select name="share">
+        <option value="" {% if not c.share %}selected{% endif %}>— dowolny —</option>
+        <option value="whole" {% if c.share == 'whole' %}selected{% endif %}>tylko całość</option>
+        <option value="partial" {% if c.share == 'partial' %}selected{% endif %}>tylko udział</option>
+      </select></label>
+    <label>Licytacja
+      <select name="auction">
+        <option value="" {% if c.auction is none %}selected{% endif %}>— dowolnie —</option>
+        <option value="false" {% if c.auction == false %}selected{% endif %}>sprzedaż (bez licytacji)</option>
+        <option value="true" {% if c.auction == true %}selected{% endif %}>tylko licytacje</option>
+      </select></label>
     <label>Ogrzewanie
       <select name="heating" multiple size="4">
         {% for v, label in heating_labels.items() %}<option value="{{ v }}" {% if v in c.heating %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -120,7 +132,7 @@
     <td class="n">{{ r.discount_pct|pct }}{% if r.discount_source %}<br><small>{{ SOURCE_LABELS[r.discount_source] }}</small>{% endif %}</td>
     <td class="nowrap">{{ r.first_seen_at|dt }}</td>
     <td>{% with saved=false %}{% include "_status.html" %}{% endwith %}</td>
-    <td>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}</span> {% endfor %}</td>
+    <td>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}{% if f == 'share' %} {{ r.share_pct|num(2) }} %{% endif %}</span> {% endfor %}</td>
     <td><form method="post" action="/properties/{{ r.id }}/notes" hx-post="/properties/{{ r.id }}/notes"
               hx-trigger="change" hx-target="next .note-ok" class="inline">
           <input name="notes" value="{{ r.notes or '' }}" aria-label="Notatki">

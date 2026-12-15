@@ -208,3 +208,8 @@ def test_market_filter_in_form_and_api(client):
     r = client.get("/api/v1/properties", params={"markets": ["primary"]})
     assert r.status_code == 200
     assert client.get("/api/v1/properties", params={"markets": "x"}).status_code == 422
+
+
+def test_share_auction_filters_in_form(client):
+    html = client.get("/properties?share=partial&auction=true&statuses=new").text
+    assert '<option value="partial" selected>' in html and '<option value="true" selected>' in html

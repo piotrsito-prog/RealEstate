@@ -32,7 +32,16 @@ from .properties import effective_value, has_location
 from .scan import in_range
 
 Flag = Literal[
-    "new", "opportunity", "price_drop", "low_data", "assumption", "no_location", "pending", "queued"
+    "new",
+    "opportunity",
+    "price_drop",
+    "low_data",
+    "assumption",
+    "no_location",
+    "pending",
+    "queued",
+    "share",
+    "auction",
 ]
 FLAGS: tuple[str, ...] = Flag.__args__  # type: ignore[attr-defined]
 
@@ -58,6 +67,8 @@ class Criteria(BaseModel):
     districts: list[str] = Field(default_factory=list)
     markets: list[Market] = Field(default_factory=list)  # nieznany rynek = wtórny (CALC-01)
     heating: list[Heating] = Field(default_factory=list)  # DATA-09
+    share: Literal["whole", "partial"] | None = None  # DATA-10: całość / udział
+    auction: bool | None = None  # DATA-11: licytacja tak / nie (nieznane = nie)
     price_min: float | None = None
     price_max: float | None = None
     price_m2_min: float | None = None
@@ -118,6 +129,8 @@ class PropertyRow:
     market: str | None = None
     renovation: str | None = None
     heating: str | None = None
+    share_pct: float | None = None  # None = całość
+    auction: bool = False
     renovation_cost: float | None = None
     broker_cost: float | None = None
     pcc_cost: float | None = None
@@ -194,6 +207,9 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
     lst = _main_listing(prop)
     price = _ev(prop, "price")
     area = _ev(prop, "area_m2")
+    share_raw = _ev(prop, "share_pct")
+    share = None if share_raw is None or float(share_raw) >= 100 else float(share_raw)
+    frac = 1.0 if share is None else share / 100
     row = PropertyRow(
         id=prop.id,
         title=prop.title,
@@ -208,7 +224,9 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         market=_enum_str(_ev(prop, "market")),
         renovation=_enum_str(_ev(prop, "renovation")),
         heating=_enum_str(_ev(prop, "heating")),
-        price_m2=(price / area) if price and area else None,
+        share_pct=share,
+        auction=bool(_ev(prop, "auction")),
+        price_m2=(price / (area * frac)) if price and area else None,  # całości (DATA-10)
         status=_enum_str(prop.status) or "new",
         notes=prop.notes,
         first_seen_at=prop.first_seen_at,
@@ -220,7 +238,9 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         row.broker_cost = a.broker_cost
         row.pcc_cost = a.pcc_cost
         row.total_investment = a.total_investment
-        row.final_price_m2 = a.total_investment / area if a.total_investment and area else None
+        row.final_price_m2 = (
+            a.total_investment / (area * frac) if a.total_investment and area else None
+        )
         row.annual_rent_net = a.annual_rent_net
         row.monthly_rent = a.monthly_rent
         row.roi_pct = a.roi_pct
@@ -247,6 +267,10 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         flags.append("pending")
     if prop.llm_queued_at is not None:
         flags.append("queued")  # w kolejce analizy LLM (LLM-06)
+    if row.share_pct is not None:
+        flags.append("share")  # DATA-10
+    if row.auction:
+        flags.append("auction")  # DATA-11
     row.flags = flags
     return row
 
@@ -307,6 +331,12 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
     ):
         return False
     if c.markets and (r.market or Market.SECONDARY.value) not in {m.value for m in c.markets}:
+        return False
+    if c.share == "whole" and r.share_pct is not None:
+        return False
+    if c.share == "partial" and r.share_pct is None:
+        return False
+    if c.auction is not None and r.auction != c.auction:
         return False
     if c.heating and r.heating not in {h.value for h in c.heating}:
         return False

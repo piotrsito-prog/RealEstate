@@ -88,3 +88,4 @@ tr.focus { outline:2px solid var(--accent); }
 a.button { display:inline-block; padding:1px 8px; background:var(--surface2); color:var(--fg); border:1px solid var(--line); border-radius:4px; text-decoration:none; font-size:13px; font-weight:normal; }
 a.button:hover { background:#30363d; border-color:#8b949e; }
 h2 a.button, h2 button { vertical-align:middle; margin-left:.5em; }
+.flag-share { background:#5a3a00; color:#ffd58a; } .flag-auction { background:#5c1f4a; color:#ffb3e6; }
