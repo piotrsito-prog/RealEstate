@@ -280,3 +280,41 @@ def test_map_without_location(client, session, cfg):
     r = client.get(f"/properties/{p.id}/rentals/map", follow_redirects=False)
     assert r.status_code == 303
     assert client.get(f"/api/v1/properties/{p.id}/rental-map").status_code == 409
+
+
+# --- E1.9: edycja — wartość bieżąca, pola wypełnione (WEB-05) ------------------------------
+
+
+def _form_values(html: str) -> dict[str, str]:
+    import re
+
+    vals = dict(re.findall(r'<input id="f-\w+" name="(\w+)" value="([^"]*)"', html))
+    for name, body in re.findall(r'<select id="f-\w+" name="(\w+)">(.*?)</select>', html, re.S):
+        sel = re.search(r'<option value="([^"]*)" selected>', body)
+        vals[name] = sel.group(1) if sel else ""
+    return vals
+
+
+def test_edit_form_prefilled_and_unchanged_submit(client, session, prop):
+    html = client.get(f"/properties/{prop.id}").text
+    assert "<th>Wartość bieżąca</th><th>Zmień na</th>" in html
+    vals = _form_values(html)
+    assert vals["area_m2"] == "50" and vals["renovation"] == "partial"
+    assert vals["lat"] == "52.2" and vals["furnished"] == "false" and vals["price"] == "600000"
+    r = client.post(f"/properties/{prop.id}/edit", data=vals, follow_redirects=False)
+    assert "Bez+zmian" in r.headers["location"]
+    session.expire_all()
+    assert prop.overrides == []
+
+
+def test_edit_change_then_back_to_source_clears_override(client, session, prop):
+    vals = _form_values(client.get(f"/properties/{prop.id}").text)
+    client.post(f"/properties/{prop.id}/edit", data={**vals, "area_m2": "55,5"})
+    session.expire_all()
+    assert [o.field for o in prop.overrides] == ["area_m2"]
+    html = client.get(f"/properties/{prop.id}").text
+    assert "ze skanu/LLM: 50" in html and 'name="area_m2" value="55.5"' in html
+    vals = _form_values(html)
+    client.post(f"/properties/{prop.id}/edit", data={**vals, "area_m2": "50"})
+    session.expire_all()
+    assert prop.overrides == []

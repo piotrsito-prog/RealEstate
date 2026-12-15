@@ -62,25 +62,28 @@
 
 <div>
   <h2>Dane (edycja)</h2>
-  <p class="muted">Puste pole = wartość ze skanu/LLM (pokazana obok). Wpisana wartość to nadpisanie ręczne.</p>
+  <p class="muted">Pole zawiera wartość bieżącą — zmień ją, by wpisać wartość ręczną. Puste pole
+    (lub „— auto —”) przywraca wartość ze skanu/LLM.</p>
+  {% macro show(f, v) %}{% if v is none %}—{% elif f.kind == 'enum' %}{{ dict(enum_options[f.name]).get(v, v) }}{% elif f.kind == 'bool' %}{{ 'tak' if v else 'nie' }}{% elif f.kind == 'float' %}{{ v|num(6 if f.name in ('lat', 'lon') else 2) }}{% else %}{{ v }}{% endif %}{% endmacro %}
   <form method="post" action="/properties/{{ r.id }}/edit">
   <table class="kv edit">
+    <thead><tr><th>Pole</th><th>Wartość bieżąca</th><th>Zmień na</th></tr></thead>
     {% for f in d.fields %}
-    {% set cur = (form[f.name] if form is defined and f.name in form else (f.value if f.overridden else '')) %}
+    {% set cur = (form[f.name] if form is defined and f.name in form else f.input_value) %}
     <tr class="{{ 'overridden' if f.overridden else '' }}">
-      <th><label for="f-{{ f.name }}">{{ f.label }}</label>{% if f.overridden %} <span class="flag">ręcznie</span>{% endif %}</th>
+      <th><label for="f-{{ f.name }}">{{ f.label }}</label></th>
+      <td class="current">{{ show(f, f.value) }}{% if f.overridden %} <span class="flag">ręcznie</span><br><small class="muted">ze skanu/LLM: {{ show(f, f.source_value) }}</small>{% endif %}</td>
       <td>
         {% if f.kind == 'enum' or f.kind == 'bool' %}
         {% set opts = enum_options[f.name] if f.kind == 'enum' else enum_options['bool'] %}
         <select id="f-{{ f.name }}" name="{{ f.name }}">
           <option value="">— auto —</option>
-          {% for v, label in opts %}<option value="{{ v }}" {% if cur is not none and (cur|string|lower) == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          {% for v, label in opts %}<option value="{{ v }}" {% if (cur|string|lower) == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
         {% else %}
-        <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ '' if cur is none else cur }}">
+        <input id="f-{{ f.name }}" name="{{ f.name }}" value="{{ cur }}">
         {% endif %}
       </td>
-      <td class="muted">{% if f.source_value is none %}—{% elif f.kind == 'enum' %}{{ dict(enum_options[f.name]).get(f.source_value, f.source_value) }}{% elif f.kind == 'bool' %}{{ 'tak' if f.source_value else 'nie' }}{% elif f.kind == 'float' %}{{ f.source_value|num(6 if f.name in ('lat', 'lon') else 2) }}{% else %}{{ f.source_value }}{% endif %}</td>
     </tr>
     {% endfor %}
   </table>
