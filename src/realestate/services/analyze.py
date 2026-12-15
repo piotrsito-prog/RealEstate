@@ -21,6 +21,7 @@ from realestate.db.base import utcnow
 from realestate.db.models import (
     AnalysisState,
     GeoPrecision,
+    Heating,
     Listing,
     LlmResult,
     Market,
@@ -28,6 +29,7 @@ from realestate.db.models import (
     Renovation,
 )
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable, haversine_m
+from realestate.labels import HEATING_LABELS, RENOVATION_LABELS
 from realestate.llm import (
     ListingFacts,
     LlmProvider,
@@ -174,6 +176,11 @@ def known_fields(prop: Property, lst: Listing) -> dict[str, Any]:
         "floors_total": ev("floors_total"),
         "market": {"primary": "pierwotny", "secondary": "wtórny"}.get(str(market or "")),
         "monthly_admin_fee": ev("monthly_admin_fee"),
+        # stan z portalu (przed analizą LLM kolumna zawiera wartość ze strony ogłoszenia)
+        "renovation": RENOVATION_LABELS.get(str(prop.renovation or ""))
+        if prop.analysis_state == AnalysisState.PENDING
+        else None,
+        "heating": HEATING_LABELS.get(str(ev("heating") or "")),
         "build_year": prop.build_year,
         "street": ev("street"),
         "building_no": ev("building_no"),
@@ -184,7 +191,10 @@ def known_fields(prop: Property, lst: Listing) -> dict[str, Any]:
 
 def apply_facts(prop: Property, lst: Listing, f: ListingFacts) -> None:
     """Wynik LLM → kolumny nieruchomości (reguły: plan E1.4, Ustalenie 5)."""
-    prop.renovation = Renovation(f.renovation) if f.renovation else None
+    if f.renovation:  # null — zostaje stan z portalu (jeśli był)
+        prop.renovation = Renovation(f.renovation)
+    if prop.heating is None and f.heating:
+        prop.heating = Heating(f.heating)
     prop.furnished = f.furnished
     prop.broker_fee_pct = f.broker_fee_pct
     prop.key_money = f.key_money
@@ -213,6 +223,12 @@ def apply_facts(prop: Property, lst: Listing, f: ListingFacts) -> None:
             prop.building_no = f.building_no
     elif prop.street is None:
         prop.street = f.street
+    # CALC-01: w nowym budynku „do remontu” to błąd interpretacji — stan deweloperski
+    if (
+        prop.renovation in (Renovation.FULL, Renovation.PARTIAL)
+        and str(effective_value(prop, "market") or "") == Market.PRIMARY
+    ):
+        prop.renovation = Renovation.DEVELOPER
 
 
 def _run_llm(

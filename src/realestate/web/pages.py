@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.models import JobRun, JobState, Property, PropertyStatus
+from realestate.labels import HEATING_LABELS, MARKET_LABELS, RENOVATION_LABELS
 from realestate.services import criteria as crit
 from realestate.services import details, llm_queue
 from realestate.services import listing_query as lq
@@ -93,7 +94,8 @@ def list_page(
         "c": criteria, "page": page, "columns": COLUMNS, "error": error,
         "profiles": [p.name for p in cfg.search_profiles],
         "districts": lq.districts(session), "statuses": [s.value for s in PropertyStatus],
-        "flags": lq.FLAGS, "saved": crit.list_names(cfg), "flash": flash,
+        "flags": lq.FLAGS, "heating_labels": HEATING_LABELS, "saved": crit.list_names(cfg),
+        "flash": flash,
         "queued": llm_queue.queued_count(session),
     })  # fmt: skip
     if flash:
@@ -140,7 +142,7 @@ def change_notes(
 def save_criteria(
     cfg: CfgDep, name: Annotated[str, Form()], query: Annotated[str, Form()] = ""
 ) -> Response:
-    params = {k: v if len(v) > 1 or k in ("districts", "statuses", "flags") else v[0]
+    params = {k: v if len(v) > 1 or k in lq.LIST_FIELDS else v[0]
               for k, v in parse_qs(query, keep_blank_values=True).items()}  # fmt: skip
     try:
         c = lq.Criteria.model_validate(params)
@@ -173,9 +175,9 @@ def delete_criteria(request: Request, cfg: CfgDep, name: str) -> Response:
 # --- E1.7: szczegóły, edycja, najem, przeliczanie, zadania ----------------------------------
 
 ENUM_OPTIONS = {
-    "renovation": [("full", "do remontu"), ("partial", "do odświeżenia"),
-                   ("ready", "do zamieszkania"), ("developer", "stan deweloperski")],
-    "market": [("secondary", "wtórny"), ("primary", "pierwotny")],
+    "renovation": list(RENOVATION_LABELS.items()),
+    "market": list(MARKET_LABELS.items()),
+    "heating": list(HEATING_LABELS.items()),
     "bool": [("true", "tak"), ("false", "nie")],
 }  # fmt: skip
 JOB_BUTTONS = [
@@ -364,8 +366,7 @@ def stats_status(request: Request, session: SessionDep, cfg: CfgDep) -> Response
 
 
 def _criteria_from_query(query: str) -> lq.Criteria:
-    lists = ("districts", "statuses", "flags")
-    params = {k: v if k in lists else v[-1]
+    params = {k: v if k in lq.LIST_FIELDS else v[-1]
               for k, v in parse_qs(query, keep_blank_values=True).items()}  # fmt: skip
     return lq.Criteria.model_validate(params)
 

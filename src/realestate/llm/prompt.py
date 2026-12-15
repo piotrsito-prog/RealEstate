@@ -12,7 +12,11 @@ Zasady:
 - Nie zgaduj: gdy informacji nie ma w ogłoszeniu ani w znanych danych, wpisz null.
 - renovation: "full" — wymaga generalnego remontu; "partial" — do odświeżenia lub
   częściowego remontu; "ready" — do zamieszkania / po remoncie; "developer" — stan
-  deweloperski (do wykończenia).
+  deweloperski (do wykończenia). Rynek pierwotny: "developer", chyba że ogłoszenie mówi
+  o wykończeniu pod klucz ("ready").
+- heating: rodzaj ogrzewania — "urban" (miejskie, sieciowe, MPEC/Veolia), "gas" (gazowe,
+  piec/kocioł gazowy), "electric", "boiler_room" (kotłownia osiedlowa lub w budynku),
+  "tiled_stove" (piece kaflowe), "heat_pump" (pompa ciepła), "other"; null, gdy nie podano.
 - furnished: true, gdy mieszkanie jest sprzedawane z meblami (kuchnia w zabudowie to za mało).
 - broker: true, gdy ogłasza biuro/pośrednik (także gdy ogłoszenie jest od firmy), false —
   bezpośrednio od właściciela; prowizja tylko, gdy jest podana liczbowo (w procentach; kwotę
@@ -33,6 +37,8 @@ KNOWN_LABELS = {
     "floors_total": "liczba pięter",
     "market": "rynek",
     "monthly_admin_fee": "czynsz [zł/mies.]",
+    "renovation": "stan wykończenia (portal)",
+    "heating": "ogrzewanie",
     "build_year": "rok budowy",
     "street": "ulica",
     "building_no": "numer budynku",

@@ -20,6 +20,7 @@ from realestate.db.base import utcnow
 from realestate.db.models import (
     Analysis,
     AnalysisState,
+    Heating,
     Listing,
     Property,
     PropertyStatus,
@@ -44,6 +45,9 @@ SORT_KEYS: tuple[str, ...] = SortKey.__args__  # type: ignore[attr-defined]
 DEFAULT_STATUSES = [PropertyStatus.NEW, PropertyStatus.WATCHED, PropertyStatus.CONTACT]
 
 
+LIST_FIELDS = ("districts", "heating", "statuses", "flags")  # pola wielokrotnego wyboru
+
+
 class Criteria(BaseModel):
     """Kryteria widoku listy — także zawartość plików kryteriów (WEB-02, REP-02)."""
 
@@ -51,6 +55,7 @@ class Criteria(BaseModel):
 
     profile: str | None = None
     districts: list[str] = Field(default_factory=list)
+    heating: list[Heating] = Field(default_factory=list)  # DATA-07
     price_min: float | None = None
     price_max: float | None = None
     price_m2_min: float | None = None
@@ -78,7 +83,7 @@ class Criteria(BaseModel):
     def _empty_is_none(cls, v: Any, info) -> Any:
         """Puste pola formularza = brak kryterium; puste elementy list pomijane."""
         if isinstance(v, str) and v.strip() == "":
-            return [] if info.field_name in ("districts", "statuses", "flags") else None
+            return [] if info.field_name in LIST_FIELDS else None
         if isinstance(v, list):
             return [x for x in v if not (isinstance(x, str) and x.strip() == "")]
         return v
@@ -108,6 +113,9 @@ class PropertyRow:
     floor: int | None
     price: float | None
     price_m2: float | None
+    market: str | None = None
+    renovation: str | None = None
+    heating: str | None = None
     renovation_cost: float | None = None
     broker_cost: float | None = None
     pcc_cost: float | None = None
@@ -195,6 +203,9 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         rooms=_ev(prop, "rooms"),
         floor=_ev(prop, "floor"),
         price=price,
+        market=_enum_str(_ev(prop, "market")),
+        renovation=_enum_str(_ev(prop, "renovation")),
+        heating=_enum_str(_ev(prop, "heating")),
         price_m2=(price / area) if price and area else None,
         status=_enum_str(prop.status) or "new",
         notes=prop.notes,
@@ -292,6 +303,8 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
     if c.districts and (
         r.district is None or fold(r.district) not in {fold(d) for d in c.districts}
     ):
+        return False
+    if c.heating and r.heating not in {h.value for h in c.heating}:
         return False
     checks = [
         (r.price, c.price_min, c.price_max),

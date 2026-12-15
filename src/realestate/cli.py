@@ -163,6 +163,39 @@ def db_upgrade() -> None:
     typer.echo(f"Baza aktualna: {cfg.db_path}")
 
 
+@db_app.command("refresh-details")
+def db_refresh_details() -> None:
+    """Uzupełnij ogrzewanie i stan wykończenia z zapisanych migawek ogłoszeń, przelicz.
+
+    Bez sieci i bez LLM; dla danych zebranych przed E1.8 (DATA-07, SCAN-05).
+    """
+    cfg = _load()
+    from realestate.services.scan import refresh_from_snapshots
+
+    engine = None
+    try:
+        engine, factory = _session(cfg)
+        with _job(cfg, factory, "recalc", ["db", "refresh-details"]) as t, factory() as session:
+            ref = refresh_from_snapshots(session, cfg)
+            t.add("refresh", ref)
+            typer.echo(
+                f"Migawki: {ref.listings}, uzupełnione nieruchomości: {ref.updated}, "
+                f"brak pliku: {ref.missing}"
+            )
+            res = _recalc_step(session, cfg, None)
+            t.add("recalc", res)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    _print_errors(ref.errors)
+    if ref.errors or res.errors:
+        raise typer.Exit(EXIT_ERROR)
+
+
 @app.command()
 def backup() -> None:
     """Kopia bazy z rotacją (OPS-03)."""

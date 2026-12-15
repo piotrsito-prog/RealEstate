@@ -12,6 +12,10 @@
       <select name="districts" multiple size="4">
         {% for d in districts %}<option {% if d in c.districts %}selected{% endif %}>{{ d }}</option>{% endfor %}
       </select></label>
+    <label>Ogrzewanie
+      <select name="heating" multiple size="4">
+        {% for v, label in heating_labels.items() %}<option value="{{ v }}" {% if v in c.heating %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
     {% for key, label in [("price", "Cena"), ("price_m2", "zł/m²"), ("area", "Metraż"), ("rooms", "Pokoje"), ("roi", "ROI %"), ("discount", "Rabat %")] %}
     <label>{{ label }}
       <span class="range">

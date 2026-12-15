@@ -201,18 +201,31 @@ DETAIL_PROPERTY_FIELDS = {
     "market": "market",
     "admin_fee": "monthly_admin_fee",
     "build_year": "build_year",
+    "heating": "heating",
     "lat": "lat",
     "lon": "lon",
 }
 
 
-def apply_detail(lst: Listing, d: ListingDetail, now: datetime, snapshot_dir: Path | None) -> bool:
-    """Uzupełnij ogłoszenie i nieruchomość danymi ze strony (SCAN-05). True — zmiana ceny."""
-    prop = lst.property
+def apply_portal_facts(prop: Property, d: ListingDetail) -> None:
+    """Pola nieruchomości ze strony ogłoszenia (SCAN-05, DATA-07).
+
+    Stan wykończenia z portalu nie zastępuje wyniku LLM: zapisywany przed analizą LLM albo
+    gdy pole jest puste (kolejność: nadpisanie > LLM > portal — CALC-01).
+    """
     for src, dst in DETAIL_PROPERTY_FIELDS.items():
         value = getattr(d, src)
         if value is not None:
             setattr(prop, dst, value)
+    if d.renovation is not None and (
+        prop.renovation is None or prop.analysis_state == AnalysisState.PENDING
+    ):
+        prop.renovation = d.renovation
+
+
+def apply_detail(lst: Listing, d: ListingDetail, now: datetime, snapshot_dir: Path | None) -> bool:
+    """Uzupełnij ogłoszenie i nieruchomość danymi ze strony (SCAN-05). True — zmiana ceny."""
+    apply_portal_facts(lst.property, d)
     lst.description = d.description or lst.description
     lst.agency_name = d.agency_name or lst.agency_name
     lst.agent_name = d.agent_name or lst.agent_name
@@ -227,6 +240,46 @@ def apply_detail(lst: Listing, d: ListingDetail, now: datetime, snapshot_dir: Pa
         lst.raw_snapshot_ref = rel.as_posix()
     lst.details_fetched_at = now
     return changed
+
+
+@dataclass
+class RefreshResult:
+    listings: int = 0  # przeczytane migawki
+    updated: int = 0  # nieruchomości ze zmienionym ogrzewaniem lub stanem
+    missing: int = 0  # brak pliku migawki
+    errors: list[str] = field(default_factory=list)
+
+
+def refresh_from_snapshots(session: Session, cfg: AppConfig) -> RefreshResult:
+    """Uzupełnij puste ogrzewanie i stan wykończenia z zapisanych migawek (bez sieci).
+
+    Dla danych zebranych przed E1.8 (DATA-07, SCAN-05). Inne pola zostają bez zmian.
+    """
+    res = RefreshResult()
+    q = select(Listing).where(Listing.raw_snapshot_ref.is_not(None)).order_by(Listing.id)
+    for lst in session.scalars(q):
+        portal = get_portal(lst.portal)
+        path = cfg.snapshot_dir / lst.raw_snapshot_ref
+        if portal is None or not path.is_file():
+            res.missing += 1
+            continue
+        try:
+            d = portal.parse_raw(json.loads(path.read_text(encoding="utf-8")))
+        except (ValueError, ParseError) as e:
+            res.errors.append(f"{lst.raw_snapshot_ref}: {e}")
+            continue
+        res.listings += 1
+        prop = lst.property
+        before = (prop.heating, prop.renovation)
+        if prop.heating is None and d.heating is not None:
+            prop.heating = d.heating
+        if prop.renovation is None and d.renovation is not None:
+            prop.renovation = d.renovation
+        if (prop.heating, prop.renovation) != before:
+            res.updated += 1
+    session.commit()
+    log.info("migawki: %s", res)
+    return res
 
 
 # --- przebieg ---------------------------------------------------------------------
