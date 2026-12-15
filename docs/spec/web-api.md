@@ -58,6 +58,10 @@ Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie dup
 Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.
 - Etap: E1.7 · Status: done (2026-12-15; `rcn-sync` i `report` — przyciski nieaktywne do E2; zadanie = osobny proces CLI `--job-id`)
 
+### WEB-11 — Zaznaczanie ofert do analizy LLM
+Na liście nieruchomości: pole wyboru przy każdej pozycji, akcje „dodaj zaznaczone”, „dodaj całą stronę”, „dodaj wszystkie wyniki wyszukiwania” do kolejki analizy LLM (z opcją „także już przeanalizowane”), „usuń zaznaczone z kolejki”, „analizuj kolejkę teraz”; flaga i filtr „w kolejce LLM”. API: `GET|POST|DELETE /api/v1/llm-queue`. Reguły: LLM-06.
+- Etap: E1.7.3 · Status: planned
+
 ### WEB-08 — Zatrzymanie zadania
 Trwający przebieg można zatrzymać ze strony (panel zadań, podgląd przebiegu) i przez API — szczegóły w JOB-03.
 - Etap: E1.7.1 · Status: done (2026-12-15; przyciski „Zatrzymaj”, „Zatrzymaj i wycofaj”, „Wymuś zakończenie”)
