@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_maps.html" import map_button %}
+{% set p = m.property %}
+{% block title %}Okolica — {{ p.address }} — RealEstate{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<script src="/static/leaflet/leaflet.js" defer></script>
+<script src="/static/map-core.js" defer></script>
+<script src="/static/area-map.js" defer></script>{% endblock %}
+{% block content %}
+<p><a href="/properties/{{ p.id }}">‹ szczegóły nieruchomości</a>
+  {{ map_button("/properties/" ~ p.id ~ "/rentals/map", "Oferty najmu na mapie") }}
+  {{ map_button("/properties/" ~ p.id ~ "/comparables/map", "Próba rabatu na mapie") }}
+  {% if loc %}<a class="small-link" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">otwórz w OSM ↗</a>{% endif %}</p>
+<h1>Okolica: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
+<p class="legend">
+  <span class="dot" style="background:#a371f7"></span> przystanki
+  <span class="dot" style="background:#e3b341"></span> sklepy
+  <span class="dot" style="background:#db61a2"></span> usługi (apteka, poczta, bank, lekarz, gastronomia, szkoły…)
+  · okręgi 500 m i 1 km · linie komunikacji na warstwie ÖPNVKarte; warstwy włączysz w prawym górnym rogu
+</p>
+<div id="map" class="map" aria-label="Mapa okolicy"></div>
+<p class="muted" id="poi-status">Punkty okolicy wczytuje przeglądarka z OpenStreetMap (Overpass).</p>
+<script type="application/json" id="map-data">{{ m|tojson }}</script>
+{% endblock %}

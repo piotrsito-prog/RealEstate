@@ -298,6 +298,17 @@ def get_rental_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[s
     return actions.rental_map(session, cfg, prop)
 
 
+@router.get("/properties/{property_id}/area-map", summary="Mapa okolicy (WEB-14)")
+def get_area_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    return actions.area_map(cfg, actions.get_property(session, property_id))
+
+
+@router.get("/properties/{property_id}/sale-map",
+            summary="Oferty sprzedaży na mapie — próba rabatu (WEB-15)")  # fmt: skip
+def get_sale_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    return actions.sale_map(session, cfg, actions.get_property(session, property_id))
+
+
 @router.post("/properties/{property_id}/rentals/link",
              summary="Dodaj oferty najmu z bazy do porównania (WEB-12, RENT-05)")  # fmt: skip
 def link_rentals(

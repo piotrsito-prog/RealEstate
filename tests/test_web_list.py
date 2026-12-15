@@ -179,6 +179,11 @@ def test_every_page_action_has_api_endpoint(client):
         ("GET", "/stats"): ("get", "/api/v1/stats"),
         ("POST", "/queue"): ("post", "/api/v1/llm-queue"),
         ("GET", "/stats/status"): ("get", "/api/v1/stats"),
+        # E1.9
+        ("GET", "/properties/{property_id}/map"):
+            ("get", "/api/v1/properties/{property_id}/area-map"),
+        ("GET", "/properties/{property_id}/comparables/map"):
+            ("get", "/api/v1/properties/{property_id}/sale-map"),
         # E1.8
         ("GET", "/properties/{property_id}/rentals/map"):
             ("get", "/api/v1/properties/{property_id}/rental-map"),

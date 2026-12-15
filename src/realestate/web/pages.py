@@ -311,6 +311,28 @@ def rental_map_page(
     return _render(request, "rental_map.html", {"m": data, "msg": msg})
 
 
+@router.get("/properties/{property_id}/map", response_class=HTMLResponse)
+def area_map_page(request: Request, property_id: int, session: SessionDep, cfg: CfgDep) -> Response:
+    """Mapa okolicy: komunikacja, sklepy, usługi (WEB-14)."""
+    prop = actions.get_property(session, property_id)
+    try:
+        data = actions.area_map(cfg, prop)
+    except HTTPException as e:
+        return _to_detail(property_id, str(e.detail))
+    return _render(request, "area_map.html", {"m": data, "loc": _location(prop)})
+
+
+@router.get("/properties/{property_id}/comparables/map", response_class=HTMLResponse)
+def sale_map_page(request: Request, property_id: int, session: SessionDep, cfg: CfgDep) -> Response:
+    """Próba rabatu z mapy (WEB-15, CALC-09)."""
+    prop = actions.get_property(session, property_id)
+    try:
+        data = actions.sale_map(session, cfg, prop)
+    except HTTPException as e:
+        return _to_detail(property_id, str(e.detail))
+    return _render(request, "sale_map.html", {"m": data, "MARKET_LABELS": MARKET_LABELS})
+
+
 @router.post("/properties/{property_id}/rentals/link")
 def link_rentals_page(
     property_id: int, session: SessionDep, cfg: CfgDep,

@@ -33,6 +33,30 @@ class NoLocation(ValueError):
     pass
 
 
+def property_point(prop: Property) -> dict[str, Any]:
+    """Nieruchomość na mapie: współrzędne efektywne i adres (wspólne dla map)."""
+    lat, lon = effective_value(prop, "lat"), effective_value(prop, "lon")
+    if lat is None or lon is None:
+        raise NoLocation("Nieruchomość nie ma lokalizacji — uzupełnij adres lub współrzędne")
+    street, no = effective_value(prop, "street"), effective_value(prop, "building_no")
+    return {
+        "id": prop.id, "lat": float(lat), "lon": float(lon),
+        "area_m2": effective_value(prop, "area_m2"), "rooms": effective_value(prop, "rooms"),
+        "address": " ".join(x for x in (street, no) if x) or (prop.title or f"#{prop.id}"),
+        "district": effective_value(prop, "district"),
+        "precision": _plain(prop.geo_precision) if prop.geo_precision else None,
+    }  # fmt: skip
+
+
+def area_map(cfg: AppConfig, prop: Property) -> dict[str, Any]:
+    """Mapa okolicy (WEB-14): mieszkanie, okręgi 500 m i 1 km, punkty z Overpass w przeglądarce."""
+    return {
+        "property": property_point(prop),
+        "rings_m": [500, 1000],
+        "poi_radius_m": cfg.map.poi_radius_m,
+    }
+
+
 def _plain(v: Any) -> Any:
     return getattr(v, "value", v)
 
@@ -41,10 +65,8 @@ def rental_map(
     session: Session, cfg: AppConfig, prop: Property, now: datetime | None = None
 ) -> dict[str, Any]:
     now = now or utcnow()
-    lat, lon = effective_value(prop, "lat"), effective_value(prop, "lon")
-    if lat is None or lon is None:
-        raise NoLocation("Nieruchomość nie ma lokalizacji — uzupełnij adres lub współrzędne")
-    lat, lon = float(lat), float(lon)
+    point = property_point(prop)
+    lat, lon = point["lat"], point["lon"]
     radius = cfg.rental_match.map_radius_m
     area, rooms = effective_value(prop, "area_m2"), effective_value(prop, "rooms")
     links = {link.rental_id: link for link in prop.rental_links}
@@ -82,16 +104,11 @@ def rental_map(
     a = session.scalar(
         select(Analysis).where(Analysis.property_id == prop.id).order_by(Analysis.id.desc())
     )
-    street, no = effective_value(prop, "street"), effective_value(prop, "building_no")
     return {
-        "property": {
-            "id": prop.id, "lat": lat, "lon": lon, "area_m2": area, "rooms": rooms,
-            "address": " ".join(x for x in (street, no) if x) or (prop.title or f"#{prop.id}"),
-            "district": effective_value(prop, "district"),
-            "precision": _plain(prop.geo_precision) if prop.geo_precision else None,
-        },
+        "property": point,
         "rings_m": [x for x in RINGS_M if x < radius],
         "max_radius_m": radius,
+        "poi_radius_m": cfg.map.poi_radius_m,
         "match_radius_m": cfg.rental_match.radius_m,
         "rentals": rentals,
         "district_only": district_only,

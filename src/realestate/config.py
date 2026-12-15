@@ -188,6 +188,10 @@ class Ui(_Strict):
     page_size: Annotated[int, Field(gt=0, le=500)] = 50
 
 
+class MapCfg(_Strict):
+    poi_radius_m: PosInt = 1000  # punkty okolicy z Overpass na mapach (WEB-14)
+
+
 class Web(_Strict):
     host: str = "127.0.0.1"  # 0.0.0.0 = dostęp z LAN (decyzja 0008)
     port: Annotated[int, Field(gt=0, lt=65536)] = 8000
@@ -226,6 +230,7 @@ class AppConfig(_Strict):
     geocode: Geocode = Field(default_factory=Geocode)
     ui: Ui = Field(default_factory=Ui)
     web: Web = Field(default_factory=Web)
+    map: MapCfg = Field(default_factory=MapCfg)
     report: Report = Field(default_factory=Report)
     backup: Backup = Field(default_factory=Backup)
     jobs: Jobs = Field(default_factory=Jobs)

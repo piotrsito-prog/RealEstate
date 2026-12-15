@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_maps.html" import map_button %}
 {% set r = d.row %}
 {% block title %}{{ r.address }} — RealEstate{% endblock %}
 {% block content %}
@@ -16,11 +17,8 @@
     <button>Zapisz notatkę</button></form>
   <form method="post" action="/properties/{{ r.id }}/recalc" class="inline"><button>Przelicz</button></form>
   <form method="post" action="/properties/{{ r.id }}/analyze" class="inline"><button>Wymuś analizę LLM</button></form>
-  {% if loc %}
-  <a class="button" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">Pokaż na mapie OSM ↗</a>
-  {% else %}
-  <button type="button" disabled title="Uzupełnij adres lub współrzędne">Pokaż na mapie OSM</button>
-  {% endif %}
+  {{ map_button("/properties/" ~ r.id ~ "/map", "Pokaż na mapie (komunikacja, sklepy, usługi)", loc) }}
+  {% if loc %}<a class="small-link" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">otwórz w OSM ↗</a>{% endif %}
 </div>
 
 {% set fx = d.formulas %}
@@ -37,7 +35,7 @@
     <tr><th>Notariusz i opłaty</th><td>{{ a.notary_cost|money }}{{ f('notary_cost') }}</td></tr>
     <tr><th>Umeblowanie</th><td>{{ a.furnishing_cost|money }}{{ f('furnishing_cost') }}</td></tr>
     <tr class="total"><th>Inwestycja</th><td>{{ a.total_investment|money }} zł{{ f('total_investment') }}<br>{{ r.final_price_m2|money }} zł/m²{{ f('final_price_m2') }}</td></tr>
-    <tr><th>Najem (mediana)</th><td>{{ a.monthly_rent|money }} zł/mies.{{ f('monthly_rent') }}{% if a.low_data %} — mało danych{% endif %}</td></tr>
+    <tr><th>Najem (mediana)</th><td>{{ a.monthly_rent|money }} zł/mies.{% if a.inputs.get('rent_override') is none and a.monthly_rent is not none %} <small class="formula">(mediana z <a href="#rentals">{{ a.rent_sample_size }} ofert najmu</a>)</small>{% else %}{{ f('monthly_rent') }}{% endif %}{% if a.low_data %} — mało danych{% endif %}</td></tr>
     <tr><th>Przychód brutto</th><td>{{ a.annual_rent_gross|money }} zł/rok{{ f('annual_rent_gross') }}</td></tr>
     <tr><th>Przychód netto</th><td>{{ a.annual_rent_net|money }} zł/rok{{ f('annual_rent_net') }}</td></tr>
     <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}{{ f('roi_pct') }}</td></tr>
@@ -110,9 +108,8 @@
   </tbody>
 </table>
 
-<h2>Oferty najmu ({{ d.rentals|length }})
-  {% if loc %}<a class="button" href="/properties/{{ r.id }}/rentals/map">Dodaj oferty najmu z mapy</a>
-  {% else %}<button type="button" disabled title="Uzupełnij adres lub współrzędne">Dodaj oferty najmu z mapy</button>{% endif %}</h2>
+<h2 id="rentals">Oferty najmu ({{ d.rentals|length }})
+  {{ map_button("/properties/" ~ r.id ~ "/rentals/map", "Dodaj oferty najmu z mapy", loc) }}</h2>
 <form method="post" action="/properties/{{ r.id }}/rentals" class="criteria">
   <input name="url" type="url" placeholder="link do oferty najmu (Otodom)" required size="60">
   <button>Dodaj ofertę</button>
@@ -147,7 +144,8 @@
   </tbody>
 </table>
 
-<h2 id="comparables">Oferty sprzedaży do rabatu ({{ d.comparables|selectattr('state', 'ne', 'excluded')|list|length }}){% if a and a.inputs.get('offers_median_m2') %} — mediana {{ a.inputs['offers_median_m2']|money }} zł/m²{% endif %}</h2>
+<h2 id="comparables">Oferty sprzedaży do rabatu ({{ d.comparables|selectattr('state', 'ne', 'excluded')|list|length }}){% if a and a.inputs.get('offers_median_m2') %} — mediana {{ a.inputs['offers_median_m2']|money }} zł/m²{% endif %}
+  {{ map_button("/properties/" ~ r.id ~ "/comparables/map", "Edytuj próbę z mapy", loc) }}</h2>
 <p class="muted">Próba automatyczna: aktywne oferty z tej samej dzielnicy i rynku (bez tej nieruchomości).
   Rabat liczony, gdy próba ma co najmniej {{ min_offer_samples }} ofert.</p>
 <form method="post" action="/properties/{{ r.id }}/comparables" class="criteria">
