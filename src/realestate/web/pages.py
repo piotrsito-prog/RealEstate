@@ -40,6 +40,7 @@ COLUMNS = [  # (klucz sortowania, nagłówek)
 
 ASSUMPTION_LABELS = {
     "renovation_unknown_partial": "stan remontu nieznany — przyjęto częściowy",
+    "renovation_unknown_developer": "stan nieznany, rynek pierwotny — przyjęto deweloperski",
     "furnished_unknown_unfurnished": "umeblowanie nieznane — przyjęto brak mebli",
     "market_unknown_secondary": "rynek nieznany — przyjęto wtórny (PCC)",
     "broker_unknown_default_fee": "pośrednik nieznany — przyjęto prowizję domyślną",

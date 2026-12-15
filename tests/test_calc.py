@@ -9,6 +9,7 @@ from realestate.services.calc import (
     A_FURNISHED,
     A_MARKET,
     A_RENOVATION,
+    A_RENOVATION_DEVELOPER,
     CalcInputs,
     compute,
     discount_pct,
@@ -85,6 +86,18 @@ def test_developer_and_full_rates(cfg):
     assert compute(i, cfg).renovation_cost == 150_000
     i.renovation = "ready"
     assert compute(i, cfg).renovation_cost == 0
+
+
+def test_primary_market_unknown_state_is_developer(cfg):
+    """CALC-01: rynek pierwotny bez stanu → deweloperski (założenie), jawny stan wygrywa."""
+    i = reference()
+    i.market, i.renovation = "primary", None
+    r = compute(i, cfg)
+    assert r.renovation_cost == 125_000 and A_RENOVATION_DEVELOPER in r.assumptions
+    assert A_RENOVATION not in r.assumptions
+    i.renovation = "ready"
+    r = compute(i, cfg)
+    assert r.renovation_cost == 0 and A_RENOVATION_DEVELOPER not in r.assumptions
 
 
 def test_without_rent_no_income(cfg):

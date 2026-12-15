@@ -14,6 +14,7 @@ from realestate.config import AppConfig
 
 # założenia (flaga „założenie”)
 A_RENOVATION = "renovation_unknown_partial"
+A_RENOVATION_DEVELOPER = "renovation_unknown_developer"  # rynek pierwotny
 A_FURNISHED = "furnished_unknown_unfurnished"
 A_MARKET = "market_unknown_secondary"
 A_BROKER = "broker_unknown_default_fee"
@@ -77,7 +78,10 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     assumptions: list[str] = []
 
     renovation = inp.renovation
-    if renovation is None:
+    if renovation is None and inp.market == "primary":
+        renovation = "developer"  # nowe mieszkania zwykle w stanie deweloperskim
+        assumptions.append(A_RENOVATION_DEVELOPER)
+    elif renovation is None:
         renovation = "partial"
         assumptions.append(A_RENOVATION)
     renovation_cost = inp.area_m2 * getattr(c.renovation_per_m2, renovation)
