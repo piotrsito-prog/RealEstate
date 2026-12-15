@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated
-from urllib.parse import parse_qs, urlencode
+from urllib.parse import parse_qs, quote, unquote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from realestate.config import AppConfig
 from realestate.db.models import JobRun, JobState, Property, PropertyStatus
 from realestate.services import criteria as crit
-from realestate.services import details
+from realestate.services import details, llm_queue
 from realestate.services import listing_query as lq
 from realestate.services import stats as stats_svc
 from realestate.services.properties import set_notes, set_status
@@ -45,6 +45,15 @@ ASSUMPTION_LABELS = {
     "no_location": "brak lokalizacji — brak dopasowań najmu",
     "no_rent_data": "brak danych o najmie — brak ROI",
 }
+
+
+FLASH = "flash"  # jednorazowy komunikat dla listy (parametry listy to wyłącznie kryteria)
+
+
+def _with_flash(url: str, msg: str) -> RedirectResponse:
+    resp = RedirectResponse(url, status_code=303)
+    resp.set_cookie(FLASH, quote(msg), max_age=60, samesite="lax")
+    return resp
 
 
 def _render(request: Request, name: str, ctx: dict, status: int = 200) -> HTMLResponse:
@@ -79,12 +88,17 @@ def list_page(
         page = lq.query(session, cfg, criteria)
     except lq.UnknownProfileName as e:
         error, page = str(e), lq.Page(rows=[], total=0, page=1, page_size=cfg.ui.page_size)
-    return _render(request, "list.html", {
+    flash = unquote(request.cookies.get(FLASH, ""))
+    resp = _render(request, "list.html", {
         "c": criteria, "page": page, "columns": COLUMNS, "error": error,
         "profiles": [p.name for p in cfg.search_profiles],
         "districts": lq.districts(session), "statuses": [s.value for s in PropertyStatus],
-        "flags": lq.FLAGS, "saved": crit.list_names(cfg),
+        "flags": lq.FLAGS, "saved": crit.list_names(cfg), "flash": flash,
+        "queued": llm_queue.queued_count(session),
     })  # fmt: skip
+    if flash:
+        resp.delete_cookie(FLASH)
+    return resp
 
 
 @router.post("/properties/{property_id}/status", response_class=HTMLResponse)
@@ -164,8 +178,11 @@ ENUM_OPTIONS = {
     "market": [("secondary", "wtórny"), ("primary", "pierwotny")],
     "bool": [("true", "tak"), ("false", "nie")],
 }  # fmt: skip
-JOB_BUTTONS = [("scan", "Skan portali"), ("analyze", "Analiza LLM"),
-               ("recalc", "Przelicz wszystko"), ("run", "Całość (run)")]  # fmt: skip
+JOB_BUTTONS = [
+    ("scan", "Skan portali"),
+    ("recalc", "Przelicz wszystko"),
+    ("run", "Całość (run)"),
+]  # fmt: skip  — analiza LLM ma osobny formularz
 
 
 def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> dict:
@@ -264,19 +281,30 @@ def ignore_page(
 
 @router.get("/jobs", response_class=HTMLResponse)
 def jobs_page(request: Request, session: SessionDep, error: str = "") -> Response:
+    from datetime import datetime, timedelta
+
     runs = list(session.scalars(select(JobRun).order_by(JobRun.id.desc()).limit(50)))
     current = [r for r in runs if r.state is JobState.RUNNING]
-    return _render(request, "jobs.html", {"runs": runs, "current": current,
-                                          "buttons": JOB_BUTTONS, "error": error})  # fmt: skip
+    since = (datetime.now() - timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
+    return _render(request, "jobs.html", {
+        "runs": runs, "current": current, "buttons": JOB_BUTTONS, "error": error,
+        "since_default": since.strftime("%Y-%m-%dT%H:%M"),
+        "queued": llm_queue.queued_count(session),
+    })  # fmt: skip
 
 
 @router.post("/jobs")
 def start_job_page(
     session: SessionDep, cfg: CfgDep, kind: Annotated[str, Form()],
     launch_fn: Annotated[object, Depends(launcher)],
+    since: Annotated[str, Form()] = "", queue_only: Annotated[bool, Form()] = False,
+    include_analyzed: Annotated[bool, Form()] = False,
 ) -> Response:  # fmt: skip
     try:
-        run = actions.launch(launch_fn, session, cfg, kind)
+        extra = None
+        if kind == "analyze":
+            extra = actions.analyze_args(since or None, include_analyzed, queue_only)
+        run = actions.launch(launch_fn, session, cfg, kind, None, extra)
     except HTTPException as e:
         return RedirectResponse(f"/jobs?{urlencode({'error': e.detail})}", status_code=303)
     return RedirectResponse(f"/jobs/{run.id}", status_code=303)
@@ -330,3 +358,50 @@ def stats_page(request: Request, session: SessionDep, cfg: CfgDep) -> Response:
 def stats_status(request: Request, session: SessionDep, cfg: CfgDep) -> Response:
     """Fragment stanu bazy odświeżany przez htmx co 5 s."""
     return _render(request, "_db_state.html", {"db": stats_svc.db_state(session, cfg)})
+
+
+# --- E1.7.3: kolejka analizy LLM (WEB-11, LLM-06) -----------------------------------------
+
+
+def _criteria_from_query(query: str) -> lq.Criteria:
+    lists = ("districts", "statuses", "flags")
+    params = {k: v if k in lists else v[-1]
+              for k, v in parse_qs(query, keep_blank_values=True).items()}  # fmt: skip
+    return lq.Criteria.model_validate(params)
+
+
+@router.post("/queue")
+async def queue_action(request: Request, session: SessionDep, cfg: CfgDep) -> Response:
+    """Zaznaczone / bieżąca strona / wszystkie wyniki → kolejka LLM; albo usuń zaznaczone."""
+    form = await request.form()
+    action = str(form.get("action", "selected"))
+    query = str(form.get("query", ""))
+    back = f"/properties?{query}" if query else "/properties"
+    include = form.get("include_analyzed") in ("true", "on", "1")
+
+    def ints(name: str) -> list[int]:
+        return [int(x) for x in form.getlist(name) if str(x).isdigit()]
+
+    if action == "remove":
+        r = llm_queue.remove(session, ints("ids"))
+        return _with_flash(
+            back, f"Usunięto z kolejki LLM: {r.removed}. W kolejce: {r.queued_total}."
+        )
+    if action == "page":
+        ids = ints("page_ids")
+    elif action == "all":
+        try:
+            ids = lq.query_ids(session, cfg, _criteria_from_query(query))
+        except (ValidationError, lq.UnknownProfileName) as e:
+            raise HTTPException(422, f"Kryteria: {e}") from e
+    else:
+        ids = ints("ids")
+    if not ids:
+        return _with_flash(back, "Nie zaznaczono żadnej oferty.")
+    r = llm_queue.add(session, ids, include_analyzed=include)
+    msg = f"Dodano do kolejki LLM: {r.added}"
+    if r.already:
+        msg += f", już w kolejce: {r.already}"
+    if r.skipped_analyzed:
+        msg += f", pominięto już przeanalizowane: {r.skipped_analyzed}"
+    return _with_flash(back, f"{msg}. W kolejce: {r.queued_total}.")

@@ -63,11 +63,29 @@
 </section>
 
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
-<p class="summary">Znaleziono: <strong>{{ page.total }}</strong></p>
+{% if flash %}<p class="ok">{{ flash }}</p>{% endif %}
+<p class="summary">Znaleziono: <strong>{{ page.total }}</strong> · w kolejce LLM: <strong>{{ queued }}</strong></p>
+
+<form id="queue-form" method="post" action="/queue" class="queue-bar">
+  <input type="hidden" name="query" value="{{ criteria_query(c) }}">
+  {% for r in page.rows %}<input type="hidden" name="page_ids" value="{{ r.id }}">{% endfor %}
+  <span>Kolejka analizy LLM:</span>
+  <button name="action" value="selected">Dodaj zaznaczone</button>
+  <button name="action" value="page">Dodaj całą stronę ({{ page.rows|length }})</button>
+  <button name="action" value="all" onclick="return confirm('Dodać wszystkie wyniki wyszukiwania ({{ page.total }}) do kolejki LLM?')">Dodaj wszystkie wyniki ({{ page.total }})</button>
+  <label class="inline-check"><input type="checkbox" name="include_analyzed" value="true"> także już przeanalizowane</label>
+  <button name="action" value="remove">Usuń zaznaczone z kolejki</button>
+</form>
+<form method="post" action="/jobs" class="inline queue-run">
+  <input type="hidden" name="kind" value="analyze"><input type="hidden" name="queue_only" value="true">
+  <button {% if not queued %}disabled{% endif %}>Analizuj kolejkę teraz ({{ queued }})</button>
+</form>
 
 <div class="table-wrap">
 <table class="list">
   <thead><tr>
+    <th><input type="checkbox" aria-label="Zaznacz wszystkie na stronie"
+         onclick="document.querySelectorAll('input.pick').forEach(x => x.checked = this.checked)"></th>
     {% for key, label in columns %}
     <th class="{{ 'sorted ' ~ c.order if c.sort == key else '' }}">
       <a href="/properties?{{ criteria_query(c, sort=key, order=('asc' if c.sort == key and c.order == 'desc' else 'desc'), page=1) }}">{{ label }}</a></th>
@@ -77,6 +95,7 @@
   <tbody>
   {% for r in page.rows %}
   <tr class="{{ 'opportunity' if 'opportunity' in r.flags else '' }}">
+    <td><input type="checkbox" class="pick" name="ids" value="{{ r.id }}" form="queue-form" aria-label="Zaznacz {{ r.address }}"></td>
     <td><a href="/properties/{{ r.id }}">{{ r.address }}</a>{% if r.district %}<br><small>{{ r.district }}</small>{% endif %}
       {% if r.url %}<br><small><a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.portal }} ↗</a></small>{% endif %}</td>
     <td class="n">{{ r.area_m2|num }}</td>
@@ -100,7 +119,7 @@
         </form><span class="note-ok"></span></td>
   </tr>
   {% else %}
-  <tr><td colspan="{{ columns|length + 2 }}">Brak nieruchomości dla tych kryteriów.</td></tr>
+  <tr><td colspan="{{ columns|length + 3 }}">Brak nieruchomości dla tych kryteriów.</td></tr>
   {% endfor %}
   </tbody>
 </table>

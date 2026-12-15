@@ -10,6 +10,15 @@
   {% endfor %}
   <button disabled title="etap E2">RCN</button><button disabled title="etap E2">Raport</button>
 </div>
+<form method="post" action="/jobs" class="analyze-form">
+  <input type="hidden" name="kind" value="analyze">
+  <strong>Analiza LLM</strong> — najpierw kolejka ({{ queued }}), potem oferty opublikowane od:
+  <input type="datetime-local" name="since" value="{{ since_default }}" step="3600" aria-label="Opublikowane od">
+  <label class="inline-check"><input type="checkbox" name="include_analyzed" value="true"> także już przeanalizowane</label>
+  <label class="inline-check"><input type="checkbox" name="queue_only" value="true"> tylko kolejka</label>
+  <button {% if current %}disabled title="trwa zadanie"{% endif %}>Uruchom analizę</button>
+  <span class="muted">od najnowszych, limit na przebieg z konfiguracji (llm.max_per_run)</span>
+</form>
 {% for run in current %}{% include "_job.html" %}{% endfor %}
 <h2>Historia</h2>
 <table class="list">

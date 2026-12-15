@@ -64,7 +64,10 @@ def _scan_config(tmp_path):
     from .test_scan_rent import RENT
     from .test_scan_service import PROFILE
 
-    return write_config(tmp_path, {"search_profiles": [PROFILE, RENT]})
+    # oferty testowe są „sprzed” bieżącej daty — szerokie okno analizy w run
+    return write_config(
+        tmp_path, {"search_profiles": [PROFILE, RENT], "llm.auto_since_hours": 8760}
+    )
 
 
 def test_scan_command(tmp_path, monkeypatch):
@@ -148,7 +151,8 @@ def test_analyze_command(tmp_path, monkeypatch):
     path = _analyze_setup(tmp_path, monkeypatch, FakeProvider(FACTS))
     r = runner.invoke(app, ["--config", str(path), "analyze"])
     assert r.exit_code == 0, r.output
-    assert "Przeanalizowane: 1" in r.output and "W kolejce: 0" in r.output
+    assert "Przeanalizowane: 1" in r.output and "W kolejce LLM pozostało: 0" in r.output
+    assert "Zakres: kolejka + nieprzeanalizowane opublikowane od" in r.output
     r = runner.invoke(app, ["--config", str(path), "analyze", "--property", "1"])
     assert r.exit_code == EXIT_CONFIG and "--force" in r.output
     r = runner.invoke(app, ["--config", str(path), "analyze", "--property", "1", "--force"])
@@ -261,3 +265,22 @@ def test_run_continues_after_failed_step(tmp_path, monkeypatch):
     )
     r = runner.invoke(app, ["--config", str(_scan_config(tmp_path)), "run"])
     assert r.exit_code == EXIT_ERROR and "== recalc ==" in r.output and "captcha" in r.output
+
+
+def test_analyze_selection_options(tmp_path, monkeypatch):
+    from .test_analyze import FACTS
+    from .test_llm_claude_cli import FakeProvider
+
+    path = _analyze_setup(tmp_path, monkeypatch, FakeProvider(FACTS))
+    base = ["--config", str(path), "analyze"]
+    r = runner.invoke(app, [*base, "--queue-only"])
+    assert r.exit_code == 0 and "Zakres: tylko kolejka" in r.output
+    assert "Przeanalizowane: 0" in r.output  # kolejka pusta
+    r = runner.invoke(app, [*base, "--all-pending"])
+    assert "Zakres: kolejka + wszystkie nieprzeanalizowane" in r.output
+    assert "Przeanalizowane: 1" in r.output
+    r = runner.invoke(app, [*base, "--since", "2026-12-14 10", "--include-analyzed"])
+    assert r.exit_code == 0 and "także przeanalizowane opublikowane od 2026-12-14 10:00" in r.output
+    assert "Przeanalizowane: 1" in r.output  # ponowna analiza już przeanalizowanej
+    assert runner.invoke(app, [*base, "--since", "wczoraj"]).exit_code == EXIT_CONFIG
+    assert runner.invoke(app, [*base, "--queue-only", "--all-pending"]).exit_code == EXIT_CONFIG

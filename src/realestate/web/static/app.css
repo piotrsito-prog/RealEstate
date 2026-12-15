@@ -65,3 +65,8 @@ pre.raw, pre.log { background:var(--surface); border:1px solid var(--line); padd
 @keyframes pulse { 50% { opacity:.3; } }
 .nowrap { white-space:nowrap; } .flag { white-space:nowrap; }
 .flag-queued { background:#3b2a63; color:#d2a8ff; }
+.queue-bar, .analyze-form { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.6rem 0;
+  padding:.5rem .7rem; border:1px solid var(--line); border-radius:6px; background:var(--surface); }
+.queue-run { display:inline-block; margin-bottom:.6rem; }
+.inline-check { flex-direction:row; align-items:center; gap:.3rem; color:var(--fg); font-size:13px; }
+input[type=checkbox] { accent-color:var(--accent); }
