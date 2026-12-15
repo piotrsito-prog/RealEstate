@@ -46,6 +46,7 @@ ASSUMPTION_LABELS = {
     "broker_unknown_default_fee": "pośrednik nieznany — przyjęto prowizję domyślną",
     "no_location": "brak lokalizacji — brak dopasowań najmu",
     "no_rent_data": "brak danych o najmie — brak ROI",
+    "share_partial": "zakup udziału — remont, umeblowanie i najem proporcjonalnie do udziału",
 }
 
 

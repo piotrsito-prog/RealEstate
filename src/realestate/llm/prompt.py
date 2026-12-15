@@ -14,6 +14,10 @@ Zasady:
   częściowego remontu; "ready" — do zamieszkania / po remoncie; "developer" — stan
   deweloperski (do wykończenia). Rynek pierwotny: "developer", chyba że ogłoszenie mówi
   o wykończeniu pod klucz ("ready").
+- share_pct: gdy ogłoszenie dotyczy sprzedaży udziału we współwłasności (np. „1/2 udziału”,
+  „udział 1/3”), podaj udział w procentach (1/2 → 50, 1/3 → 33.33); sprzedaż całości → 100.
+- auction: true, gdy to licytacja (komornicza, syndyka, przetarg, „cena wywoławcza”);
+  zwykła sprzedaż → false.
 - heating: rodzaj ogrzewania — "urban" (miejskie, sieciowe, MPEC/Veolia), "gas" (gazowe,
   piec/kocioł gazowy), "electric", "boiler_room" (kotłownia osiedlowa lub w budynku),
   "tiled_stove" (piece kaflowe), "heat_pump" (pompa ciepła), "other"; null, gdy nie podano.

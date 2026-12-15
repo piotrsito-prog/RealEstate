@@ -24,6 +24,7 @@ FIELD_LABELS = {
     "city": "Miasto", "lat": "Szerokość geogr.", "lon": "Długość geogr.", "area_m2": "Metraż [m²]",
     "rooms": "Pokoje", "floor": "Piętro", "floors_total": "Liczba pięter", "market": "Rynek",
     "renovation": "Stan (remont)", "furnished": "Umeblowane", "heating": "Ogrzewanie",
+    "share_pct": "Udział [%]", "auction": "Licytacja",
     "broker": "Pośrednik",
     "broker_fee_pct": "Prowizja [%]", "monthly_admin_fee": "Czynsz admin. [zł/mies.]",
     "key_money": "Odstępne [zł]", "utilities_desc": "Media (opis)", "price": "Cena [zł]",

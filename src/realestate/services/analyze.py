@@ -196,6 +196,8 @@ def apply_facts(prop: Property, lst: Listing, f: ListingFacts) -> None:
     if prop.heating is None and f.heating:
         prop.heating = Heating(f.heating)
     prop.furnished = f.furnished
+    prop.share_pct = None if f.share_pct is None or f.share_pct >= 100 else f.share_pct
+    prop.auction = f.auction
     prop.broker_fee_pct = f.broker_fee_pct
     prop.key_money = f.key_money
     prop.utilities_desc = f.utilities

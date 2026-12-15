@@ -29,7 +29,7 @@ FIELD_TYPES: dict[str, Any] = {
     "title": str, "street": str, "building_no": str, "district": str, "city": str,
     "lat": float, "lon": float, "area_m2": float, "rooms": int, "floor": int,
     "floors_total": int, "market": Market, "renovation": Renovation, "furnished": bool,
-    "heating": Heating,
+    "heating": Heating, "share_pct": float, "auction": bool,
     "broker": bool, "broker_fee_pct": float, "monthly_admin_fee": float, "key_money": float,
     "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
 }  # fmt: skip
@@ -82,6 +82,8 @@ def _validate(name: str, v: Any) -> None:
         return
     if (name == "lat" and not -90 <= v <= 90) or (name == "lon" and not -180 <= v <= 180):
         raise EditError(f"{name}: poza zakresem")
+    if name == "share_pct" and not 0 < v <= 100:
+        raise EditError("share_pct: udział musi być w zakresie (0, 100]")
     if name in ("area_m2", "price", "monthly_rent_estimate") and v <= 0:
         raise EditError(f"{name}: musi być > 0")
     if name in ("broker_fee_pct", "monthly_admin_fee", "key_money", "rooms") and v < 0:
