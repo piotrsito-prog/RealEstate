@@ -117,6 +117,9 @@ report:
   criteria_files: []
   send_empty: true
 
+jobs:
+  lock_timeout_h: 6     # blokada zadania starsza niż tyle godzin jest zwalniana (JOB-02)
+
 backup:
   dir: backups
   keep_daily: 14
