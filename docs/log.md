@@ -7,6 +7,12 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.7.3 analiza LLM dla wybranych ofert (done)
+- Zgłoszenie użytkownika („racjonalizacja”): nie analizować wszystkich ofert przez LLM — zaznaczanie ofert (pojedynczo, strona, wszystkie wyniki), bez ponownej analizy przeanalizowanych (z opcją), w zadaniach od najnowszych z filtrem „od” z dokładnością do godziny (domyślnie teraz − 1 dzień).
+- Odpowiedzi: zaznaczanie = kolejka; automat = kolejka + 24 h; data = publikacja na portalu; scalanie po zakończeniu skanu użytkownika.
+- Zrealizowano [E1.7.3](plans/E1.7.3.md): nowe LLM-06, WEB-11; zmiana LLM-03 (od najnowszych); `services/llm_queue.py`, `analyze.Selection`, opcje CLI, panel analizy, pasek kolejki na liście, API `/llm-queue`, migracja `0008`, `llm.auto_since_hours`; 350 testów.
+- Praca w osobnej kopii roboczej (`git worktree`), bo użytkownik miał uruchomiony skan z katalogu projektu (wcześniejszy przebieg #1 wywrócił się przez edycję plików w trakcie — `dev-environment.md`).
+
 ## 2026-12-15 — E1.7.2 statystyki bazy, ciemny motyw (done)
 - Zgłoszenie użytkownika: zakładka ze statystykami (najważniejsze: wielkość baz najmu i sprzedaży, stan — w spoczynku / aktualizowana) oraz ciemny motyw.
 - Zrealizowano [E1.7.2](plans/E1.7.2.md): nowe wymagania WEB-09, WEB-10; `services/stats.py`, `/stats` (stan odświeżany co 5 s), `GET /api/v1/stats`, ciemna paleta CSS (kontrast ≥ 4,5:1), etykiety wartości źródłowych w formularzu edycji; 337 testów.

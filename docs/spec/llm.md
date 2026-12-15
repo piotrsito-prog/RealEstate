@@ -45,7 +45,7 @@ Analiza LLM nie obejmuje automatycznie wszystkich ofert (zgłoszenie użytkownik
 - **Panel zadań**: „Analiza LLM” z polem „od” z dokładnością do godziny (domyślnie teraz − 1 dzień, czas lokalny), „tylko kolejka”, „także już przeanalizowane”.
 - **Automat** (`run`, cron, `analyze` bez opcji): kolejka + oferty z ostatnich `llm.auto_since_hours` (24) godzin.
 - Akceptacja: testy — kolejka analizowana pierwsza; okno czasowe od najnowszych; przeanalizowane pomijane bez opcji; dodanie strony / wszystkich wyników do kolejki.
-- Etap: E1.7.3 · Status: planned
+- Etap: E1.7.3 · Status: done (2026-12-15; data publikacji = najwcześniejsze `published_at` ogłoszeń, inaczej `first_seen_at`; CLI `analyze --since/--since-hours/--queue-only/--include-analyzed/--all-pending`)
 
 ### LLM-04 — Przełączanie i błędy uwierzytelnienia
 Błąd uwierzytelnienia lub niedostępność dostawcy głównego → przełączenie na `fallback_provider` (jeśli skonfigurowany). Błąd trafia do historii przebiegu i do raportu. Dla `claude_cli` system wykrywa zbliżający się koniec ważności tokena (jeśli da się ustalić) i ostrzega w raporcie 30 dni wcześniej. Wiedza: [claude-headless.md](../knowledge/claude-headless.md).

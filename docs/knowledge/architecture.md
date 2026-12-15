@@ -2,14 +2,14 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.7.2 zrealizowany (statystyki bazy, ciemny motyw) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
+status: E1.7.3 zrealizowany (analiza LLM tylko dla wybranych ofert) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.7.2)
+## Stan faktyczny (po E1.7.3)
 
 ```
 src/realestate/
@@ -24,7 +24,7 @@ src/realestate/
   migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
                       0005_analysis_breakdown.py, 0006_job_run_process.py,
-                      0007_job_cancel.py
+                      0007_job_cancel.py, 0008_llm_queue.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -70,6 +70,7 @@ src/realestate/
     edit.py           (E1.7) apply_edits: typy i walidacja, nadpisania, geokodowanie po zmianie
                       adresu, współrzędne ręczne, przeliczenie
     rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku
+    llm_queue.py      (E1.7.3) kolejka analizy LLM (property.llm_queued_at): add/remove/queued_ids
     stats.py          (E1.7.2) statystyki: stan bazy (trwający przebieg), sprzedaż, najem, dzielnice,
                       ostatnie przebiegi, rozmiary plików — /stats i GET /api/v1/stats
     jobs.py           (E1.7) job_run + job_lock: start/adopt/finish, konflikty (run ↔ scan/analyze/
@@ -139,6 +140,11 @@ Zasady wprowadzone w E1.7.1 (JOB-03):
 - **Zatrzymanie kooperacyjne**: usługi wołają `jobs.checkpoint()` po każdym zapisanym elemencie; w przebiegu CLI `jobs.cancellation()` sprawdza `job_run.cancel_requested_at` co ≤ 1 s i rzuca `JobCancelled` (`BaseException` — nie gubi go żadne `except Exception`). Poza przebiegiem `checkpoint()` nic nie robi.
 - **Atomowe przejścia stanu**: zakończenie przebiegu — `UPDATE … WHERE cancel_requested_at IS NULL`; żądanie zatrzymania — `UPDATE … WHERE state = 'running'`. Żądanie nie ginie w wyścigu z końcem przebiegu (wykryte w weryfikacji na żywo).
 - **Wycofanie** po znacznikach czasu od `job_run.started_at` (kolizje wyklucza blokada `scan`/`run`); martwy proces lub „wymuś” (`taskkill /T /F`) — anulowanie wykonuje żądanie WWW.
+
+Zasady wprowadzone w E1.7.3 (LLM-06):
+- **LLM nie analizuje wszystkiego**: `analyze` dostaje `Selection` — kolejka (zaznaczone na liście, zawsze analizowane) → okno czasowe publikacji ≥ „od”, od najnowszych, domyślnie bez przeanalizowanych; łączny limit `llm.max_per_run`. Automat (`run`, cron): kolejka + `llm.auto_since_hours`.
+- Czas „od” w interfejsie i CLI jest lokalny, w bazie naiwny UTC — konwersja w CLI (`_parse_local`); WWW przekazuje czas lokalny do procesu CLI.
+- Prace przy działającym procesie użytkownika — w osobnej kopii roboczej (`git worktree`); przebieg uruchomiony z katalogu projektu ładuje moduły leniwie i wywraca się na plikach zmienionych w trakcie (przebieg #1, 2026-12-15).
 
 ## Docelowo — warstwy
 

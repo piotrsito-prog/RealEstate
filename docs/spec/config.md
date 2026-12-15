@@ -68,6 +68,7 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `llm.model` | `haiku` | model dla `claude_cli` (alias lub pełna nazwa; decyzja użytkownika 2026-12-14) |
 | `llm.timeout_s` | 180 | limit czasu jednego wywołania |
 | `llm.command` | `claude` | program Claude Code |
+| `llm.auto_since_hours` | 24 | automat (`run`, cron, `analyze` bez opcji): kolejka + oferty opublikowane w ostatnich N godzinach (LLM-06) |
 | `geocode.min_interval_s` | 1 | limit Nominatim (min. 1) |
 | `geocode.user_agent` | `realestate-personal-tool` | nagłówek dla Nominatim, bez danych osobowych |
 | `geocode.base_url` | `https://nominatim.openstreetmap.org` | adres usługi Nominatim |
