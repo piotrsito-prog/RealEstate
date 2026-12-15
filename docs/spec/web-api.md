@@ -62,6 +62,14 @@ Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `repor
 Trwający przebieg można zatrzymać ze strony (panel zadań, podgląd przebiegu) i przez API — szczegóły w JOB-03.
 - Etap: E1.7.1 · Status: done (2026-12-15; przyciski „Zatrzymaj”, „Zatrzymaj i wycofaj”, „Wymuś zakończenie”)
 
+### WEB-09 — Statystyki bazy
+Zakładka „Statystyki”: **stan bazy** — „w spoczynku” albo „aktualizowana” (trwający przebieg zadania: rodzaj, postęp, start; ostatni zapis do bazy), wielkość bazy sprzedaży (nieruchomości, ogłoszenia, aktywne, kolejki szczegółów i analizy LLM, przeanalizowane, okazje, bez lokalizacji), wielkość bazy najmu (oferty, aktywne, liczące się do średniej, wg precyzji lokalizacji, kolejka lokalizacji, ignorowane), przyrosty (nowe w 24 h / 7 dni, zmiany cen), przekrój wg dzielnic (liczba ofert, mediana ceny/m², mediana najmu, mediana ROI), ostatnie przebiegi każdego rodzaju, rozmiar plików (baza, snapshoty). Stan odświeżany automatycznie. API: `GET /api/v1/stats`.
+- Etap: E1.7.2 · Status: planned
+
+### WEB-10 — Ciemny motyw
+Strona w ciemnym motywie (dark mode) — kolory tła, tekstu, tabel, flag i formularzy dobrane do ciemnego tła, czytelny kontrast.
+- Etap: E1.7.2 · Status: planned
+
 # REST API
 
 ### API-01 — `/api/v1`
