@@ -30,7 +30,7 @@ from .properties import effective_value, has_location
 from .scan import in_range
 
 Flag = Literal[
-    "new", "opportunity", "price_drop", "low_data", "assumption", "no_location", "pending"
+    "new", "opportunity", "price_drop", "low_data", "assumption", "no_location", "pending", "queued"
 ]
 FLAGS: tuple[str, ...] = Flag.__args__  # type: ignore[attr-defined]
 
@@ -232,6 +232,8 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         flags.append("no_location")
     if prop.analysis_state is AnalysisState.PENDING:
         flags.append("pending")
+    if prop.llm_queued_at is not None:
+        flags.append("queued")  # w kolejce analizy LLM (LLM-06)
     row.flags = flags
     return row
 
@@ -346,6 +348,14 @@ def query(session: Session, cfg: AppConfig, c: Criteria, now: datetime | None = 
     size = c.page_size or cfg.ui.page_size
     start = (c.page - 1) * size
     return Page(rows=rows[start : start + size], total=len(rows), page=c.page, page_size=size)
+
+
+def query_ids(
+    session: Session, cfg: AppConfig, c: Criteria, now: datetime | None = None
+) -> list[int]:
+    """ID wszystkich nieruchomości spełniających kryteria (wszystkie strony) — WEB-11."""
+    full = c.model_copy(update={"page": 1, "page_size": 10**9})
+    return [r.id for r in query(session, cfg, full, now).rows]
 
 
 def districts(session: Session) -> list[str]:

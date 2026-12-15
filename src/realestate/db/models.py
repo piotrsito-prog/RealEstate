@@ -136,6 +136,8 @@ class Property(Base):
     analyzed_at: Mapped[datetime | None] = mapped_column(DateTime)
     # NULL = lokalizacja jeszcze nieustalona przez geokodowanie (GEO-01, kolejka w analyze)
     geocoded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # w kolejce do analizy LLM od (LLM-06); NULL = poza kolejką
+    llm_queued_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
 
     listings: Mapped[list[Listing]] = relationship(back_populates="property")
     overrides: Mapped[list[PropertyOverride]] = relationship(

@@ -168,6 +168,8 @@ class Llm(_Strict):
     model: str = Field(default="haiku", min_length=1)  # claude_cli: alias lub pełna nazwa
     timeout_s: Annotated[float, Field(gt=0)] = 180
     command: str = Field(default="claude", min_length=1)  # program Claude Code
+    # automat (run/cron, analyze bez opcji): kolejka + oferty z ostatnich N godzin (LLM-06)
+    auto_since_hours: Annotated[int, Field(ge=1, le=24 * 365)] = 24
 
 
 class Geocode(_Strict):

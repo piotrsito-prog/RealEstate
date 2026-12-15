@@ -66,6 +66,7 @@ class AnalyzeResult:
     provider_switches: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     analyzed_ids: set[int] = field(default_factory=set)
+    queued: int = 0  # pozostało w kolejce LLM (LLM-06)
 
     @property
     def ok(self) -> bool:
@@ -101,6 +102,55 @@ def _main_listing(prop: Property) -> Listing | None:
     if not pool:
         return None
     return min(pool, key=lambda lst: (lst.price is None, lst.price or 0, -lst.id))
+
+
+@dataclass
+class Selection:
+    """Które nieruchomości analizować (LLM-06).
+
+    `queue` — kolejka (zaznaczone na liście; zawsze, także przeanalizowane),
+    `window` — oczekujące z okna czasowego publikacji ≥ `since` (None = bez ograniczenia),
+    `include_analyzed` — okno obejmuje też przeanalizowane (`done`/`failed`).
+    """
+
+    queue: bool = True
+    window: bool = True
+    since: datetime | None = None
+    include_analyzed: bool = False
+
+
+def publication_expr():
+    """Data publikacji nieruchomości: najwcześniejsza publikacja jej ogłoszeń na portalu,
+    gdy brak — pierwsze zobaczenie przez skan."""
+    first_pub = (
+        select(func.min(Listing.published_at))
+        .where(Listing.property_id == Property.id)
+        .correlate(Property)
+        .scalar_subquery()
+    )
+    return func.coalesce(first_pub, Property.first_seen_at)
+
+
+def select_targets(session: Session, sel: Selection, limit: int) -> list[Property]:
+    """Kolejka (od najnowszych), potem okno czasowe (od najnowszych); łącznie maks. `limit`."""
+    pub = publication_expr()
+    base = select(Property).where(Property.active.is_(True), _has_description())
+    order = (pub.desc(), Property.id.desc())
+    out: list[Property] = []
+    if sel.queue:
+        q = base.where(Property.llm_queued_at.is_not(None)).order_by(*order).limit(limit)
+        out.extend(session.scalars(q))
+    if sel.window and len(out) < limit:
+        states = [AnalysisState.PENDING]
+        if sel.include_analyzed:
+            states += [AnalysisState.DONE, AnalysisState.FAILED]
+        q = base.where(Property.analysis_state.in_(states))
+        if sel.since is not None:
+            q = q.where(pub >= sel.since)
+        if out:
+            q = q.where(Property.id.not_in([p.id for p in out]))
+        out.extend(session.scalars(q.order_by(*order).limit(limit - len(out))))
+    return out
 
 
 # --- LLM -----------------------------------------------------------------------------
@@ -272,7 +322,13 @@ def analyze(
     property_id: int | None = None,
     force: bool = False,
     now: datetime | None = None,
+    selection: Selection | None = None,
 ) -> AnalyzeResult:
+    """Analiza LLM wybranych nieruchomości (LLM-03, LLM-06).
+
+    `selection` — kolejka i okno czasowe; domyślnie kolejka + wszystkie oczekujące (od
+    najnowszych). CLI/automat podają okno `llm.auto_since_hours`.
+    """
     now = now or utcnow()
     res = AnalyzeResult()
     if property_id is not None:
@@ -285,8 +341,7 @@ def analyze(
             )
         targets = [prop]
     else:
-        q = _pending().where(_has_description()).order_by(Property.first_seen_at, Property.id)
-        targets = list(session.scalars(q.limit(cfg.llm.max_per_run)))
+        targets = select_targets(session, selection or Selection(), cfg.llm.max_per_run)
 
     state = {"idx": 0}
     for prop in targets:
@@ -321,6 +376,7 @@ def analyze(
             res.failed += 1
             res.errors.append(f"nieruchomość {prop.id}: odpowiedź LLM niezgodna ze schematem")
         prop.analyzed_at = now
+        prop.llm_queued_at = None  # zdjęta z kolejki po próbie analizy (LLM-06)
         prop.geocoded_at = None  # adres mógł się zmienić — ponowna lokalizacja
         res.analyzed_ids.add(prop.id)
         session.commit()
@@ -331,6 +387,7 @@ def analyze(
         res.geocode_requests = geocoder.requests
     res.pending = _count(session, _pending().where(_has_description()))
     res.waiting_for_details = _count(session, _pending().where(~_has_description()))
+    res.queued = _count(session, select(Property).where(Property.llm_queued_at.is_not(None)))
     res.no_location = sum(
         1 for p in session.scalars(select(Property).where(Property.id.in_(res.analyzed_ids)))
         if not has_location(p)

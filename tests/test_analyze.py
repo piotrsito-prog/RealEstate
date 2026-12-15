@@ -55,15 +55,15 @@ def llm_count(session):
     return session.scalar(select(func.count()).select_from(LlmResult))
 
 
-def test_queue_limit_oldest_first(session, cfg):
+def test_queue_limit_newest_first(session, cfg):
     props = [add_property(session, i) for i in range(1, 151)]
     session.commit()
     fp = FakeProvider(FACTS)
     r = analyze(session, cfg, [fp], now=NOW)
     assert (r.analyzed, r.pending) == (100, 50)
     done = {p.id for p in props if p.analysis_state is AnalysisState.DONE}
-    # najstarsze (największe n — first_seen_at = NOW − n min) pierwsze
-    assert done == {p.id for p in props[50:]}
+    # od najnowszych (LLM-03 od 2026-12-15): najmniejsze n — first_seen_at = NOW − n min
+    assert done == {p.id for p in props[:100]}
     assert analyze(session, cfg, [fp], now=NOW).analyzed == 50
 
 

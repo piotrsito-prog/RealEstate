@@ -18,6 +18,7 @@ FLAG_LABELS = {
     "assumption": "założenie",
     "no_location": "brak lokalizacji",
     "pending": "oczekuje na analizę",
+    "queued": "w kolejce LLM",
 }
 STATUS_LABELS = {"new": "nowa", "watched": "obserwowana", "contact": "kontakt",
                  "rejected": "odrzucona"}  # fmt: skip
