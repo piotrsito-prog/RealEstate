@@ -167,7 +167,7 @@ def db_upgrade() -> None:
 def db_refresh_details() -> None:
     """Uzupełnij ogrzewanie i stan wykończenia z zapisanych migawek ogłoszeń, przelicz.
 
-    Bez sieci i bez LLM; dla danych zebranych przed E1.8 (DATA-07, SCAN-05).
+    Bez sieci i bez LLM; dla danych zebranych przed E1.8 (DATA-09, SCAN-05).
     """
     cfg = _load()
     from realestate.services.scan import refresh_from_snapshots

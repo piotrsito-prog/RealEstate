@@ -2,7 +2,7 @@
 type: spec
 title: Analiza opłacalności, kredyt, okazje
 area: CALC
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Analiza opłacalności
@@ -20,9 +20,9 @@ umeblowanie = 30 000 + 300 × metraż   tylko gdy furnished == false
 inwestycja  = cena + remont + pośrednik + pcc + notariusz + umeblowanie
 ```
 
-Nieznany stan remontu (`null`) → stawka `partial` i flaga „założenie”. Nieznane umeblowanie → traktowane jako nieumeblowane i flaga „założenie”.
-- Akceptacja: przykład liczbowy poniżej jako test.
-- Etap: E1.5 · Status: done (2026-12-14; założenia: nieznany rynek → wtórny, nieznany pośrednik → prowizja domyślna; prowizja z LLM bez doliczania VAT)
+Stan wykończenia — kolejność: nadpisanie ręczne > LLM > stan z portalu (SCAN-05). Nieznany stan (`null`) → na rynku pierwotnym stawka `developer` (założenie `renovation_unknown_developer`), na wtórnym `partial` (założenie `renovation_unknown_partial`). LLM zwracający `full`/`partial` dla rynku pierwotnego jest zamieniany na `developer` (w nowym budynku to błąd interpretacji; `ready` — „pod klucz” — zostaje). Nieznane umeblowanie → traktowane jako nieumeblowane i flaga „założenie”.
+- Akceptacja: przykład liczbowy poniżej jako test; rynek pierwotny bez stanu → stawka deweloperska.
+- Etap: E1.5, E1.8 (rynek pierwotny) · Status: done (2026-12-15; założenia: nieznany rynek → wtórny, nieznany pośrednik → prowizja domyślna; prowizja z LLM bez doliczania VAT; E1.8: rynek pierwotny → stan deweloperski)
 
 ### CALC-02 — Roczny przychód z najmu
 
@@ -81,8 +81,13 @@ Wejście: cena 600 000 zł, 50 m², rynek wtórny, remont częściowy, nieumeblo
 - Etap: E1.5 · Status: done (2026-12-14; test `tests/test_calc.py::test_reference_example`)
 
 ### CALC-06 — Rabat względem mediany ofert
-Dla każdej nieruchomości: mediana ceny/m² aktywnych ofert sprzedaży w tej samej dzielnicy (z tym samym typem rynku) z bazy; `discount_vs_offers = 1 − cena_m2 / mediana`. Mediana liczona, gdy w grupie jest co najmniej `opportunity.min_offer_samples` (5) ofert.
-- Etap: E1.5 · Status: done (2026-12-14; jedna wartość na nieruchomość, nieznany rynek → wtórny, min. próba `opportunity.min_offer_samples` (5); próba = ogłoszenia z bazy, filtrowane profilami — mediana bywa zaniżona)
+Dla każdej nieruchomości: mediana ceny/m² aktywnych ofert sprzedaży w tej samej dzielnicy (z tym samym typem rynku) z bazy, **bez samej nieruchomości**, z ręcznymi zmianami próby (CALC-09); `discount_vs_offers = 1 − cena_m2 / mediana`. Mediana liczona, gdy próba ma co najmniej `opportunity.min_offer_samples` (5) ofert.
+- Etap: E1.5, E1.8 · Status: done (2026-12-15; jedna wartość na nieruchomość, nieznany rynek → wtórny; próba = ogłoszenia z bazy, filtrowane profilami — mediana bywa zaniżona; E1.8: bez samej siebie — wcześniej nieruchomość zaniżała własny rabat)
+
+### CALC-09 — Próba ofert do rabatu
+Na szczegółach nieruchomości lista ofert sprzedaży, z których policzono rabat (adres z linkiem do nieruchomości, rynek, metraż, cena, cena/m², link do ogłoszenia, stan: automatyczna / ręczna / usunięta), z medianą. Użytkownik może **usunąć** ofertę z próby (i przywrócić) oraz **dodać** ofertę spoza grupy — po ID nieruchomości albo linku do ogłoszenia (oferta spoza bazy jest pobierana z portalu i zapisywana jako nowa nieruchomość). Zmiany ręczne w `property_comparable` przetrwają przeliczenia; każda zmiana przelicza nieruchomość. W `analysis.inputs.offers_sample` — ID ofert próby. API: `GET|POST /api/v1/properties/{id}/comparables`, `PATCH|DELETE .../comparables/{other_id}`.
+- Akceptacja: usunięcie oferty zmienia medianę i rabat; oferta z innej dzielnicy dodana ręcznie liczy się do mediany.
+- Etap: E1.8 · Status: done (2026-12-15; dodanie oferty z tej samej grupy tylko przywraca ją do próby — bez wpisu ręcznego)
 
 ### CALC-07 — Flaga „okazja”
 `is_opportunity = rabat ≥ opportunity.discount_threshold_pct (10 %)`, gdzie rabat to `discount_vs_rcn`, jeśli próbka RCN ≥ `rcn.min_samples`, w przeciwnym razie `discount_vs_offers` (RCN-04). UI pokazuje, z którego źródła pochodzi flaga.

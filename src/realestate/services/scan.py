@@ -208,7 +208,7 @@ DETAIL_PROPERTY_FIELDS = {
 
 
 def apply_portal_facts(prop: Property, d: ListingDetail) -> None:
-    """Pola nieruchomości ze strony ogłoszenia (SCAN-05, DATA-07).
+    """Pola nieruchomości ze strony ogłoszenia (SCAN-05, DATA-09).
 
     Stan wykończenia z portalu nie zastępuje wyniku LLM: zapisywany przed analizą LLM albo
     gdy pole jest puste (kolejność: nadpisanie > LLM > portal — CALC-01).
@@ -253,7 +253,7 @@ class RefreshResult:
 def refresh_from_snapshots(session: Session, cfg: AppConfig) -> RefreshResult:
     """Uzupełnij puste ogrzewanie i stan wykończenia z zapisanych migawek (bez sieci).
 
-    Dla danych zebranych przed E1.8 (DATA-07, SCAN-05). Inne pola zostają bez zmian.
+    Dla danych zebranych przed E1.8 (DATA-09, SCAN-05). Inne pola zostają bez zmian.
     """
     res = RefreshResult()
     q = select(Listing).where(Listing.raw_snapshot_ref.is_not(None)).order_by(Listing.id)

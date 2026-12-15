@@ -1,4 +1,4 @@
-"""Ogrzewanie i stan wykończenia z portalu, LLM i migawek (DATA-07, SCAN-05, LLM-02)."""
+"""Ogrzewanie i stan wykończenia z portalu, LLM i migawek (DATA-09, SCAN-05, LLM-02)."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 ---
 type: index
 title: RealEstate — spis dokumentacji
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # RealEstate — dokumentacja
@@ -49,6 +49,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.7.1 | Zatrzymanie i wycofanie trwających zadań (JOB-03, WEB-08) | **done** — [plan](plans/E1.7.1.md) |
 | E1.7.2 | Statystyki bazy, ciemny motyw (WEB-09, WEB-10) | **done** — [plan](plans/E1.7.2.md) |
 | E1.7.3 | Analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe (LLM-06, WEB-11) | **done** — [plan](plans/E1.7.3.md) |
+| E1.8 | Mapa OSM, oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski (WEB-12, WEB-13, CALC-09, DATA-09) | **done** — [plan](plans/E1.8.md) |
 | E2 | Raport e-mail, Rejestr Cen Nieruchomości | planned |
 | E3 | OLX, telefony, kandydaci do scalenia | planned |
 | E4 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |

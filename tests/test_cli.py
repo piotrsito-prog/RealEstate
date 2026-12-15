@@ -287,7 +287,7 @@ def test_analyze_selection_options(tmp_path, monkeypatch):
 
 
 def test_db_refresh_details(config_file, tmp_path):
-    """DATA-07 / SCAN-05: uzupełnienie z migawek bez sieci, przebieg w job_run."""
+    """DATA-09 / SCAN-05: uzupełnienie z migawek bez sieci, przebieg w job_run."""
     import json
 
     from sqlalchemy import select

@@ -55,7 +55,7 @@ class Criteria(BaseModel):
 
     profile: str | None = None
     districts: list[str] = Field(default_factory=list)
-    heating: list[Heating] = Field(default_factory=list)  # DATA-07
+    heating: list[Heating] = Field(default_factory=list)  # DATA-09
     price_min: float | None = None
     price_max: float | None = None
     price_m2_min: float | None = None

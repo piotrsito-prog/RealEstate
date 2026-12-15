@@ -2,7 +2,7 @@
 type: spec
 title: CLI, strona WWW, REST API, zadania w tle
 area: CLI, WEB, API, JOB
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # CLI
@@ -17,6 +17,8 @@ updated: 2026-12-14
 | `report [--criteria FILE...] [--dry-run]` | raport e-mail (E2); `--dry-run` zapisuje HTML do pliku |
 | `run` | całość: scan → analyze → recalc → report (kroki wykonują się mimo błędów poprzednich) |
 | `serve` | strona WWW + API |
+| `db upgrade` | migracje bazy (w transakcji; przerwana nie zostawia zmian) |
+| `db refresh-details` | uzupełnienie ogrzewania i stanu wykończenia z migawek ogłoszeń (bez sieci) + przeliczenie |
 | `browser-login [--portal NAME]` | widoczna przeglądarka z trwałym profilem (SCAN-09) |
 | `backup` | kopia bazy (OPS-03) |
 | `db upgrade` | migracje |
@@ -42,7 +44,7 @@ Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy 
 - Etap: E1.6 · Status: done (2026-12-14; z listy — htmx; ze szczegółów — E1.7)
 
 ### WEB-04 — Szczegóły nieruchomości
-Wszystkie dane z WEB-01, rozbicie kosztów i przychodu, scenariusz kredytowy, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
+Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk „Pokaż na mapie OSM” (WEB-12), wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
 - Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2, kandydaci do scalenia — E3, telefony — E3)
 
 ### WEB-05 — Edycja i przeliczenie
@@ -61,6 +63,15 @@ Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `repor
 ### WEB-11 — Zaznaczanie ofert do analizy LLM
 Na liście nieruchomości: pole wyboru przy każdej pozycji, akcje „dodaj zaznaczone”, „dodaj całą stronę”, „dodaj wszystkie wyniki wyszukiwania” do kolejki analizy LLM (z opcją „także już przeanalizowane”), „usuń zaznaczone z kolejki”, „analizuj kolejkę teraz”; flaga i filtr „w kolejce LLM”. API: `GET|POST|DELETE /api/v1/llm-queue`. Reguły: LLM-06.
 - Etap: E1.7.3 · Status: done (2026-12-15; komunikat po akcji — jednorazowe ciasteczko, bo parametry listy to wyłącznie kryteria)
+
+### WEB-12 — Mapa i oferty najmu z mapy
+Na szczegółach: „Pokaż na mapie OSM” — openstreetmap.org z pinezką w nowej karcie; przy „Oferty najmu” przycisk „Dodaj oferty najmu z mapy” — strona z mapą (Leaflet) wyśrodkowaną na mieszkaniu, okręgami 1, 2, 3 km i maksymalnym `rental_match.map_radius_m` (4000 m), warstwą komunikacji miejskiej (ÖPNVKarte) i OSM do wyboru, wszystkimi ofertami najmu liczącymi się do średniej (RENT-02) w promieniu maksymalnym z lokalizacją `building`/`street` (kolor wg stanu: w porównaniu / wykluczona / pasuje metrażem i pokojami / nie pasuje). Dodawanie do porównania i usuwanie z dymka oferty, wiersza tabeli i zaznaczonych hurtem (RENT-05); po zmianie odświeżone stany, mediana najmu i ROI. Bez lokalizacji przyciski nieaktywne. API: `GET /api/v1/properties/{id}/rental-map`, `POST .../rentals/link`, `DELETE .../rentals/{rental_id}`.
+- Akceptacja: dodanie oferty z mapy zmienia medianę najmu i ROI; oferty poza promieniem i z lokalizacją tylko do dzielnicy nie są pokazywane.
+- Etap: E1.8 · Status: done (2026-12-15; kafelki ładuje przeglądarka z internetu — decyzja 0009; oferty z lokalizacją do dzielnicy tylko policzone)
+
+### WEB-13 — Wzory przy opłacalności
+Przy liczbach w sekcji „Opłacalność” i „Kredyt” w nawiasie wzór z podstawionymi wartościami (np. „57,3 m² × 1 200 zł/m² — do odświeżenia”, „cena × 2 %”, „1 − 11 336 / mediana 15 859 zł/m²”). Wzory z wejść i migawki konfiguracji zapisanych w `analysis.inputs`, więc zgadzają się z wynikiem także po zmianie konfiguracji. Także w API szczegółów (`analysis.formulas`).
+- Etap: E1.8 · Status: done (2026-12-15)
 
 ### WEB-08 — Zatrzymanie zadania
 Trwający przebieg można zatrzymać ze strony (panel zadań, podgląd przebiegu) i przez API — szczegóły w JOB-03.

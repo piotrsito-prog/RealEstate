@@ -2,7 +2,7 @@
 type: spec
 title: Analiza ogłoszeń przez LLM i geokodowanie
 area: LLM, GEO
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Analiza ogłoszeń przez LLM
@@ -19,6 +19,7 @@ Jedno wywołanie na nieruchomość, odpowiedź jako JSON zgodny ze schematem:
 |---|---|
 | `renovation` | `full` / `partial` / `ready` / `developer` (stan deweloperski) |
 | `furnished` | `true` / `false` / `null` |
+| `heating` | `urban` (miejskie) / `gas` / `electric` / `boiler_room` (kotłownia) / `tiled_stove` (piece kaflowe) / `heat_pump` / `other` / `null` |
 | `street`, `building_no`, `district` | możliwie dokładnie, `null` gdy brak |
 | `broker` | `true` (pośrednik) / `false` (bezpośrednio) |
 | `broker_fee_pct` | liczba lub `null` |
@@ -29,9 +30,10 @@ Jedno wywołanie na nieruchomość, odpowiedź jako JSON zgodny ze schematem:
 | `confidence` | 0–1 dla pól kluczowych |
 
 Odpowiedź niezgodna ze schematem → jedno ponowienie, potem `llm_result.valid = false` i nieruchomość oznaczona do ręcznego uzupełnienia.
-Pola uzupełniane zawsze z LLM: `renovation`, `furnished`, `broker_fee_pct`, `key_money`, `utilities`; `broker` — z LLM, a gdy `null` — z ogłoszenia (`is_business`); `monthly_admin_fee`, `floor`, `rooms`, `market`, `street`, `district` — tylko gdy brak w danych strony; `building_no` — z LLM, gdy podany. Wynik (także błędny) w `llm_result` (`raw_json`, `valid`, `attempts`, `error`); stan nieruchomości `done` / `failed`.
+Pola uzupełniane zawsze z LLM: `renovation` (gdy LLM zwróci `null`, zostaje stan z portalu; rynek pierwotny: `full`/`partial` → `developer` — CALC-01), `furnished`, `broker_fee_pct`, `key_money`, `utilities`; `heating` — tylko gdy brak z portalu (DATA-09); `broker` — z LLM, a gdy `null` — z ogłoszenia (`is_business`); `monthly_admin_fee`, `floor`, `rooms`, `market`, `street`, `district` — tylko gdy brak w danych strony; `building_no` — z LLM, gdy podany. Wynik (także błędny) w `llm_result` (`raw_json`, `valid`, `attempts`, `error`); stan nieruchomości `done` / `failed`.
+Do LLM trafiają też znane dane z portalu: ogrzewanie oraz (przed pierwszą analizą) stan wykończenia.
 - Akceptacja: walidacja schematu w teście; nagrane przykładowe odpowiedzi poprawne i błędne.
-- Etap: E1.4 · Status: done (2026-12-14)
+- Etap: E1.4, E1.8 (`heating`, reguła rynku pierwotnego) · Status: done (2026-12-15)
 
 ### LLM-03 — Kolejka i limit
 Analizowane są nieruchomości wybrane wg LLM-06 (kolejka, okno czasowe), aktywne, z pobranym opisem ogłoszenia (bez opisu czekają na szczegóły ze skanu), **od najnowszych** (do 2026-12-15: najstarsze pierwsze), maks. `llm.max_per_run` (100) na przebieg; reszta czeka na następny przebieg. Ponowną analizę można wymusić z UI/CLI dla pojedynczej nieruchomości.

@@ -1,15 +1,15 @@
 ---
 type: concept
 title: Architektura
-updated: 2026-12-14
-status: E1.7.3 zrealizowany (analiza LLM tylko dla wybranych ofert) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
+updated: 2026-12-15
+status: E1.8 zrealizowany (mapa, najem z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.7.3)
+## Stan faktyczny (po E1.8)
 
 ```
 src/realestate/
@@ -17,14 +17,18 @@ src/realestate/
                       make_fetcher, make_geocoder, make_llm_providers — punkty podmiany w testach
   config.py           AppConfig (pydantic, extra=forbid) z config.yaml; Secrets (pydantic-settings) z .env/środowiska
   logging_setup.py    plik z rotacją + konsola (WARNING+), SecretMaskingFilter
+  labels.py           (E1.8) polskie etykiety enumów (stan, rynek, ogrzewanie) — WWW, wzory, tekst dla LLM
+  numfmt.py           (E1.8) liczby po polsku (money/num/pct) — wspólne dla WWW i usług
   db/
     base.py           Base z konwencją nazw ograniczeń; utcnow() — naiwny UTC
-    models.py         14 tabel z docs/spec/data-model.md; enumy jako tekst + CHECK
+    models.py         15 tabel z docs/spec/data-model.md (E1.8: property_comparable, property.heating);
+                      enumy jako tekst + CHECK
     session.py        engine (SQLite: foreign_keys=ON, WAL), sessionmaker
-  migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch
+  migrations/         Alembic w pakiecie (script_location = realestate:migrations), render_as_batch;
+                      SQLite: migracja w jednej transakcji (jawne BEGIN), foreign_keys=OFF na czas migracji
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
                       0005_analysis_breakdown.py, 0006_job_run_process.py,
-                      0007_job_cancel.py, 0008_llm_queue.py
+                      0007_job_cancel.py, 0008_llm_queue.py, 0009_comparables_heating.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -35,7 +39,8 @@ src/realestate/
     base.py           Portal (Protocol), ListingSummary, ListingDetail, SearchPage, rejestr,
                       fold/slugify, split_street (ulica bez „ul.”, numer budynku z nazwy)
     otodom.py         adresy wyszukiwania (sprzedaż/najem), parsowanie __NEXT_DATA__ (wyniki, ogłoszenie,
-                      promień pinezki mapDetails.radius)
+                      promień pinezki mapDetails.radius); parse_raw — obiekt `ad` (też z migawki);
+                      E1.8: heating, construction_status → renovation
   geo/                (E1.3)
     distance.py       haversine_m, bbox (filtr wstępny w SQL)
     nominatim.py      Geocoder: budynek → ulica → dzielnica, wynik z dzielnicy ogłoszenia, odstęp ≥ 1 s,
@@ -47,16 +52,19 @@ src/realestate/
     claude_cli.py     claude -p --json-schema (stdin, bez narzędzi), token_expiry_warning
     registry.py       make_providers(cfg): główny + zapasowy; anthropic_api/google → „E4”
   web/                (E1.6) — tylko interfejs
-    app.py            create_app(cfg, session_factory=None): FastAPI, Jinja2, /static (htmx, CSS)
+    app.py            create_app(cfg, session_factory=None): FastAPI, Jinja2, /static (htmx, CSS,
+                      Leaflet 1.9.4, map.js)
     api.py            /api/v1: properties (lista, szczegóły, PATCH status/notatki, overrides, recalc,
-                      analyze, rentals), rentals (ignorowanie), criteria (CRUD), jobs, meta
+                      analyze, rentals, rental-map, rentals/link, comparables), rentals (ignorowanie),
+                      criteria (CRUD), jobs, meta
     actions.py        (E1.7) akcje wspólne stron i API: błędy usług → HTTP 404/409/422
     pages.py          /properties (lista, filtry, sortowanie, strony), status/notatki (htmx lub
                       formularz + przekierowanie), /criteria; E1.7: /properties/{id} (szczegóły,
                       edycja, przelicz, wymuś analizę, najem), /jobs (panel, przebieg, fragment htmx)
     deps.py, format.py  sesja na żądanie; formatowanie liczb (spacja nierozdzielająca, przecinek)
-    templates/, static/ base, list, _status, detail, jobs, job, _job, stats, _db_state;
-                      app.css (ciemny motyw na zmiennych CSS), htmx.min.js 2.0.11
+    templates/, static/ base, list, _status, detail, jobs, job, _job, stats, _db_state, rental_map;
+                      app.css (ciemny motyw na zmiennych CSS), htmx.min.js 2.0.11,
+                      leaflet/ (1.9.4), map.js (mapa najmu: dane z #map-data, zmiany przez /api/v1)
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
     properties.py     effective_value / set_override / clear_override / current_price / has_location
@@ -69,23 +77,31 @@ src/realestate/
                       historia cen, oferty najmu, wynik LLM
     edit.py           (E1.7) apply_edits: typy i walidacja, nadpisania, geokodowanie po zmianie
                       adresu, współrzędne ręczne, przeliczenie
-    rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku
+    rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku;
+                      (E1.8) link_rentals (z mapy), unlink (ręczna — usuń, automatyczna — wyklucz)
+    rental_map.py     (E1.8) oferty najmu w promieniu map_radius_m ze stanem względem nieruchomości
+    comparables.py    (E1.8) próba rabatu: sample_rows, add (ID/link, spoza bazy — pobranie),
+                      set_excluded, remove
+    explain.py        (E1.8) formulas(analysis): wzory z liczbami z analysis.inputs
     llm_queue.py      (E1.7.3) kolejka analizy LLM (property.llm_queued_at): add/remove/queued_ids
     stats.py          (E1.7.2) statystyki: stan bazy (trwający przebieg), sprzedaż, najem, dzielnice,
                       ostatnie przebiegi, rozmiary plików — /stats i GET /api/v1/stats
     jobs.py           (E1.7) job_run + job_lock: start/adopt/finish, konflikty (run ↔ scan/analyze/
                       recalc), blokady osierocone (PID, czas), JobLogHandler, launch_background
     calc.py           (E1.5) czyste obliczenia: compute(CalcInputs) → CalcResult, median, loan_payment,
-                      discount_pct, opportunity; założenia dla braków
+                      discount_pct, opportunity; założenia dla braków; resolve_renovation, broker_fee
+                      (wspólne z wzorami)
     matching.py       (E1.5) match_property: bbox w SQL + haversine, metraż/pokoje, precyzja
                       building/street; rent_sample
     recalc.py         (E1.5) recalc(ids|None): dopasowanie → mediana najmu → compute → rabat vs
-                      mediana ofert (dzielnica, rynek) → okazja; zastępuje wiersz analysis
+                      mediana ofert → okazja; zastępuje wiersz analysis. E1.8: offer_groups (dzielnica,
+                      rynek) + offer_sample (bez siebie, − usunięte, + ręczne) per nieruchomość
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
     scan.py           scan(): profile sale → strony wyników → filtr lokalny → upsert → kolejka
                       szczegółów (limit); profile rent → rental (upsert) → lokalizacja ofert
                       (Nominatim, mapa strony oferty, dzielnica) → dezaktywacja niewidzianych
-                      (ogłoszenia i oferty najmu); rentals_for_average(); ScanResult
+                      (ogłoszenia i oferty najmu); rentals_for_average(); ScanResult;
+                      apply_portal_facts, refresh_from_snapshots (E1.8, `db refresh-details`)
 scripts/windows/register-tasks.ps1   Harmonogram zadań: run i backup codziennie, rcn-sync miesięcznie
 scripts/capture_fixture.py           zapis przyciętej strony portalu do tests/fixtures/
 tests/                              pytest; baza tymczasowa na migracjach (conftest.write_config)
@@ -145,6 +161,13 @@ Zasady wprowadzone w E1.7.3 (LLM-06):
 - **LLM nie analizuje wszystkiego**: `analyze` dostaje `Selection` — kolejka (zaznaczone na liście, zawsze analizowane) → okno czasowe publikacji ≥ „od”, od najnowszych, domyślnie bez przeanalizowanych; łączny limit `llm.max_per_run`. Automat (`run`, cron): kolejka + `llm.auto_since_hours`.
 - Czas „od” w interfejsie i CLI jest lokalny, w bazie naiwny UTC — konwersja w CLI (`_parse_local`); WWW przekazuje czas lokalny do procesu CLI.
 - Prace przy działającym procesie użytkownika — w osobnej kopii roboczej (`git worktree`); przebieg uruchomiony z katalogu projektu ładuje moduły leniwie i wywraca się na plikach zmienionych w trakcie (przebieg #1, 2026-12-15).
+
+Zasady wprowadzone w E1.8:
+- **Stan wykończenia**: nadpisanie > LLM > portal (`construction_status`) > reguła rynku (pierwotny → deweloperski, przy obliczeniu). Portal zapisuje stan tylko przed analizą LLM lub gdy pusty; LLM `null` nie kasuje stanu z portalu. **Ogrzewanie**: portal > LLM (tylko gdy brak).
+- **Próba rabatu per nieruchomość**: grupa automatyczna liczona w locie, w bazie tylko zmiany ręczne (`property_comparable`); ID próby w `analysis.inputs.offers_sample` — lista na stronie pokazuje dokładnie to, z czego policzono medianę.
+- **Wzory** z `analysis.inputs` (wejścia + migawka konfiguracji), nie z bieżącej konfiguracji; wybór stanu i prowizji (`resolve_renovation`, `broker_fee`) wspólny dla obliczeń i wzorów.
+- **Mapa**: dane w JSON osadzonym w stronie, zmiany przez `/api/v1` (odpowiedź = nowe dane mapy, bez przeładowania); formularze jako zapas bez JS. Kafelki ładuje przeglądarka (decyzja 0009).
+- **Migracje SQLite transakcyjne** (pysqlite nie obejmuje DDL transakcją — przerwana migracja zostawiała bazę w połowie); `foreign_keys=OFF` na czas migracji, bo przebudowa tabeli (batch) usuwa starą tabelę; nowe naruszenia kluczy obcych wycofują migrację. Wykryte na kopii bazy użytkownika — testy na pustej bazie tego nie pokazywały.
 
 ## Docelowo — warstwy
 

@@ -2,7 +2,7 @@
 type: spec
 title: Model danych
 area: DATA
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Model danych
@@ -14,13 +14,14 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | Encja | Najważniejsze pola |
 |---|---|
 | `search_profile` | name, portal(e), transaction (sale/rent), city, districts[], price_min/max, price_m2_min/max, area_min/max, rooms_min/max, max_age_days, max_pages, enabled — źródło: plik konfiguracji |
-| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at, geocoded_at (NULL = lokalizacja do ustalenia), llm_queued_at (kolejka analizy LLM) |
+| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), heating (urban/gas/electric/boiler_room/tiled_stove/heat_pump/other), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at, geocoded_at (NULL = lokalizacja do ustalenia), llm_queued_at (kolejka analizy LLM) |
 | `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone, is_business, raw_snapshot_ref, description, details_fetched_at |
 | `price_history` | listing_id, observed_at, price |
 | `property_override` | property_id, field, value, created_at — ręczne nadpisania |
 | `merge_candidate` | property_a, property_b, score, reasons[], group_color, state (open/merged/dismissed) |
 | `rental` | id, portal, portal_id, url, title, published_at, first_seen_at, last_seen_at, active, rent, admin_fee, heating_fee, area_m2, rooms, street, building_no, district, city, is_business, lat, lon, geo_precision, geocoded_at (NULL = kolejka lokalizacji), needs_map (lokalizacja z mapy strony oferty), map_radius_m, ignored (global) |
 | `property_rental` | property_id, rental_id, distance_m, auto (bool), excluded (bool), manual (bool) — relacja wiele-do-wielu |
+| `property_comparable` | property_id, other_property_id, manual (bool), excluded (bool), created_at — ręczne zmiany próby rabatu (CALC-09) |
 | `analysis` | property_id, computed_at, inputs (JSON), price, price_m2, monthly_rent, renovation_cost, broker_cost, pcc_cost, notary_cost, furnishing_cost, total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, offers_sample_size, discount_vs_rcn_pct, rcn_sample_size, is_opportunity, opportunity_source, has_assumptions — jedna bieżąca na nieruchomość |
 | `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |
 | `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool), attempts, error |
@@ -67,6 +68,11 @@ Po każdym skanie system wyszukuje pary nieruchomości będące prawdopodobnie t
 - Etap: E3 · Status: planned
 
 ### DATA-08 — Migracje
-Każda zmiana schematu ma migrację Alembic; baza jest tworzona i aktualizowana wyłącznie przez migracje.
-- Akceptacja: `alembic upgrade head` na pustej bazie daje aktualny schemat.
-- Etap: E1.1 · Status: done
+Każda zmiana schematu ma migrację Alembic; baza jest tworzona i aktualizowana wyłącznie przez migracje. Na SQLite migracja wykonuje się w jednej transakcji (także DDL) z wyłączonymi na ten czas kluczami obcymi; nowe naruszenia kluczy obcych wycofują całą migrację.
+- Akceptacja: `alembic upgrade head` na pustej bazie daje aktualny schemat; migracja na bazie z danymi przechodzi; przerwana migracja nie zostawia zmian.
+- Etap: E1.1, E1.8 (transakcja) · Status: done (2026-12-15)
+
+### DATA-09 — Ogrzewanie
+Pole `property.heating`: `urban` (miejskie), `gas`, `electric`, `boiler_room` (kotłownia), `tiled_stove` (piece kaflowe), `heat_pump`, `other`. Źródła: portal (SCAN-05) > LLM (tylko gdy brak z portalu, LLM-02) — nadpisanie ręczne wygrywa (DATA-02). Widoczne i edytowalne w szczegółach, filtr na liście, w API.
+- Akceptacja: parsowanie z zapisanej strony; LLM nie nadpisuje wartości z portalu.
+- Etap: E1.8 · Status: done (2026-12-15)
