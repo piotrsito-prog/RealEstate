@@ -25,7 +25,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |
 | `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool), attempts, error |
 | `geocode_cache` | query, lat, lon, precision, created_at |
-| `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[], pid, args[], summary (JSON) |
+| `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[], pid, args[], summary (JSON), cancel_requested_at, cancel_mode (stop/rollback); stan: running/succeeded/failed/cancelled |
 | `job_lock` | kind, holder_run_id, acquired_at |
 | `report_sent` | sent_at, criteria_files[], recipients[], success |
 

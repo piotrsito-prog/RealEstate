@@ -266,9 +266,15 @@ def _job(cfg: AppConfig, factory, kind: str, args: list[str]):
                 r.errors = [*(r.errors or []), *tracker.errors]
                 r.summary = tracker.summary
                 jobs.finish_cancelled(s, cfg, r)
-            elif r is not None:
-                jobs.finish(s, r, errors=tracker.errors + ([failed] if failed else []),
-                            summary=tracker.summary, failed=failed is not None)  # fmt: skip
+            elif r is not None and not jobs.finish(
+                s, r, errors=tracker.errors + ([failed] if failed else []),
+                summary=tracker.summary, failed=failed is not None,
+            ):  # fmt: skip
+                # zatrzymanie zgłoszone po ostatnim punkcie kontrolnym — honorujemy je
+                r.errors = [*(r.errors or []), *tracker.errors]
+                r.summary = tracker.summary
+                jobs.finish_cancelled(s, cfg, r)
+                cancelled = True
     if cancelled:
         typer.echo("Przebieg zatrzymany na żądanie.", err=True)
         raise typer.Exit(EXIT_ERROR)

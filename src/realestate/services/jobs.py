@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -173,14 +173,30 @@ def finish(
     summary: dict[str, Any] | None = None,
     failed: bool = False,
     now: datetime | None = None,
-) -> None:
-    run.errors = [*(run.errors or []), *errors]
-    run.summary = summary
-    run.state = JobState.FAILED if failed or run.errors else JobState.SUCCEEDED
-    run.finished_at = now or utcnow()
-    run.progress = 1.0
+) -> bool:
+    """Zakończ przebieg. Atomowo: tylko gdy nie zgłoszono zatrzymania (JOB-03) — wtedy
+    zwraca False i nic nie zmienia (wywołujący kończy przez `finish_cancelled`)."""
+    all_errors = [*(run.errors or []), *errors]
+    state = JobState.FAILED if failed or all_errors else JobState.SUCCEEDED
+    res = session.execute(
+        update(JobRun)
+        .where(JobRun.id == run.id, JobRun.cancel_requested_at.is_(None))
+        .values(
+            errors=all_errors,
+            summary=summary,
+            state=state,
+            finished_at=now or utcnow(),
+            progress=1.0,
+        )
+    )
+    if not res.rowcount:
+        session.rollback()
+        session.refresh(run)
+        return False
     session.execute(delete(JobLock).where(JobLock.holder_run_id == run.id))
     session.commit()
+    session.refresh(run)
+    return True
 
 
 class JobLogHandler(logging.Handler):
@@ -452,12 +468,20 @@ def request_cancel(
         raise ValueError(f"Zadania {run.kind.value} nie można zatrzymać")
     if rollback and run.kind not in ROLLBACK_KINDS:
         raise ValueError(f"Wycofanie niedostępne dla zadania {run.kind.value}")
-    run.cancel_requested_at = run.cancel_requested_at or now or utcnow()
-    if rollback:
-        run.cancel_mode = MODE_ROLLBACK
-    elif run.cancel_mode is None:
-        run.cancel_mode = MODE_STOP
+    # atomowo: tylko trwający przebieg (wyścig z jego zakończeniem)
+    mode = MODE_ROLLBACK if rollback else func.coalesce(JobRun.cancel_mode, MODE_STOP)
+    res = session.execute(
+        update(JobRun)
+        .where(JobRun.id == run_id, JobRun.state == JobState.RUNNING)
+        .values(
+            cancel_requested_at=func.coalesce(JobRun.cancel_requested_at, now or utcnow()),
+            cancel_mode=mode,
+        )
+    )
     session.commit()
+    session.refresh(run)
+    if not res.rowcount:
+        raise NotRunning(f"Przebieg {run_id} nie trwa ({run.state.value})")
     me = os.getpid()
     alive = run.pid not in (None, me) and pid_alive(run.pid)
     if alive and force:

@@ -255,3 +255,24 @@ def test_page_buttons_and_cancel(client, session, cfg):
     assert run.state is JobState.CANCELLED
     rec = jobs.start(session, cfg, JobKind.RECALC, pid=os.getppid())
     assert "Zatrzymaj i wycofaj" not in client.get(f"/jobs/{rec.id}").text
+
+
+# --- wyścig: żądanie po ostatnim punkcie kontrolnym ------------------------------------------
+
+
+def test_finish_after_cancel_request_is_refused(session, cfg):
+    run = jobs.start(session, cfg, JobKind.SCAN, pid=os.getppid())
+    jobs.request_cancel(session, cfg, run.id, rollback=True, kill=lambda pid: None)
+    assert not jobs.finish(session, run, summary={"x": 1})
+    assert run.state is JobState.RUNNING and run.cancel_mode == "rollback"
+    jobs.finish_cancelled(session, cfg, run)
+    assert run.state is JobState.CANCELLED and "rollback" in run.summary
+
+
+def test_cli_honours_request_without_checkpoint(config_file, session, cfg):
+    run = jobs.start(session, cfg, JobKind.RECALC, JobTrigger.WEB, args=["recalc", "--all"])
+    request(session, run)  # brak nieruchomości → żaden punkt kontrolny nie zadziała
+    r = CliRunner().invoke(app, ["--config", str(config_file), "--job-id", str(run.id), "recalc"])
+    assert r.exit_code == EXIT_ERROR
+    session.refresh(run)
+    assert run.state is JobState.CANCELLED and count(session, JobLock) == 0

@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-15 — E1.7.1 zatrzymanie i wycofanie zadań (done)
+- Zgłoszenie użytkownika po pierwszym pełnym skanie: opcja anulowania zadań w toku z czyszczeniem wyników. Odpowiedź: dwa przyciski — „Zatrzymaj” (dane zostają) i „Zatrzymaj i wycofaj” (usuwa rekordy utworzone przez przebieg).
+- Zrealizowano [E1.7.1](plans/E1.7.1.md): nowe wymagania JOB-03, WEB-08; punkty kontrolne w `scan`/`analyze`/`recalc`, `jobs.rollback_run`, `request_cancel`, `kill_tree`, `POST /api/v1/jobs/{id}/cancel`, przyciski w panelu, migracja `0007` (stan `cancelled`, kolumny anulowania); 332 testy.
+- Weryfikacja na żywo: pierwsza próba ujawniła wyścig (żądanie zapisane 34 ms przed końcem przebiegu zostało nadpisane stanem `succeeded`) — poprawione atomowymi przejściami stanu; druga próba: skan zatrzymany po 1. stronie, 3 nowe oferty najmu wycofane.
+
 ## 2026-12-15 — E1.7 WWW: szczegóły, edycja, zadania (done)
 - Zrealizowano [E1.7](plans/E1.7.md): `services/jobs.py`, `details.py`, `edit.py`, `rentals_admin.py`, strony szczegółów i panelu zadań, pełne `/api/v1`, migracja `0006` (`job_run.pid/args/summary`); wszystkie przebiegi CLI zapisują `job_run` pod blokadą; 318 testów.
 - Statusy: done — WEB-04, WEB-05, WEB-07, RENT-05, JOB-01, JOB-02, DATA-02, GEO-02; in-progress — API-01 (E5), CALC-08 (RCN), LLM-04 (raport, serwer), GEN-01, CLI-01.
