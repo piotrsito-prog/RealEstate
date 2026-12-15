@@ -15,6 +15,7 @@ from realestate.db.models import Analysis, LlmResult, Property
 
 from .comparables import ComparableRow, sample_rows
 from .edit import FIELD_TYPES
+from .explain import formulas
 from .listing_query import PropertyRow, load_rows
 from .properties import effective_value, has_override
 
@@ -56,6 +57,7 @@ class PropertyDetail:
     listings: list[dict[str, Any]] = field(default_factory=list)
     rentals: list[dict[str, Any]] = field(default_factory=list)
     comparables: list[ComparableRow] = field(default_factory=list)
+    formulas: dict[str, str] = field(default_factory=dict)  # WEB-13
 
     def as_dict(self) -> dict[str, Any]:
         a = self.analysis
@@ -77,7 +79,7 @@ class PropertyDetail:
                 for c in Analysis.__table__.columns
                 if c.name not in ("id",)
             }
-            | {"computed_at": a.computed_at.isoformat()},
+            | {"computed_at": a.computed_at.isoformat(), "formulas": self.formulas},
             "listings": self.listings,
             "rentals": self.rentals,
             "comparables": [c.as_dict() for c in self.comparables],
@@ -152,4 +154,5 @@ def property_detail(
         })  # fmt: skip
     return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
                           listings=listings, rentals=rentals,
-                          comparables=sample_rows(session, prop, a))  # fmt: skip
+                          comparables=sample_rows(session, prop, a),
+                          formulas=formulas(a))  # fmt: skip

@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from realestate.config import AppConfig
+from realestate.config import AppConfig, Costs
 
 # założenia (flaga „założenie”)
 A_RENOVATION = "renovation_unknown_partial"
@@ -73,27 +73,36 @@ def loan_payment(principal: float, annual_pct: float, years: int) -> float:
     return principal * r / (1 - (1 + r) ** -n)
 
 
+def resolve_renovation(renovation: str | None, market: str | None) -> tuple[str, str | None]:
+    """Stan do stawki remontu i ewentualne założenie (CALC-01)."""
+    if renovation is not None:
+        return renovation, None
+    if market == "primary":
+        return "developer", A_RENOVATION_DEVELOPER  # nowe mieszkania — stan deweloperski
+    return "partial", A_RENOVATION
+
+
+def broker_fee(broker: bool | None, fee_pct: float | None, c: Costs) -> tuple[float, str]:
+    """Prowizja w % ceny i jej źródło: none / listing / default (CALC-01)."""
+    if broker is False:
+        return 0.0, "none"
+    if fee_pct is not None:
+        return fee_pct, "listing"  # z ogłoszenia — kwota końcowa
+    return c.broker_fee_default_pct * (1 + c.broker_fee_vat_pct / 100), "default"
+
+
 def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     c, inc, loan = cfg.costs, cfg.income, cfg.loan
     assumptions: list[str] = []
 
-    renovation = inp.renovation
-    if renovation is None and inp.market == "primary":
-        renovation = "developer"  # nowe mieszkania zwykle w stanie deweloperskim
-        assumptions.append(A_RENOVATION_DEVELOPER)
-    elif renovation is None:
-        renovation = "partial"
-        assumptions.append(A_RENOVATION)
+    renovation, assumed = resolve_renovation(inp.renovation, inp.market)
+    if assumed:
+        assumptions.append(assumed)
     renovation_cost = inp.area_m2 * getattr(c.renovation_per_m2, renovation)
 
-    if inp.broker is False:
-        fee_pct = 0.0
-    elif inp.broker_fee_pct is not None:
-        fee_pct = inp.broker_fee_pct  # z ogłoszenia — kwota końcowa
-    else:
-        fee_pct = c.broker_fee_default_pct * (1 + c.broker_fee_vat_pct / 100)
-        if inp.broker is None:
-            assumptions.append(A_BROKER)
+    fee_pct, fee_source = broker_fee(inp.broker, inp.broker_fee_pct, c)
+    if fee_source == "default" and inp.broker is None:
+        assumptions.append(A_BROKER)
     broker_cost = inp.price * fee_pct / 100
 
     market = inp.market

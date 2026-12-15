@@ -70,3 +70,6 @@ pre.raw, pre.log { background:var(--surface); border:1px solid var(--line); padd
 .queue-run { display:inline-block; margin-bottom:.6rem; }
 .inline-check { flex-direction:row; align-items:center; gap:.3rem; color:var(--fg); font-size:13px; }
 input[type=checkbox] { accent-color:var(--accent); }
+
+/* E1.8: wzory przy opłacalności (WEB-13) */
+.formula { color:var(--muted); font-size:.85em; margin-left:.25em; }

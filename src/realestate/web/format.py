@@ -6,9 +6,10 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import urlencode
 
+from realestate.numfmt import NBSP, money, num, pct
 from realestate.services.listing_query import Criteria
 
-NBSP = " "
+__all__ = ["NBSP", "money", "num", "pct"]
 
 FLAG_LABELS = {
     "new": "nowa",
@@ -23,23 +24,6 @@ FLAG_LABELS = {
 STATUS_LABELS = {"new": "nowa", "watched": "obserwowana", "contact": "kontakt",
                  "rejected": "odrzucona"}  # fmt: skip
 SOURCE_LABELS = {"offers": "oferty", "rcn": "RCN"}
-
-
-def money(v: Any) -> str:
-    if v is None:
-        return "—"
-    return f"{round(v):,}".replace(",", NBSP)
-
-
-def num(v: Any, digits: int = 1) -> str:
-    if v is None:
-        return "—"
-    s = f"{v:,.{digits}f}".replace(",", NBSP).replace(".", ",")
-    return s.rstrip("0").rstrip(",") if digits and "," in s else s
-
-
-def pct(v: Any) -> str:
-    return "—" if v is None else f"{v:.2f}".replace(".", ",") + NBSP + "%"
 
 
 def dt(v: datetime | None) -> str:

@@ -227,3 +227,10 @@ def test_comparables_section_and_actions(client, session, cfg, prop):
     assert "Nie dodano oferty" in r.text
     detail = client.get(f"/api/v1/properties/{prop.id}").json()
     assert len(detail["comparables"]) == 6
+
+
+def test_formulas_on_detail_page_and_api(client, prop):
+    html = client.get(f"/properties/{prop.id}").text
+    assert 'class="formula">(50' in html and "mediana z 4 ofert najmu" in html
+    a = client.get(f"/api/v1/properties/{prop.id}").json()["analysis"]
+    assert a["formulas"]["pcc_cost"].startswith("cena")
