@@ -41,8 +41,8 @@
     <tr><th>Przychód brutto</th><td>{{ a.annual_rent_gross|money }} zł/rok{{ f('annual_rent_gross') }}</td></tr>
     <tr><th>Przychód netto</th><td>{{ a.annual_rent_net|money }} zł/rok{{ f('annual_rent_net') }}</td></tr>
     <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}{{ f('roi_pct') }}</td></tr>
-    <tr><th>Rabat</th><td>{{ r.discount_pct|pct }}{{ f('discount_vs_offers_pct') if r.discount_source == 'offers' }}{% if r.discount_source %} vs {{ SOURCE_LABELS[r.discount_source] }}{% endif %}
-      (<a href="#comparables">próba {{ a.offers_sample_size or 0 }}</a>){% if a.is_opportunity %} — <strong>okazja</strong>{% endif %}</td></tr>
+    <tr><th>Rabat</th><td>{{ r.discount_pct|pct }}{% if r.discount_source %} vs {{ SOURCE_LABELS[r.discount_source] }}{% endif %}{{ f('discount_vs_offers_pct') if r.discount_source == 'offers' }}
+      · <a href="#comparables">próba {{ a.offers_sample_size or 0 }}</a>{% if a.is_opportunity %} — <strong>okazja</strong>{% endif %}</td></tr>
   </table>
   <h3>Kredyt</h3>
   <table class="kv">

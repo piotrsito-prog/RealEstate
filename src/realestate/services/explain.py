@@ -80,7 +80,7 @@ def formulas(a: Analysis | None) -> dict[str, str]:
 
     median = inputs.get("offers_median_m2")
     if a.discount_vs_offers_pct is not None and median:
-        out["discount_vs_offers_pct"] = f"1 − {money(a.price_m2)} / {money(median)} zł/m² (mediana)"
+        out["discount_vs_offers_pct"] = f"1 − {money(a.price_m2)} / mediana {money(median)} zł/m²"
 
     out["loan_amount"] = f"cena{M}(100 − {num(loan.down_payment_pct)}) %"
     out["loan_monthly_payment"] = f"rata równa: {_pct(loan.interest_pct)} rocznie, {loan.years} lat"

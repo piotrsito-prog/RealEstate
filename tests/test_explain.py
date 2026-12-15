@@ -57,7 +57,7 @@ def test_discount_formula_and_detail_page(session, cfg):
     session.commit()
     recalc(session, cfg, now=NOW)
     fx = plain(formulas(current(session, target)))
-    assert fx["discount_vs_offers_pct"] == "1 − 10 000 / 12 000 zł/m² (mediana)"
+    assert fx["discount_vs_offers_pct"] == "1 − 10 000 / mediana 12 000 zł/m²"
 
 
 def test_no_inputs_no_formulas():
