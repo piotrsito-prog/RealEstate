@@ -1,0 +1,141 @@
+"""Edycja nieruchomości jako nadpisania ręczne + przeliczenie (WEB-05, DATA-02, GEO-02, CALC-08).
+
+Wartość z formularza → typ pola; pusta wartość usuwa nadpisanie (wraca wartość ze skanu/LLM).
+Zmiana adresu → ponowne geokodowanie (chyba że współrzędne wpisano ręcznie); wpisanie
+współrzędnych = lokalizacja ręczna. Na końcu przeliczenie analizy nieruchomości.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from realestate.config import AppConfig
+from realestate.db.base import utcnow
+from realestate.db.models import Market, Property, Renovation
+from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
+
+from .analyze import geocode_property
+from .properties import OVERRIDABLE_FIELDS, clear_override, get_override, set_override
+from .recalc import RecalcResult, recalc
+
+log = logging.getLogger(__name__)
+
+FIELD_TYPES: dict[str, Any] = {
+    "title": str, "street": str, "building_no": str, "district": str, "city": str,
+    "lat": float, "lon": float, "area_m2": float, "rooms": int, "floor": int,
+    "floors_total": int, "market": Market, "renovation": Renovation, "furnished": bool,
+    "broker": bool, "broker_fee_pct": float, "monthly_admin_fee": float, "key_money": float,
+    "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
+}  # fmt: skip
+assert set(FIELD_TYPES) == OVERRIDABLE_FIELDS
+ADDRESS_FIELDS = {"street", "building_no", "district", "city"}
+_TRUE = {"true", "1", "tak", "t", "yes", "y", "on"}
+_FALSE = {"false", "0", "nie", "n", "no", "off"}
+
+
+class EditError(ValueError):
+    pass
+
+
+def parse_value(name: str, raw: Any) -> Any:
+    """Wartość z formularza/API → typ pola. None = usuń nadpisanie."""
+    if name not in FIELD_TYPES:
+        raise EditError(f"Pole {name!r} nie może być edytowane")
+    if raw is None or (isinstance(raw, str) and raw.strip() == ""):
+        return None
+    t = FIELD_TYPES[name]
+    s = raw.strip() if isinstance(raw, str) else raw
+    try:
+        if t is str:
+            return str(s)
+        if t is bool:
+            if isinstance(s, bool):
+                return s
+            low = str(s).lower()
+            if low in _TRUE:
+                return True
+            if low in _FALSE:
+                return False
+            raise ValueError(s)
+        if t in (float, int):
+            if isinstance(s, str):
+                s = s.replace(" ", "").replace(" ", "").replace(",", ".")
+            v = float(s)
+            if t is int:
+                if not v.is_integer():
+                    raise ValueError(s)
+                return int(v)
+            return v
+        return t(str(s)).value  # enum → wartość tekstowa (JSON)
+    except (TypeError, ValueError) as e:
+        raise EditError(f"{name}: niepoprawna wartość {raw!r}") from e
+
+
+def _validate(name: str, v: Any) -> None:
+    if v is None:
+        return
+    if (name == "lat" and not -90 <= v <= 90) or (name == "lon" and not -180 <= v <= 180):
+        raise EditError(f"{name}: poza zakresem")
+    if name in ("area_m2", "price", "monthly_rent_estimate") and v <= 0:
+        raise EditError(f"{name}: musi być > 0")
+    if name in ("broker_fee_pct", "monthly_admin_fee", "key_money", "rooms") and v < 0:
+        raise EditError(f"{name}: nie może być ujemne")
+
+
+@dataclass
+class EditResult:
+    changed: list[str] = field(default_factory=list)
+    geocoded: bool = False
+    warnings: list[str] = field(default_factory=list)
+    recalc: RecalcResult | None = None
+
+
+def apply_edits(
+    session: Session,
+    cfg: AppConfig,
+    prop: Property,
+    values: dict[str, Any],
+    geocoder: Geocoder | None = None,
+    now: datetime | None = None,
+) -> EditResult:
+    """Zapisz nadpisania (tylko zmienione pola), zlokalizuj, przelicz. Błąd → nic nie zapisane."""
+    now = now or utcnow()
+    parsed = {name: parse_value(name, raw) for name, raw in values.items()}
+    for name, v in parsed.items():
+        _validate(name, v)
+    res = EditResult()
+    for name, v in parsed.items():
+        if v is None:
+            if _has(prop, name):
+                clear_override(session, prop, name)
+                res.changed.append(name)
+        elif not _has(prop, name) or get_override(prop, name) != v:
+            set_override(session, prop, name, v)
+            res.changed.append(name)
+    changed = set(res.changed)
+    manual_coords = _has(prop, "lat") and _has(prop, "lon")
+    if changed & {"lat", "lon"} and manual_coords:
+        prop.geocoded_at = now  # GEO-02: lokalizacja wpisana ręcznie
+    elif changed & (ADDRESS_FIELDS | {"lat", "lon"}):
+        prop.geocoded_at = None  # do ponownego geokodowania
+        if geocoder is not None:
+            try:
+                geocode_property(session, geocoder, prop, now)
+                res.geocoded = True
+            except (GeocodeBudgetExceeded, GeocodeUnavailable) as e:
+                res.warnings.append(f"geokodowanie: {e} — zostanie powtórzone w analyze")
+    session.flush()
+    if res.changed:
+        log.info("edycja nieruchomości %s: %s", prop.id, ", ".join(res.changed))
+    session.commit()
+    res.recalc = recalc(session, cfg, [prop.id], now, any_state=True)
+    return res
+
+
+def _has(prop: Property, name: str) -> bool:
+    return any(o.field == name for o in prop.overrides)
