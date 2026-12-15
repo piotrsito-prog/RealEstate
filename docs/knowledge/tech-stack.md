@@ -43,6 +43,8 @@ updated: 2026-12-14
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
 
+E1.6: FastAPI 0.168.1 (Starlette 1.10.0), uvicorn 0.57.0, Jinja2 3.1.6, python-multipart 0.0.34; **htmx 2.0.11** (BSD-2-Clause) jako plik `web/static/htmx.min.js` — bez CDN, strona działa offline w LAN. Testy przez `fastapi.testclient` (Starlette zgłasza ostrzeżenie o przejściu na `httpx2` — do obserwacji).
+
 E1.5 bez nowych zależności (obliczenia: `statistics.median`, własna rata annuitetowa).
 
 E1.4 bez nowych zależności: `claude -p` przez `subprocess` (Claude Code CLI 2.1.346, model `haiku`).

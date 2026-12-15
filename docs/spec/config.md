@@ -75,6 +75,10 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `geocode.max_requests_per_run` | 1000 | zapytania sieciowe na przebieg (trafienia z pamięci podręcznej się nie liczą) |
 | `geocode.portal_max_radius_m` | 500 | pinezka portalu o większym promieniu przybliżenia = tylko dzielnica |
 | `ui.new_badge_days` | 3 | plakietka „nowa” |
+| `ui.price_drop_days` | 14 | flaga „obniżka” na liście: ostatnia zmiana ceny to spadek nie starszy niż N dni |
+| `ui.page_size` | 50 | pozycji na stronie listy |
+| `web.host` | `127.0.0.1` | adres nasłuchu `serve`; `0.0.0.0` = dostęp z LAN (decyzja 0008) |
+| `web.port` | 8000 | port `serve` |
 | `report.top_n` | 10 | top N na sekcję |
 | `report.recipients` | [] | odbiorcy raportu |
 | `report.criteria_files` | [] | pliki kryteriów = sekcje raportu |

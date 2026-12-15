@@ -22,24 +22,24 @@ updated: 2026-12-14
 | `db upgrade` | migracje |
 
 Kod wyjścia ≠ 0 przy błędzie; komendy działają bez interakcji (nadają się do crona).
-- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login; E1.3: scan (najem, lokalizacja ofert najmu); E1.4: analyze; E1.5: recalc, run bez raportu; scan i analyze przeliczają zmienione nieruchomości)
+- Etap: E1.1 (szkielet), kolejne komendy w swoich etapach · Status: in-progress (szkielet: E1.1; działają config check, db upgrade, backup; E1.2: scan (sprzedaż), browser-login; E1.3: scan (najem, lokalizacja ofert najmu); E1.4: analyze; E1.5: recalc, run bez raportu; scan i analyze przeliczają zmienione nieruchomości; E1.6: serve)
 
 # Strona WWW
 
-Strona renderowana po stronie serwera (FastAPI + szablony), korzysta z tej samej warstwy usług co API. Dostępna w sieci lokalnej, **bez logowania** ([decyzja 0004](../decisions/0004-lan-bez-logowania.md)).
+Strona renderowana po stronie serwera (FastAPI + szablony Jinja2, interakcje htmx bez CDN), korzysta z tej samej warstwy usług co API. Dostępna w sieci lokalnej, **bez logowania** ([decyzja 0004](../decisions/0004-lan-bez-logowania.md)); domyślnie nasłuch tylko na `127.0.0.1`, LAN przez `web.host` ([decyzja 0008](../decisions/0008-adres-nasluchu-serwera.md)).
 
 ### WEB-01 — Lista nieruchomości
 Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu, koszt pośrednika, PCC, cena końcowa/m² (inwestycja/metraż), całkowity koszt zakupu (inwestycja), roczny dochód z najmu (netto), ROI, cash-on-cash, rabat (RCN/oferty), flagi: nowa, okazja, obniżka, mało danych, założenie, kandydat do scalenia (kolor grupy), status.
-- Etap: E1.6 · Status: planned
+- Etap: E1.6 · Status: done (2026-12-14; kolumna/flaga „kandydat do scalenia” — E3, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
 
 ### WEB-02 — Filtry, sortowanie, zapisane kryteria
 Filtrowanie po: profilu, dzielnicy, cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
 - Akceptacja: zapisany plik kryteriów wczytany ponownie daje tę samą listę.
-- Etap: E1.6 · Status: planned
+- Etap: E1.6 · Status: done (2026-12-14; filtr „profil” = bieżące kryteria profilu na wartościach efektywnych; ostatnie kryteria w `criteria/.last.yaml`; plik: `name`, `filters`, `sort`, `order`)
 
 ### WEB-03 — Statusy
 Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy i ze szczegółów.
-- Etap: E1.6 · Status: planned
+- Etap: E1.6 · Status: done (2026-12-14; z listy — htmx; ze szczegółów — E1.7)
 
 ### WEB-04 — Szczegóły nieruchomości
 Wszystkie dane z WEB-01, rozbicie kosztów i przychodu, scenariusz kredytowy, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
@@ -63,7 +63,7 @@ Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `repor
 ### API-01 — `/api/v1`
 REST JSON pod `/api/v1` z automatyczną dokumentacją OpenAPI. Obejmuje wszystkie operacje strony WWW: lista z filtrami, szczegóły, edycja/nadpisania, statusy, wykluczenia najmu, przeliczanie, zadania, kryteria, scalanie.
 - Akceptacja: test — każda akcja WEB ma endpoint API.
-- Etap: E1.6–E1.7 (bieżąco), E5 (kompletność pod Androida) · Status: planned
+- Etap: E1.6–E1.7 (bieżąco), E5 (kompletność pod Androida) · Status: in-progress (E1.6: lista, status/notatki, kryteria, meta; test `test_every_page_action_has_api_endpoint`)
 
 ### API-02 — Gotowość na uwierzytelnienie
 Bez logowania teraz; API zaprojektowane tak, by dało się dodać token (middleware) bez zmian w endpointach. Dostęp spoza domu (VPN, np. Tailscale + token) — wymaganie przyszłe.

@@ -54,12 +54,12 @@ Ogłoszenie widziane w skanie: `last_seen_at = teraz`, `active = true`. Ogłosze
 ### DATA-05 — Statusy i notatki
 Nieruchomość ma status nadawany ręcznie: `new`, `watched`, `contact`, `rejected`, oraz pole notatek. Odrzucone są domyślnie ukryte w widokach i raportach.
 - Akceptacja: filtr domyślny listy nie zwraca `rejected`.
-- Etap: E1.6 · Status: planned
+- Etap: E1.6 · Status: done (2026-12-14; raporty — E2)
 
 ### DATA-06 — „Nowa” nieruchomość
 Nieruchomość jest „nowa w raporcie”, gdy `first_seen_at` > data ostatniego udanego `report_sent`. W UI plakietka „nowa” przez `new_badge_days` (domyślnie 3) dni od `first_seen_at`.
 - Akceptacja: test obu reguł.
-- Etap: E1.6 (plakietka), E2 (raport) · Status: planned
+- Etap: E1.6 (plakietka), E2 (raport) · Status: in-progress (plakietka: E1.6)
 
 ### DATA-07 — Kandydaci do scalenia
 Po każdym skanie system wyszukuje pary nieruchomości będące prawdopodobnie tym samym mieszkaniem i zapisuje `merge_candidate` z powodami. Kryteria (konfigurowalne): ten sam telefon **lub** ta sama nazwa biura/agenta, oraz metraż ±0,5 m², cena ±3 %, ta sama liczba pokoi i piętro, odległość ≤ 150 m. Grupy kandydatów mają wspólny kolor w UI. **Scalenie zawsze wymaga ręcznego zatwierdzenia**; możliwe też „rozdziel” i „to nie duplikat”.

@@ -2,14 +2,14 @@
 type: concept
 title: Architektura
 updated: 2026-12-14
-status: E1.5 zrealizowany (skan, geokodowanie, analiza LLM, dopasowanie najmu, opłacalność); WWW/API — projekt
+status: E1.6 zrealizowany (skan, geokodowanie, LLM, opłacalność, lista WWW i API); szczegóły i zadania w tle — E1.7
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.5)
+## Stan faktyczny (po E1.6)
 
 ```
 src/realestate/
@@ -45,11 +45,21 @@ src/realestate/
     prompt.py         instrukcja systemowa, tekst = znane dane + tytuł + opis (≤ 12 000 znaków)
     claude_cli.py     claude -p --json-schema (stdin, bez narzędzi), token_expiry_warning
     registry.py       make_providers(cfg): główny + zapasowy; anthropic_api/google → „E4”
+  web/                (E1.6) — tylko interfejs
+    app.py            create_app(cfg, session_factory=None): FastAPI, Jinja2, /static (htmx, CSS)
+    api.py            /api/v1: properties (GET lista, PATCH status/notatki), criteria (CRUD), meta
+    pages.py          /properties (lista, filtry, sortowanie, strony), status/notatki (htmx lub
+                      formularz + przekierowanie), /criteria (zapis, wczytanie, usunięcie)
+    deps.py, format.py  sesja na żądanie; formatowanie liczb (spacja nierozdzielająca, przecinek)
+    templates/, static/ base, list, _status; app.css, htmx.min.js 2.0.11
   services/
     db_admin.py       upgrade()/check() — Alembic programowo
     properties.py     effective_value / set_override / clear_override / current_price / has_location
     analyze.py        kolejka pending z opisem → LLM (przełączanie dostawców) → llm_result + pola
                       property → geokodowanie przeanalizowanych (budynek → pinezka → ulica → dzielnica)
+    listing_query.py  (E1.6) PropertyRow (wartości efektywne + bieżąca analiza + flagi), Criteria,
+                      filtrowanie/sortowanie w Pythonie, stronicowanie, filtr profilu
+    criteria.py       (E1.6) pliki kryteriów YAML w criteria_dir, `.last.yaml`
     calc.py           (E1.5) czyste obliczenia: compute(CalcInputs) → CalcResult, median, loan_payment,
                       discount_pct, opportunity; założenia dla braków
     matching.py       (E1.5) match_property: bbox w SQL + haversine, metraż/pokoje, precyzja
@@ -97,6 +107,12 @@ Zasady wprowadzone w E1.5:
 - Przeliczane są nieruchomości `done`/`failed`; `pending` czekają na LLM (jawne `recalc --property` liczy każdą).
 - **Wyzwalacze w CLI**: `scan` → zmiana cen (te nieruchomości) lub zmiana ofert najmu (wszystkie); `analyze` → przeanalizowane; `run` = scan → analyze → recalc wszystkich. Kroki CLI (`_scan_step`, `_analyze_step`, `_recalc_step`) są wspólne dla komend i `run`.
 - Teksty wypisywane w konsoli — tylko znaki z cp1250 (dev-environment.md).
+
+Zasady wprowadzone w E1.6:
+- **Lista filtrowana w Pythonie** na wierszach z wartości efektywnych (nadpisania), proste warunki (aktywność, status) w SQL.
+- **Strony i API wołają te same usługi**; test pilnuje, że każda trasa strony ma odpowiednik w `/api/v1`. Strony działają bez JS (formularze + przekierowanie 303), htmx podmienia fragmenty.
+- **Kryteria** = model `Criteria` (pydantic) — parametry adresu listy, parametry API (`Query()` z modelem) i zawartość plików YAML (raport E2).
+- `serve` domyślnie na `127.0.0.1` (decyzja 0008); migracje przy starcie.
 
 ## Docelowo — warstwy
 
