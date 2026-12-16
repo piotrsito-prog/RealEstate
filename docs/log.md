@@ -14,6 +14,7 @@ Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmia
 - Zmienione wymagania: RCN-01…04, nowe RCN-05, CALC-07, CALC-08, WEB-01/02/04/07, CLI-01, `config.md` (sekcja `rcn`), `data-model.md` (`property_rcn`, nowe pola).
 - Migracja `0011_rcn_sample` (`down_revision = 0010`), sprawdzona na kopii prawdziwej bazy (dotychczasowe okazje → `is_opportunity_offers`).
 - Nowa zależność: pyproj 3.8.0. Wiki: `architecture.md`, `tech-stack.md`, `rcn.md`.
+- Pierwsza pełna synchronizacja (kopia bazy): 66 244 transakcje z 10 powiatów w 9 min 19 s (82 zapytania WFS); wykryto i poprawiono niepełne strony w środku stronicowania (koniec wg `RESULTTYPE=hits`). 433 testy (3 znane niestabilne `test_analyze_*`).
 
 ## 2026-12-16 — zmiana planu etapów (decyzja użytkownika)
 - E2 = tylko RCN. Raport e-mail (REP-01…03) i prywatność (GEN-03) → nowy E4.

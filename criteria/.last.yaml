@@ -1,0 +1,8 @@
+name: last
+filters:
+  opportunity_sources:
+  - rcn
+  statuses:
+  - new
+sort: roi_pct
+order: desc
