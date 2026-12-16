@@ -22,8 +22,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import delete, func, select, text, update
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from realestate.config import AppConfig
@@ -199,6 +199,10 @@ def finish(
     return True
 
 
+LOG_BUSY_MS = 200  # zapis logu przebiegu nie czeka na zajętą bazę (E3.1)
+DEFAULT_BUSY_MS = 15000  # jak db/session.py
+
+
 class JobLogHandler(logging.Handler):
     """Dopisuje rekordy logów do `job_run.log` (osobna sesja, zapis od razu)."""
 
@@ -206,6 +210,7 @@ class JobLogHandler(logging.Handler):
         super().__init__(logging.INFO)
         self.factory = factory
         self.run_id = run_id
+        self._pending: list[str] = []
         self.setFormatter(logging.Formatter(FORMAT))
         self.addFilter(SecretMaskingFilter(secrets))
 
@@ -213,14 +218,37 @@ class JobLogHandler(logging.Handler):
         if record.name.startswith(("sqlalchemy", "alembic", "httpx", "httpcore")):
             return
         try:
-            line = self.format(record) + "\n"
-            with self.factory() as s:
-                run = s.get(JobRun, self.run_id)
-                if run is not None and len(run.log or "") < MAX_LOG_CHARS:
-                    run.log = (run.log or "") + line
-                    s.commit()
+            self._pending.append(self.format(record) + "\n")
+            self._flush_pending(busy_ms=LOG_BUSY_MS)
         except Exception:  # pragma: no cover - log nie może przerwać zadania
             self.handleError(record)
+
+    def _flush_pending(self, busy_ms: int | None) -> None:
+        """Dopisz zaległe linie. Baza zajęta (np. zapis w toku w sesji przebiegu — log wołany
+        między `flush` a `commit`) → linie czekają na kolejny rekord zamiast blokować przebieg
+        na `busy_timeout` (15 s) — E3.1, geokodowanie najmu OLX."""
+        if not self._pending:
+            return
+        with self.factory() as s:
+            sqlite = s.get_bind().dialect.name == "sqlite"
+            if sqlite and busy_ms is not None:
+                s.execute(text(f"PRAGMA busy_timeout={int(busy_ms)}"))
+            try:
+                run = s.get(JobRun, self.run_id)
+                if run is not None and len(run.log or "") < MAX_LOG_CHARS:
+                    run.log = (run.log or "") + "".join(self._pending)
+                    s.commit()
+                self._pending.clear()
+            except OperationalError:
+                s.rollback()  # zajęta — spróbujemy przy następnym rekordzie
+            finally:
+                if sqlite and busy_ms is not None:
+                    s.execute(text(f"PRAGMA busy_timeout={DEFAULT_BUSY_MS}"))
+
+    def close(self) -> None:
+        with suppress(Exception):  # log nie może przerwać zadania
+            self._flush_pending(busy_ms=None)
+        super().close()
 
 
 @contextmanager
@@ -241,6 +269,7 @@ def job_logging(factory: sessionmaker, run: JobRun, secrets: Iterable[str] = ())
         raise
     finally:
         root.removeHandler(handler)
+        handler.close()
         root.setLevel(level)
 
 
