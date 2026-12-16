@@ -374,6 +374,17 @@ def _delete_snapshot(cfg: AppConfig, ref: str | None) -> None:
             log.warning("snapshot %s: %s", ref, e)
 
 
+def _delete_merge_candidates(session: Session, property_ids: set[int]) -> None:
+    from realestate.db.models import MergeCandidate
+
+    session.execute(
+        delete(MergeCandidate).where(
+            MergeCandidate.property_a_id.in_(property_ids)
+            | MergeCandidate.property_b_id.in_(property_ids)
+        )
+    )
+
+
 def rollback_run(session: Session, cfg: AppConfig, run: JobRun) -> dict[str, int]:
     """Usuń rekordy utworzone przez przebieg (od `run.started_at`), JOB-03.
 
@@ -404,6 +415,7 @@ def rollback_run(session: Session, cfg: AppConfig, run: JobRun) -> dict[str, int
         session.flush()
         if new_ids:
             session.execute(delete(LlmResult).where(LlmResult.property_id.in_(new_ids)))
+            _delete_merge_candidates(session, new_ids)  # DATA-07 (E3.1)
         for p in new_props:
             if not p.listings:  # nieruchomość bez ogłoszeń sprzed przebiegu
                 session.delete(p)

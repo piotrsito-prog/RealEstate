@@ -28,7 +28,7 @@ from .scan import PageFetcher
 
 log = logging.getLogger(__name__)
 
-PORTAL_HOSTS = {"otodom.pl": "otodom"}
+PORTAL_HOSTS = {"otodom.pl": "otodom", "olx.pl": "olx"}
 
 
 class RentalAdminError(ValueError):
