@@ -64,9 +64,11 @@ def _scan_config(tmp_path):
     from .test_scan_rent import RENT
     from .test_scan_service import PROFILE
 
-    # oferty testowe są „sprzed” bieżącej daty — szerokie okno analizy w run
+    # oferty testowe są „sprzed” bieżącej daty — szerokie okno analizy w run; oferty testowe
+    # są identyczne (to samo biuro, cena, metraż) — bez scalania automatycznego (DATA-12)
     return write_config(
-        tmp_path, {"search_profiles": [PROFILE, RENT], "llm.auto_since_hours": 8760}
+        tmp_path,
+        {"search_profiles": [PROFILE, RENT], "llm.auto_since_hours": 8760, "merge.auto": False},
     )
 
 

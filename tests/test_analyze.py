@@ -56,6 +56,7 @@ def llm_count(session):
 
 
 def test_queue_limit_newest_first(session, cfg):
+    cfg.merge.auto = False  # identyczne oferty testowe — bez scalania automatycznego (DATA-12)
     props = [add_property(session, i) for i in range(1, 151)]
     session.commit()
     fp = FakeProvider(FACTS)

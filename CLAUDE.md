@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe), **E1.8** (mapa OSM i oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski), **E1.9** (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi), **E2** (RCN: synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby RCN), **E3.1** (OLX sprzedaż i najem, telefony z opisu i ręcznie, kandydaci do scalenia, scal/rozdziel). Następne kroki (jedna sesja, po kolei, plany w `docs/plans/`): **E1.15** (dostęp z LAN) → **E1.14** (koszty remontu/umeblowania) → **E1.11** (lokalizacja z mapy) → **E1.10** (automatyczne scalanie) → **E1.12** (potencjał podziału z rzutu) → **E1.13** (przychód po podziale); potem **E4** (raport e-mail). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe), **E1.8** (mapa OSM i oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski), **E1.9** (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi), **E2** (RCN: synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby RCN), **E3.1** (OLX sprzedaż i najem, telefony z opisu i ręcznie, kandydaci do scalenia, scal/rozdziel), **E1.15** (dostęp z LAN), **E1.14** (koszty remontu/umeblowania), **E1.11** (lokalizacja z mapy), **E1.10** (automatyczne scalanie). Następne kroki (plany w `docs/plans/`): **E1.12** (potencjał podziału z rzutu) → **E1.13** (przychód po podziale); potem **E4** (raport e-mail). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -59,6 +59,7 @@ uv run realestate recalc [--property ID | --all]      # dopasowanie najmu, ROI, 
 uv run realestate rcn-sync [--teryt 1465] [--file PACZKA.gpkg] [--no-geocode]
                                           # RCN: transakcje z WFS (sieć!) lub pliku + recalc wszystkich
 uv run realestate merge find              # kandydaci do scalenia (DATA-07) bez skanu
+uv run realestate merge auto              # scalanie automatyczne pewnych duplikatów (DATA-12)
 uv run realestate run                     # scan → analyze → recalc (raport: E4)
 uv run realestate serve [--host H --port P]   # strona http://127.0.0.1:8000, API /api/v1, /docs
 uv run realestate serve --lan             # nasłuch na IP w sieci lokalnej (zapora: scripts/windows/allow-lan.ps1)

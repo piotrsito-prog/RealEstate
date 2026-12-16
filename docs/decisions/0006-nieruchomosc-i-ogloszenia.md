@@ -13,3 +13,5 @@ status: accepted
 Deduplikacja: system wskazuje kandydatów (telefon lub biuro/agent + metraż ±0,5 m², cena ±3 %, pokoje, piętro, ≤ 150 m), grupy oznaczone kolorem z powodami. **Scalenie zawsze ręcznie.** Telefony pobierane tylko dla nowych ogłoszeń sprzedaży (wyłącznik w konfiguracji).
 
 **Uzasadnienie.** Błędne automatyczne scalenie psuje analizę i jest trudne do wykrycia; przy jednym użytkowniku ręczne zatwierdzenie jest tanie.
+
+**Uzupełnienie 2026-12-16.** Pewne duplikaty (pełna zgodność danych i oferenta/agenta) są scalane automatycznie — [decyzja 0012](0012-automatyczne-scalanie-duplikatow.md). Pozostali kandydaci — nadal ręcznie.

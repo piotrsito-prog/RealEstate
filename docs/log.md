@@ -7,6 +7,13 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — E1.10 automatyczne scalanie (done)
+- DATA-12: `merge.auto_merge` — pełna zgodność ceny, dzielnicy, metrażu, ceny/m², pokoi/piętra (gdy znane) i oferenta/agenta → scalenie do najstarszej, bez potwierdzenia; po skanie, po analizie LLM i `merge auto`; „scalono automatycznie” + „Rozdziel” w sekcji scalania; rozdzielona para nie wraca.
+- LLM-07: `advertiser_name`, `agent_name` w wyniku LLM i w `property` (gdy portal nie podaje). Migracja 0013 (`property.advertiser_name/agent_name`, `merge_candidate.auto`) — sprawdzona na kopii prawdziwej bazy (`fk []`, `integrity ok`).
+- Stan `auto_merged` z planu zastąpiony kolumną `merge_candidate.auto` przy stanie `merged` (bez przebudowy ograniczenia CHECK w SQLite).
+- Próba na kopii bazy: 32 scalenia; większość to ponowne wystawienia (te same tytuły), kilka grup deweloperskich z różnymi tytułami — możliwe różne lokale ([decyzja 0012](decisions/0012-automatyczne-scalanie-duplikatow.md)).
+- Testy z identycznymi sztucznymi ofertami (`test_queue_limit_newest_first`, `test_deactivation_after_inactive_days`, `test_run_command`) — z wyłączonym `merge.auto`.
+
 ## 2026-12-16 — E1.11 lokalizacja z mapy (done)
 - Przycisk „Pokaż lokalizację lub zmień na mapie” (aktywny także bez lokalizacji); na mapie okolicy tryb „Zmień lokalizację” z przeciąganym znacznikiem, „Zapisz lokalizację”, „Anuluj”, „Przywróć z geokodowania” (WEB-16).
 - Lokalizacja ręczna = nadpisania `lat`/`lon`, przeliczenie dopasowań najmu, RCN i analizy; walidacja ±0,5° od Warszawy; API `PUT/DELETE /api/v1/properties/{id}/location` (GEO-03). Bez migracji.

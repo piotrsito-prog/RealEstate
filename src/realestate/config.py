@@ -200,6 +200,8 @@ class Merge(_Strict):
     area_tolerance_m2: NonNeg = 0.5
     price_tolerance_pct: Pct = 3
     max_distance_m: NonNeg = 150
+    auto: bool = True  # DATA-12: scalanie automatyczne pewnych duplikatów
+    auto_area_tolerance_m2: NonNeg = 0.01
 
 
 LlmProvider = Literal["claude_cli", "anthropic_api", "google"]

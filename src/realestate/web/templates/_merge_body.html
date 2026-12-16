@@ -26,7 +26,7 @@
     <td>{{ o.rooms if o and o.rooms is not none else '—' }} / {{ o.floor if o and o.floor is not none else '—' }}</td>
     <td>{% if o %}{{ o.portals|join(', ') }}{% if o.agencies %}<br><small>{{ o.agencies|join(', ') }}</small>{% endif %}{% if o.phones %}<br><small>{{ o.phones|join(', ') }}</small>{% endif %}{% endif %}</td>
     <td><small>{{ c.reasons|join('; ') }}</small></td>
-    <td>{{ {'open': 'kandydat', 'merged': 'scalone', 'dismissed': 'nie duplikat'}[c.state] }}</td>
+    <td>{% if c.state == 'merged' and c.auto %}<strong>scalono automatycznie</strong>{% if c.updated_at %}<br><small>{{ c.updated_at[:10] }}</small>{% endif %}{% else %}{{ {'open': 'kandydat', 'merged': 'scalone', 'dismissed': 'nie duplikat'}[c.state] }}{% endif %}</td>
     <td class="nowrap">
       {% if c.state == 'open' and o %}
       <form method="post" action="/merge-candidates/{{ c.id }}/merge" class="inline">
@@ -37,6 +37,12 @@
         <button title="Ogłoszenia tej nieruchomości przejdą do #{{ o.id }}">Scal tam</button></form>
       <form method="post" action="/merge-candidates/{{ c.id }}/dismiss" class="inline">
         <input type="hidden" name="back" value="{{ pid }}"><button>To nie duplikat</button></form>
+      {% elif c.state == 'merged' and o %}
+      {% set src = pid if m.merged_into_id else o.id %}
+      {% if m.merged_into_id or o.merged_into_id %}
+      <form method="post" action="/properties/{{ src }}/split" class="inline">
+        <button title="Przywróć ogłoszenia #{{ src }} jako osobną nieruchomość; para nie zostanie scalona ponownie">Rozdziel</button></form>
+      {% endif %}
       {% elif c.state == 'dismissed' %}
       <form method="post" action="/merge-candidates/{{ c.id }}/reopen" class="inline">
         <input type="hidden" name="back" value="{{ pid }}"><button>Przywróć</button></form>

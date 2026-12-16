@@ -73,6 +73,8 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `merge.area_tolerance_m2` | 0.5 | różnica metrażu |
 | `merge.price_tolerance_pct` | 3 | różnica ceny (% większej) |
 | `merge.max_distance_m` | 150 | odległość, gdy obie mają współrzędne (inaczej ta sama dzielnica) |
+| `merge.auto` | true | scalanie automatyczne pewnych duplikatów (DATA-12) |
+| `merge.auto_area_tolerance_m2` | 0.01 | różnica metrażu przy scalaniu automatycznym |
 | `scan.max_details_per_run` | 150 | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); do 2026-12-14 tymczasowo 10 |
 | `scan.max_rental_details_per_run` | 100 | limit stron ofert najmu otwieranych w przebiegu (lokalizacja z mapy, RENT-01) |
 | `scan.timeout_s` | 30 | limit czasu zapytania / ładowania strony |

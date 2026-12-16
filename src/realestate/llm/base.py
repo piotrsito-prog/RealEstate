@@ -88,6 +88,14 @@ class ListingFacts(BaseModel):
     floor: int | None = Field(default=None, ge=-1, le=100, description="piętro (parter = 0)")
     rooms: int | None = Field(default=None, ge=1, le=20)
     market: Literal["primary", "secondary"] | None = Field(default=None)
+    advertiser_name: str | None = Field(
+        default=None,
+        max_length=200,
+        description="nazwa biura nieruchomości lub osoby ogłaszającej (z treści/podpisu)",
+    )
+    agent_name: str | None = Field(
+        default=None, max_length=200, description="imię i nazwisko osoby kontaktowej (agenta)"
+    )
     confidence: Confidence = Field(
         default_factory=Confidence, description="pewność 0–1 dla pól kluczowych"
     )
