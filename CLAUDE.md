@@ -61,6 +61,7 @@ uv run realestate rcn-sync [--teryt 1465] [--file PACZKA.gpkg] [--no-geocode]
 uv run realestate merge find              # kandydaci do scalenia (DATA-07) bez skanu
 uv run realestate run                     # scan → analyze → recalc (raport: E4)
 uv run realestate serve [--host H --port P]   # strona http://127.0.0.1:8000, API /api/v1, /docs
+uv run realestate serve --lan             # nasłuch na IP w sieci lokalnej (zapora: scripts/windows/allow-lan.ps1)
 uv run realestate --trigger cron run      # wyzwalacz w historii przebiegów (cli/cron/web)
 uv run python scripts/capture_fixture.py URL NAZWA   # nowa fixture Otodom
 uv run python scripts/capture_fixture.py --portal olx URL NAZWA [--ids 1,2]   # fixture OLX

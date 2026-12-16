@@ -68,6 +68,9 @@ def create_app(cfg: AppConfig, session_factory: sessionmaker | None = None) -> F
     app.state.make_geocoder = _default_geocoder
     app.state.launch = None  # None → services.jobs.launch_background
     app.state.kill = None  # None → services.jobs.kill_tree
+    from .netfilter import NetworkFilter, parse_networks  # WEB-19: tylko sieć lokalna
+
+    app.add_middleware(NetworkFilter, networks=parse_networks(cfg.web.allowed_networks))
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     from .api import router as api_router

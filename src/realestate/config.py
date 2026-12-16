@@ -235,9 +235,32 @@ class MapCfg(_Strict):
     poi_radius_m: PosInt = 1000  # punkty okolicy z Overpass na mapach (WEB-14)
 
 
+DEFAULT_ALLOWED_NETWORKS = (
+    "127.0.0.0/8",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "::1/128",
+    "fe80::/10",
+)
+
+
 class Web(_Strict):
-    host: str = "127.0.0.1"  # 0.0.0.0 = dostęp z LAN (decyzja 0008)
+    host: str = "127.0.0.1"  # 0.0.0.0 lub "lan" = dostęp z LAN (decyzja 0008, WEB-19)
     port: Annotated[int, Field(gt=0, lt=65536)] = 8000
+    allowed_networks: list[str] = Field(default_factory=lambda: list(DEFAULT_ALLOWED_NETWORKS))
+
+    @field_validator("allowed_networks")
+    @classmethod
+    def _networks(cls, v: list[str]) -> list[str]:
+        import ipaddress
+
+        for s in v:
+            try:
+                ipaddress.ip_network(s.strip(), strict=False)
+            except ValueError as e:
+                raise ValueError(f"niepoprawna sieć {s!r}: {e}") from None
+        return v
 
 
 class Report(_Strict):

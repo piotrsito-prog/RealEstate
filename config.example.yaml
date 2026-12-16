@@ -139,8 +139,15 @@ map:
   poi_radius_m: 1000    # sklepy, usługi, przystanki na mapach (pobiera przeglądarka z Overpass)
 
 web:
-  host: 127.0.0.1       # 0.0.0.0 = dostęp z innych urządzeń w sieci lokalnej (bez logowania!)
+  host: 127.0.0.1       # lan = adres w sieci lokalnej (jak serve --lan); 0.0.0.0 = wszystkie interfejsy (bez logowania!)
   port: 8000
+  allowed_networks:     # klienci spoza tych sieci dostają 403 (WEB-19)
+    - 127.0.0.0/8
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - ::1/128
+    - fe80::/10
 
 report:
   top_n: 10
