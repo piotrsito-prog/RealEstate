@@ -7,6 +7,10 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — E1.11 lokalizacja z mapy (done)
+- Przycisk „Pokaż lokalizację lub zmień na mapie” (aktywny także bez lokalizacji); na mapie okolicy tryb „Zmień lokalizację” z przeciąganym znacznikiem, „Zapisz lokalizację”, „Anuluj”, „Przywróć z geokodowania” (WEB-16).
+- Lokalizacja ręczna = nadpisania `lat`/`lon`, przeliczenie dopasowań najmu, RCN i analizy; walidacja ±0,5° od Warszawy; API `PUT/DELETE /api/v1/properties/{id}/location` (GEO-03). Bez migracji.
+
 ## 2026-12-16 — E1.14 koszt remontu i umeblowania (done)
 - Nadpisania `renovation_cost`, `furnishing_cost` (bez migracji): kwota zastępuje wyliczenie, bez mnożenia przez udział, wzór „wpisano ręcznie” (CALC-10).
 - Szczegóły: pola w wierszach Remont i Umeblowanie z kwotą bieżącą, „Przywróć wyliczenie”; API przez istniejące `overrides` (WEB-18). Spec: `analysis.md`, `web-api.md`, `data-model.md` (DATA-02).

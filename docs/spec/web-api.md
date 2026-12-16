@@ -128,7 +128,9 @@ Gdy proces nie żyje — anulowanie i wycofanie wykonuje od razu strona/API. „
 
 ### WEB-16 — Zmiana lokalizacji na mapie
 Przycisk na szczegółach: „Pokaż lokalizację lub zmień na mapie”; mapa z przeciągalnym znacznikiem, „Zapisz lokalizację”, „Przywróć z geokodowania” (GEO-03). API dla każdej akcji.
-- Etap: E1.11 · Status: planned
+- Mapa okolicy (`/properties/{id}/map`): „Zmień lokalizację” włącza przeciąganie znacznika (i przeniesienie kliknięciem), pola szer./dł. pokazują nową pozycję, „Zapisz lokalizację” / „Anuluj”. Bez JS — formularz ze współrzędnymi. Przycisk na szczegółach aktywny także bez lokalizacji.
+- Strony: `POST /properties/{id}/location` (lat, lon), `POST /properties/{id}/location/restore`; API: `PUT /api/v1/properties/{id}/location` `{lat, lon}`, `DELETE …/location` — odpowiedź = dane mapy okolicy (z `location`: `located`, `manual`, `geocoded`).
+- Etap: E1.11 · Status: done (2026-12-16)
 
 ### WEB-17 — Przychód z najmu: całe mieszkanie i po podziale
 Dla mieszkań z RENT-06 sekcja przychodu z najmu w dwóch kolumnach: „całe mieszkanie” (jak dotąd) i „po podziale (2 × …)” z kosztem adaptacji i ROI (CALC-12); pod nią próba najmu wariantu podziału z edycją jak dla całego mieszkania (tabela, „edytuj z mapy”).

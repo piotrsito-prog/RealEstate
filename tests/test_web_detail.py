@@ -276,14 +276,14 @@ def test_map_without_location(client, session, cfg):
     p = sale(session, 77, lat=None, lon=None)
     session.commit()
     html = client.get(f"/properties/{p.id}").text
-    assert (
-        "Pokaż na mapie (komunikacja, sklepy, usługi)</button>" in html
-        and 'button" class="btn-map" disabled' in html
-    )
+    assert 'button" class="btn-map" disabled' in html  # mapy najmu i próby — wyłączone
+    # GEO-03: mapę okolicy można otworzyć, by wskazać lokalizację
+    assert f'href="/properties/{p.id}/map"> ' in html or f'href="/properties/{p.id}/map">' in html
     r = client.get(f"/properties/{p.id}/rentals/map", follow_redirects=False)
     assert r.status_code == 303
     assert client.get(f"/api/v1/properties/{p.id}/rental-map").status_code == 409
-    assert client.get(f"/api/v1/properties/{p.id}/area-map").status_code == 409
+    m = client.get(f"/api/v1/properties/{p.id}/area-map").json()
+    assert m["location"]["located"] is False and m["poi_radius_m"] is None
     assert client.get(f"/api/v1/properties/{p.id}/sale-map").status_code == 409
 
 

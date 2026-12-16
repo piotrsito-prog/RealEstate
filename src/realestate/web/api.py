@@ -303,6 +303,31 @@ def get_area_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str
     return actions.area_map(cfg, actions.get_property(session, property_id))
 
 
+class LocationBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+@router.put("/properties/{property_id}/location",
+            summary="Lokalizacja ręczna z mapy + przeliczenie (GEO-03, WEB-16)")  # fmt: skip
+def put_location(
+    property_id: int, body: LocationBody, session: SessionDep, cfg: CfgDep
+) -> dict[str, Any]:
+    """Odpowiedź = nowe dane mapy okolicy."""
+    prop = actions.get_property(session, property_id)
+    actions.set_location(session, cfg, prop, body.lat, body.lon)
+    return actions.area_map(cfg, prop)
+
+
+@router.delete("/properties/{property_id}/location",
+               summary="Przywróć lokalizację z geokodowania + przeliczenie (GEO-03)")  # fmt: skip
+def delete_location(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+    prop = actions.get_property(session, property_id)
+    actions.restore_location(session, cfg, prop)
+    return actions.area_map(cfg, prop)
+
+
 @router.get("/properties/{property_id}/sale-map",
             summary="Oferty sprzedaży na mapie — próba rabatu (WEB-15)")  # fmt: skip
 def get_sale_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:

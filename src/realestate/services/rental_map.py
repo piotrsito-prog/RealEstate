@@ -22,7 +22,7 @@ from realestate.geo import haversine_m
 from realestate.geo.distance import bbox
 
 from .matching import MATCHABLE_PRECISION, fits
-from .properties import effective_value
+from .properties import effective_value, has_override
 from .scan import rentals_for_average
 
 RINGS_M = (1000, 2000, 3000)
@@ -44,16 +44,51 @@ def property_point(prop: Property) -> dict[str, Any]:
         "area_m2": effective_value(prop, "area_m2"), "rooms": effective_value(prop, "rooms"),
         "address": " ".join(x for x in (street, no) if x) or (prop.title or f"#{prop.id}"),
         "district": effective_value(prop, "district"),
-        "precision": _plain(prop.geo_precision) if prop.geo_precision else None,
+        "precision": "manual" if _manual(prop) else (
+            _plain(prop.geo_precision) if prop.geo_precision else None
+        ),
     }  # fmt: skip
 
 
+def _manual(prop: Property) -> bool:
+    """Lokalizacja ręczna (GEO-02, GEO-03): nadpisane obie współrzędne."""
+    return has_override(prop, "lat") and has_override(prop, "lon")
+
+
+WARSAW_CENTER = (52.2297, 21.0122)
+
+
 def area_map(cfg: AppConfig, prop: Property) -> dict[str, Any]:
-    """Mapa okolicy (WEB-14): mieszkanie, okręgi 500 m i 1 km, punkty z Overpass w przeglądarce."""
+    """Mapa okolicy (WEB-14): mieszkanie, okręgi 500 m i 1 km, punkty z Overpass w przeglądarce.
+
+    GEO-03: także bez lokalizacji (znacznik w centrum Warszawy do przeciągnięcia), z danymi do
+    zmiany lokalizacji (`location`)."""
+    try:
+        point, located = property_point(prop), True
+    except NoLocation:
+        street, no = effective_value(prop, "street"), effective_value(prop, "building_no")
+        point = {
+            "id": prop.id, "lat": WARSAW_CENTER[0], "lon": WARSAW_CENTER[1],
+            "area_m2": effective_value(prop, "area_m2"), "rooms": effective_value(prop, "rooms"),
+            "address": " ".join(x for x in (street, no) if x) or (prop.title or f"#{prop.id}"),
+            "district": effective_value(prop, "district"), "precision": None,
+        }  # fmt: skip
+        located = False
+    geocoded = (
+        {"lat": prop.lat, "lon": prop.lon, "precision": _plain(prop.geo_precision)}
+        if prop.lat is not None and prop.lon is not None
+        else None
+    )
     return {
-        "property": property_point(prop),
-        "rings_m": [500, 1000],
-        "poi_radius_m": cfg.map.poi_radius_m,
+        "property": point,
+        "rings_m": [500, 1000] if located else [],
+        "poi_radius_m": cfg.map.poi_radius_m if located else None,
+        "location": {
+            "located": located,
+            "manual": _manual(prop),
+            "geocoded": geocoded,  # współrzędne z geokodowania (po przywróceniu)
+            "api": f"/api/v1/properties/{prop.id}/location",
+        },
     }
 
 

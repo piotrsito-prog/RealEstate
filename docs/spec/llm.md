@@ -83,4 +83,7 @@ Dla mieszkań o metrażu `split.area_min_m2`–`split.area_max_m2` (domyślnie 4
 
 ### GEO-03 — Lokalizacja poprawiona na mapie
 Na mapie oferty (przycisk „Pokaż lokalizację lub zmień na mapie”) znacznik można przeciągnąć i zapisać: współrzędne jako nadpisanie ręczne (DATA-02, lokalizacja ręczna), przeliczenie dopasowań najmu, RCN i analizy (CALC-08). „Przywróć z geokodowania” usuwa nadpisanie.
-- Etap: E1.11 · Status: planned
+- Lokalizacja ręczna = nadpisane obie współrzędne (bez nowej wartości `geo_precision`, bez migracji); na mapach precyzja `manual`. Przywrócenie nie geokoduje ponownie — wracają współrzędne zapisane w kolumnach `property.lat/lon`. Walidacja: ±0,5° od centrum Warszawy (zamiana szerokości i długości, upuszczenie znacznika daleko) → 422.
+- Bez lokalizacji mapa otwiera się ze znacznikiem w centrum Warszawy w trybie edycji.
+- Akceptacja: test — przesunięcie o ok. 5 km usuwa oferty najmu z próby, przywrócenie je przywraca.
+- Etap: E1.11 · Status: done (2026-12-16)

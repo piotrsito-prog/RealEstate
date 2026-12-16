@@ -182,6 +182,11 @@ def test_every_page_action_has_api_endpoint(client):
         # E1.9
         ("GET", "/properties/{property_id}/map"):
             ("get", "/api/v1/properties/{property_id}/area-map"),
+        # E1.11
+        ("POST", "/properties/{property_id}/location"):
+            ("put", "/api/v1/properties/{property_id}/location"),
+        ("POST", "/properties/{property_id}/location/restore"):
+            ("delete", "/api/v1/properties/{property_id}/location"),
         ("GET", "/properties/{property_id}/comparables/map"):
             ("get", "/api/v1/properties/{property_id}/sale-map"),
         # E1.8
