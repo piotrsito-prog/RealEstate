@@ -359,7 +359,7 @@ def kill_tree(pid: int) -> None:
     """Zakończ proces wraz z potomnymi (Playwright, claude -p)."""
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
-    else:  # pragma: no cover - Linux (E4)
+    else:  # pragma: no cover - Linux (E5)
         import signal
 
         with suppress(ProcessLookupError):

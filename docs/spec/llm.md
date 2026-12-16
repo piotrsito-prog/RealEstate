@@ -10,7 +10,7 @@ updated: 2026-12-15
 ### LLM-01 — Interfejs dostawców
 Dostawca LLM za wspólnym interfejsem `extract(listing_text, known_fields)` (surowy obiekt JSON); walidację do `ListingFacts` i ponowienie robi wspólna funkcja `extract_facts`, więc każdy dostawca jest sprawdzany tak samo. Implementacje: `claude_cli` (Claude Code w trybie `claude -p`, wyjście JSON), `anthropic_api`, `google` (Gemini). Wybór w `llm.provider`, opcjonalny `llm.fallback_provider`.
 - Akceptacja: testy kontraktowe z dostawcą podstawionym (fake); każda implementacja przechodzi ten sam test na nagranej odpowiedzi.
-- Etap: E1.4 (`claude_cli` + interfejs), `anthropic_api` i `google` — E4 (decyzja użytkownika 2026-12-14) · Status: in-progress (interfejs, `claude_cli` z modelem `llm.model` = `haiku`, atrapa: E1.4)
+- Etap: E1.4 (`claude_cli` + interfejs), `anthropic_api` i `google` — E5 (decyzja użytkownika 2026-12-14; przeniesione z E4 przy zmianie numeracji 2026-12-16) · Status: in-progress (interfejs, `claude_cli` z modelem `llm.model` = `haiku`, atrapa: E1.4)
 
 ### LLM-02 — Wyciągane informacje
 Jedno wywołanie na nieruchomość, odpowiedź jako JSON zgodny ze schematem:
@@ -54,7 +54,7 @@ Analiza LLM nie obejmuje automatycznie wszystkich ofert (zgłoszenie użytkownik
 ### LLM-04 — Przełączanie i błędy uwierzytelnienia
 Błąd uwierzytelnienia lub niedostępność dostawcy głównego → przełączenie na `fallback_provider` (jeśli skonfigurowany). Błąd trafia do historii przebiegu i do raportu. Dla `claude_cli` system wykrywa zbliżający się koniec ważności tokena (jeśli da się ustalić) i ostrzega w raporcie 30 dni wcześniej. Wiedza: [claude-headless.md](../knowledge/claude-headless.md).
 - Akceptacja: test z dostawcą zwracającym 401 — użyty zapasowy, błąd w logu przebiegu.
-- Etap: E1.4 (przełączanie), E4 (token na serwerze) · Status: in-progress (przełączanie i ostrzeżenie o tokenie: E1.4; błędy w historii przebiegu `job_run`: E1.7; raport — E2; serwer — E4)
+- Etap: E1.4 (przełączanie), E5 (token na serwerze) · Status: in-progress (przełączanie i ostrzeżenie o tokenie: E1.4; błędy w historii przebiegu `job_run`: E1.7; raport — E4; serwer — E5)
 
 ### LLM-05 — Nadpisania mają pierwszeństwo
 Wynik LLM nie zmienia pól z ręcznym nadpisaniem (DATA-02).

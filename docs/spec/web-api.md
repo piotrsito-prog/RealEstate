@@ -14,7 +14,7 @@ updated: 2026-12-15
 | `analyze [--property ID] [--force]` | analiza LLM + geokodowanie: kolejka + okno czasowe (`--since`, `--since-hours`, `--queue-only`, `--include-analyzed`, `--all-pending`; LLM-06) |
 | `recalc [--property ID \| --all]` | przeliczenie opłacalności (bez opcji = `--all`) |
 | `rcn-sync [--file PATH]` | synchronizacja RCN (E2) |
-| `report [--criteria FILE...] [--dry-run]` | raport e-mail (E2); `--dry-run` zapisuje HTML do pliku |
+| `report [--criteria FILE...] [--dry-run]` | raport e-mail (E4); `--dry-run` zapisuje HTML do pliku |
 | `run` | całość: scan → analyze → recalc → report (kroki wykonują się mimo błędów poprzednich) |
 | `serve` | strona WWW + API |
 | `db upgrade` | migracje bazy (w transakcji; przerwana nie zostawia zmian) |
@@ -32,7 +32,7 @@ Strona renderowana po stronie serwera (FastAPI + szablony Jinja2, interakcje htm
 
 ### WEB-01 — Lista nieruchomości
 Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu, koszt pośrednika, PCC, cena końcowa/m² (inwestycja/metraż), całkowity koszt zakupu (inwestycja), roczny dochód z najmu (netto), ROI, cash-on-cash, rabat (RCN/oferty), flagi: nowa, okazja, obniżka, mało danych, założenie, kandydat do scalenia (kolor grupy), status.
-- Etap: E1.6 · Status: done (2026-12-14; kolumna/flaga „kandydat do scalenia” — E3, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
+- Etap: E1.6 · Status: done (2026-12-14; kolumna/flaga „kandydat do scalenia” — E3.1, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
 
 ### WEB-02 — Filtry, sortowanie, zapisane kryteria
 Filtrowanie po: profilu, dzielnicy, rynku (pierwotny / wtórny — nieznany liczony jako wtórny, jak w CALC-01), ogrzewaniu (DATA-09), udziale (całość / udział, DATA-10), licytacji (DATA-11), cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
@@ -45,7 +45,7 @@ Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy 
 
 ### WEB-04 — Szczegóły nieruchomości
 Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk mapy okolicy (WEB-14), liczba ofert przy medianie najmu jako link do sekcji ofert najmu, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
-- Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2, kandydaci do scalenia — E3, telefony — E3)
+- Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2, kandydaci do scalenia — E3.1, telefony — E3.1)
 
 ### WEB-05 — Edycja i przeliczenie
 Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02) — kolumny: pole | wartość bieżąca (przy nadpisaniu także ze skanu/LLM) | pole edycji wypełnione wartością bieżącą; zapis zmienia tylko pola różne od bieżących, wpisanie wartości ze skanu/LLM lub puste pole przywraca automat; wykluczanie/ignorowanie/dodawanie ofert najmu (RENT-05), przycisk „przelicz” (pojedyncza) i „wymuś ponowną analizę LLM”. Wynik przeliczenia widoczny od razu.
@@ -54,11 +54,11 @@ Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02) — kolumny
 
 ### WEB-06 — Scalanie
 Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie duplikat”, „rozdziel” (dla scalonej nieruchomości).
-- Etap: E3 · Status: planned
+- Etap: E3.1 · Status: planned
 
 ### WEB-07 — Uruchamianie zadań
 Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.
-- Etap: E1.7 · Status: done (2026-12-15; `rcn-sync` i `report` — przyciski nieaktywne do E2; zadanie = osobny proces CLI `--job-id`)
+- Etap: E1.7 · Status: done (2026-12-15; przyciski nieaktywne: `rcn-sync` do E2, `report` do E4; zadanie = osobny proces CLI `--job-id`)
 
 ### WEB-11 — Zaznaczanie ofert do analizy LLM
 Na liście nieruchomości: pole wyboru przy każdej pozycji, akcje „dodaj zaznaczone”, „dodaj całą stronę”, „dodaj wszystkie wyniki wyszukiwania” do kolejki analizy LLM (z opcją „także już przeanalizowane”), „usuń zaznaczone z kolejki”, „analizuj kolejkę teraz”; flaga i filtr „w kolejce LLM”. API: `GET|POST|DELETE /api/v1/llm-queue`. Reguły: LLM-06.
@@ -100,11 +100,11 @@ Strona w ciemnym motywie (dark mode) — kolory tła, tekstu, tabel, flag i form
 ### API-01 — `/api/v1`
 REST JSON pod `/api/v1` z automatyczną dokumentacją OpenAPI. Obejmuje wszystkie operacje strony WWW: lista z filtrami, szczegóły, edycja/nadpisania, statusy, wykluczenia najmu, przeliczanie, zadania, kryteria, scalanie.
 - Akceptacja: test — każda akcja WEB ma endpoint API.
-- Etap: E1.6–E1.7 (bieżąco), E5 (kompletność pod Androida) · Status: in-progress (E1.6–E1.7: każda akcja strony ma endpoint — test `test_every_page_action_has_api_endpoint`; kompletność pod Androida — E5)
+- Etap: E1.6–E1.7 (bieżąco), E6 (kompletność pod Androida) · Status: in-progress (E1.6–E1.7: każda akcja strony ma endpoint — test `test_every_page_action_has_api_endpoint`; kompletność pod Androida — E6)
 
 ### API-02 — Gotowość na uwierzytelnienie
 Bez logowania teraz; API zaprojektowane tak, by dało się dodać token (middleware) bez zmian w endpointach. Dostęp spoza domu (VPN, np. Tailscale + token) — wymaganie przyszłe.
-- Etap: E5 · Status: planned
+- Etap: E6 · Status: planned
 
 # Zadania w tle
 

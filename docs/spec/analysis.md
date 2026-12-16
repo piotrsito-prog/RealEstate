@@ -54,8 +54,8 @@ cash_flow_rok   = przychód_netto − 12 × rata
 cash_on_cash    = cash_flow_rok / środki_własne
 ```
 
-Logika kredytowa będzie rozbudowana w E5 (np. kilka scenariuszy, nadpłaty, koszty kredytu, odsetki w czasie).
-- Etap: E1.5 (podstawa), E5 (rozbudowa) · Status: in-progress (podstawa: E1.5; rozbudowa: E5)
+Logika kredytowa będzie rozbudowana w E6 (np. kilka scenariuszy, nadpłaty, koszty kredytu, odsetki w czasie).
+- Etap: E1.5 (podstawa), E6 (rozbudowa) · Status: in-progress (podstawa: E1.5; rozbudowa: E6)
 
 ### CALC-05 — Przykład liczbowy (test referencyjny)
 

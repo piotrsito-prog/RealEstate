@@ -12,4 +12,4 @@ status: accepted
 
 **Decyzja** (użytkownik przy planowaniu E1.6). `serve` domyślnie nasłuchuje na `127.0.0.1` (`web.host`). Dostęp z innych urządzeń w sieci domowej włącza się świadomie: `web.host: 0.0.0.0` w `config.yaml` albo `serve --host 0.0.0.0`. W kontenerze na serwerze (E4) — `0.0.0.0`.
 
-**Konsekwencje.** Na laptopie dane nie są wystawione w obcych sieciach; telefon/Android w domu wymaga zmiany konfiguracji lub serwera (E4).
+**Konsekwencje.** Na laptopie dane nie są wystawione w obcych sieciach; telefon/Android w domu wymaga zmiany konfiguracji lub serwera (E5).

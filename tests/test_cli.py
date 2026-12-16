@@ -21,7 +21,7 @@ def test_help_lists_all_commands():
 def test_not_implemented_exit_code():
     r = runner.invoke(app, ["report"])
     assert r.exit_code == EXIT_NOT_IMPLEMENTED
-    assert "E2" in r.output
+    assert "E4" in r.output
 
 
 def test_serve_uses_config(config_file, monkeypatch):
