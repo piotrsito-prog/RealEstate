@@ -99,8 +99,8 @@ Dwa niezależne wskaźniki atrakcyjności (decyzja użytkownika 2026-12-16 — R
 
 `is_opportunity = is_opportunity_offers OR is_opportunity_rcn`; `opportunity_source` = `offers`, `rcn` albo `offers+rcn`. Nigdy dla udziału (DATA-10). Lista i szczegóły pokazują, z którego źródła pochodzi flaga (WEB-01).
 - Akceptacja: testy — okazja tylko z ofert, tylko z RCN, z obu, z żadnego; udział nigdy.
-- Etap: E1.5 (oferty), E2 (RCN, dwa wskaźniki) · Status: in-progress
+- Etap: E1.5 (oferty), E2 (RCN, dwa wskaźniki) · Status: done (2026-12-16; `opportunity_source` = `offers`/`rcn`/`offers+rcn`)
 
 ### CALC-08 — Przeliczanie
 Analiza jest przeliczana (jedna bieżąca analiza na nieruchomość — przeliczenie zastępuje poprzednią): po analizie LLM, po zmianie ceny, po zmianie dopasowań najmu, po edycji danych, po synchronizacji RCN (wszystkie), na żądanie (pojedyncza nieruchomość lub wszystkie) z UI/CLI. Zmiana konfiguracji kosztów wymaga przeliczenia wszystkich (`recalc --all`).
-- Etap: E1.5 · Status: in-progress (po analizie LLM, zmianie ceny, zmianie ofert najmu, na żądanie: E1.5; po edycji i zmianach najmu z WWW: E1.7; po RCN: E2 — w toku)
+- Etap: E1.5 · Status: done (po analizie LLM, zmianie ceny, zmianie ofert najmu, na żądanie: E1.5; po edycji i zmianach najmu z WWW: E1.7; po RCN: E2)

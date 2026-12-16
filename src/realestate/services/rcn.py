@@ -335,21 +335,32 @@ class WfsClient:
             return r.content
         raise RcnError(f"RCN: usługa niedostępna po {attempts} próbach: {last}")
 
-    def pages(self, teryt: str, since: date) -> Iterator[WfsPage]:
-        """Kolejne strony powiatu (`STARTINDEX` += `COUNT`); koniec na stronie niepełnej.
+    def hits(self, teryt: str, since: date) -> int:
+        """Liczba rekordów spełniających filtr (`RESULTTYPE=hits`)."""
+        params = page_params(teryt, since, 1, 0)
+        for key in ("COUNT", "STARTINDEX", "SORTBY"):
+            params.pop(key)
+        params["RESULTTYPE"] = "hits"
+        content = self._get(self.cfg.rcn.wfs_url, params)
+        m = re.search(rb'numberMatched="(\d+)"', content)
+        if m is None:
+            parse_page(content)  # komunikat błędu usługi, jeśli to ExceptionReport
+            raise RcnError("RCN: odpowiedź hits bez numberMatched")
+        return int(m.group(1))
 
-        Z `SORTBY` serwer nie podaje linku `next` — stronicujemy sami."""
+    def pages(self, teryt: str, since: date) -> Iterator[WfsPage]:
+        """Kolejne strony powiatu: `STARTINDEX` += `COUNT` aż do liczby rekordów z `hits`.
+
+        Strona bywa krótsza niż `COUNT` także w środku (serwer pomija część rekordów strony —
+        sprawdzone 2026-12-16 na powiecie 1418), więc niepełna strona nie oznacza końca.
+        Z `SORTBY` serwer nie podaje linku `next`."""
         count = self.cfg.rcn.page_size
-        start = 0
-        while True:
-            if start:
-                self._pause()
+        total = self.hits(teryt, since)
+        log.info("RCN %s: %d rekordów wg hits", teryt, total)
+        for start in range(0, total, count):
+            self._pause()
             params = page_params(teryt, since, count, start)
-            page = parse_page(self._get(self.cfg.rcn.wfs_url, params))
-            yield page
-            if page.returned < count:
-                return
-            start += count
+            yield parse_page(self._get(self.cfg.rcn.wfs_url, params))
 
 
 # --- zapis ----------------------------------------------------------------------------

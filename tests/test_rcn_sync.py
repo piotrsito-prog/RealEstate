@@ -23,6 +23,12 @@ TODAY = date(2026, 12, 16)
 NOW = datetime(2026, 12, 16, 10, 0)
 
 
+# odpowiedź RESULTTYPE=hits (jak z serwera, bez schematów)
+HITS = ('<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection '
+        'xmlns:wfs="http://www.opengis.net/wfs/2.0" numberMatched="{}" numberReturned="0">'
+        "</wfs:FeatureCollection>")  # fmt: skip
+
+
 def pages() -> dict[int, bytes]:
     return {0: (FIX / "lokale_page1.xml").read_bytes(), 3: (FIX / "lokale_page2.xml").read_bytes()}
 
@@ -30,8 +36,9 @@ def pages() -> dict[int, bytes]:
 class Server:
     """Podstawiony WFS: strona wg STARTINDEX, opcjonalnie błędy przed odpowiedzią."""
 
-    def __init__(self, content: dict[int, bytes], fail_first: int = 0):
+    def __init__(self, content: dict[int, bytes], fail_first: int = 0, hits: int | None = None):
         self.content = content
+        self.hits = hits
         self.fail_first = fail_first
         self.calls: list[httpx.Request] = []
 
@@ -40,6 +47,9 @@ class Server:
         if self.fail_first:
             self.fail_first -= 1
             return httpx.Response(503, text="busy")
+        if request.url.params.get("RESULTTYPE") == "hits":
+            total = self.hits if self.hits is not None else 3 * len(self.content)
+            return httpx.Response(200, content=HITS.format(total).encode())
         start = int(request.url.params["STARTINDEX"])
         return httpx.Response(200, content=self.content[start])
 
@@ -126,8 +136,10 @@ def test_sync_two_pages_filter_and_geocoding(session, rcfg):
     geo = FakeGeocoder()
     res = rcn.sync(session, rcfg, client_for(rcfg, server), geocoder=geo, teryt=["1465"],
                    now=NOW, today=TODAY)  # fmt: skip
-    assert [int(c.url.params["STARTINDEX"]) for c in server.calls] == [0, 3]
-    params = server.calls[0].url.params
+    assert server.calls[0].url.params["RESULTTYPE"] == "hits"
+    page_calls = server.calls[1:]
+    assert [int(c.url.params["STARTINDEX"]) for c in page_calls] == [0, 3]
+    params = page_calls[0].url.params
     assert params["SORTBY"] == "gid ASC" and params["COUNT"] == "3"
     assert "<fes:Literal>1465</fes:Literal>" in params["FILTER"]
     assert "<fes:Literal>2024-12-16</fes:Literal>" in params["FILTER"]
@@ -145,7 +157,15 @@ def test_sync_two_pages_filter_and_geocoding(session, rcfg):
 def test_retry_after_server_error(session, rcfg):
     server = Server(pages(), fail_first=1)
     res = rcn.sync(session, rcfg, client_for(rcfg, server), teryt=["1465"], now=NOW, today=TODAY)
-    assert res.added == 5 and len(server.calls) == 3 and not res.errors
+    assert res.added == 5 and len(server.calls) == 4 and not res.errors
+
+
+def test_short_page_in_the_middle_does_not_stop_paging(session, rcfg):
+    """Serwer bywa zwraca mniej niż COUNT w środku — koniec wyznacza liczba z `hits`."""
+    content = {0: pages()[3], 3: pages()[0]}  # 2 rekordy, potem 3
+    server = Server(content, hits=6)
+    res = rcn.sync(session, rcfg, client_for(rcfg, server), teryt=["1465"], now=NOW, today=TODAY)
+    assert res.fetched == 5 and res.added == 5
 
 
 def test_unavailable_county_reported_other_continue(session, rcfg):
