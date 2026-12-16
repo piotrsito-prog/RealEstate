@@ -1,0 +1,688 @@
+{
+ "seed": 20261216,
+ "db_properties": 464,
+ "portals": {
+  "adresowo": {
+   "sale": {
+    "counter": 3261,
+    "pages": 30,
+    "rows": 2432,
+    "in_criteria": 851,
+    "in_window": 30,
+    "no_date_in_criteria": 0,
+    "window": {
+     "all": {
+      "n": 30,
+      "duplikat": 16,
+      "prawdopodobny": 6,
+      "unikalna": 8,
+      "unique_rate": {
+       "k": 8,
+       "n": 30,
+       "pct": 26.7,
+       "ci95": [
+        14.2,
+        44.4
+       ]
+      },
+      "unique_corrected_pct": 8.9
+     },
+     "private": {
+      "n": 14,
+      "duplikat": 6,
+      "prawdopodobny": 5,
+      "unikalna": 3,
+      "unique_rate": {
+       "k": 3,
+       "n": 14,
+       "pct": 21.4,
+       "ci95": [
+        7.6,
+        47.6
+       ]
+      }
+     },
+     "agency": {
+      "n": 16,
+      "duplikat": 10,
+      "prawdopodobny": 1,
+      "unikalna": 5,
+      "unique_rate": {
+       "k": 5,
+       "n": 16,
+       "pct": 31.2,
+       "ci95": [
+        14.2,
+        55.6
+       ]
+      }
+     },
+     "developer": {
+      "n": 0,
+      "duplikat": 0,
+      "prawdopodobny": 0,
+      "unikalna": 0,
+      "unique_rate": {
+       "k": 0,
+       "n": 0,
+       "pct": null,
+       "ci95": null
+      }
+     }
+    },
+    "criteria": {
+     "all": {
+      "n": 851,
+      "duplikat": 107,
+      "prawdopodobny": 73,
+      "unikalna": 671,
+      "unique_rate": {
+       "k": 671,
+       "n": 851,
+       "pct": 78.8,
+       "ci95": [
+        76.0,
+        81.5
+       ]
+      },
+      "unique_corrected_pct": 28.1
+     },
+     "private": {
+      "n": 449,
+      "duplikat": 70,
+      "prawdopodobny": 43,
+      "unikalna": 336,
+      "unique_rate": {
+       "k": 336,
+       "n": 449,
+       "pct": 74.8,
+       "ci95": [
+        70.6,
+        78.6
+       ]
+      }
+     },
+     "agency": {
+      "n": 402,
+      "duplikat": 37,
+      "prawdopodobny": 30,
+      "unikalna": 335,
+      "unique_rate": {
+       "k": 335,
+       "n": 402,
+       "pct": 83.3,
+       "ci95": [
+        79.4,
+        86.7
+       ]
+      }
+     },
+     "developer": {
+      "n": 0,
+      "duplikat": 0,
+      "prawdopodobny": 0,
+      "unikalna": 0,
+      "unique_rate": {
+       "k": 0,
+       "n": 0,
+       "pct": null,
+       "ci95": null
+      }
+     }
+    },
+    "verify": {
+     "window": {
+      "sampled": 3,
+      "checked": 3,
+      "found_on_otodom": 2,
+      "found_same_street": 2,
+      "false_unique_rate": {
+       "k": 2,
+       "n": 3,
+       "pct": 66.7,
+       "ci95": [
+        20.8,
+        93.9
+       ]
+      },
+      "false_unique_rate_strict": {
+       "k": 2,
+       "n": 3,
+       "pct": 66.7,
+       "ci95": [
+        20.8,
+        93.9
+       ]
+      }
+     },
+     "outside": {
+      "sampled": 14,
+      "checked": 14,
+      "found_on_otodom": 9,
+      "found_same_street": 5,
+      "false_unique_rate": {
+       "k": 9,
+       "n": 14,
+       "pct": 64.3,
+       "ci95": [
+        38.8,
+        83.7
+       ]
+      },
+      "false_unique_rate_strict": {
+       "k": 5,
+       "n": 14,
+       "pct": 35.7,
+       "ci95": [
+        16.3,
+        61.2
+       ]
+      }
+     }
+    },
+    "pre_opportunities_unique": [
+     {
+      "id": "3929584",
+      "url": "https://adresowo.pl/o/mieszkanie-warszawa-grodzisk-ul-konik-polny-3-pokojowe-z9f0e8",
+      "district": "Białołęka",
+      "street": "ul. Konik Polny",
+      "area": "44.0",
+      "rooms": "3",
+      "price": "515000.0",
+      "seller": "private",
+      "discount_pct": 17.0,
+      "roi_approx": 4.89,
+      "in_window": false,
+      "verify": "brak na Otodom (0 wyników zapytania)"
+     },
+     {
+      "id": "4116188",
+      "url": "https://adresowo.pl/o/mieszkanie-warszawa-mokotow-ul-wiartel-3-pokojowe-s5h7c1",
+      "district": "Mokotów",
+      "street": "ul. Wiartel",
+      "area": "47.0",
+      "rooms": "3",
+      "price": "659000.0",
+      "seller": "private",
+      "discount_pct": 12.2,
+      "roi_approx": 4.74,
+      "in_window": false,
+      "verify": "na Otodom: https://www.otodom.pl/pl/oferta/bezposrednio-3-pokoje-z-balkonem-na-mokotowie-ul-wiartel-47-2-m-ID4DYQO (dodano 2026-11-14)"
+     },
+     {
+      "id": "4282476",
+      "url": "https://adresowo.pl/o/mieszkanie-warszawa-ursynow-ul-xawerego-dunikowskiego-3-pokojowe-d5y6v2",
+      "district": "Ursynów",
+      "street": "ul. Xawerego Dunikowskiego",
+      "area": "68.0",
+      "rooms": "3",
+      "price": "899000.0",
+      "seller": "private",
+      "discount_pct": 10.1,
+      "roi_approx": 3.99,
+      "in_window": false,
+      "verify": "brak na Otodom (0 wyników zapytania)"
+     },
+     {
+      "id": "4357872",
+      "url": "https://adresowo.pl/o/mieszkanie-warszawa-bialoleka-ul-pawla-wlodkowica-3-pokojowe-p2d1a4",
+      "district": "Białołęka",
+      "street": "ul. Pawła Włodkowica 9",
+      "area": "57.0",
+      "rooms": "3",
+      "price": "680000.0",
+      "seller": "agency",
+      "discount_pct": 15.4,
+      "roi_approx": 4.14,
+      "in_window": false,
+      "verify": "na Otodom: https://www.otodom.pl/pl/oferta/2-balkony-dwustronne-lazienka-wc-ID4DSOi (dodano 2026-11-07) [ulica niepotwierdzona]"
+     },
+     {
+      "id": "4357880",
+      "url": "https://adresowo.pl/o/mieszkanie-warszawa-bialoleka-4-pokojowe-66-m2-i7p2r2",
+      "district": "Białołęka",
+      "street": "",
+      "area": "66.0",
+      "rooms": "4",
+      "price": "740000.0",
+      "seller": "agency",
+      "discount_pct": 20.5,
+      "roi_approx": 4.15,
+      "in_window": false,
+      "verify": "na Otodom: https://www.otodom.pl/pl/oferta/4-pokoje-z-duzym-balkonem-zielona-okolica-2-lazienki-ID4DSOm (dodano 2026-11-07) [ulica niepotwierdzona]"
+     },
+     {
+      "id": "4365172",
+      "url": "https://adresowo.pl/o/mieszkanie-warszawa-bemowo-ul-rozlogi-2-pokojowe-b7t7s2",
+      "district": "Bemowo",
+      "street": "ul. Rozłogi 7",
+      "area": "58.0",
+      "rooms": "2",
+      "price": "639000.0",
+      "seller": "agency",
+      "discount_pct": 20.1,
+      "roi_approx": 4.77,
+      "in_window": false,
+      "verify": "na Otodom: https://www.otodom.pl/pl/oferta/przestronne-plastyczne-mieszkanie-do-aranzacji-w-cichej-czesci-bemowa-ID4Ei6H (dodano 2026-12-05)"
+     },
+     {
+      "id": "4394892",
+      "url": "https://adresowo.pl/o/mieszkanie-warszawa-praga-poludnie-ul-fundamentowa-3-pokojowe-a9l1w7",
+      "district": "Praga-Południe",
+      "street": "ul. Fundamentowa",
+      "area": "59.0",
+      "rooms": "3",
+      "price": "737900.0",
+      "seller": "agency",
+      "discount_pct": 17.1,
+      "roi_approx": 4.28,
+      "in_window": true,
+      "verify": ""
+     }
+    ],
+    "pre_opportunities_unique_window": 1,
+    "pre_opportunities_unique_window_confirmed": 0,
+    "pre_opportunities_unique_criteria": 99,
+    "pre_opportunities_outside_checked": {
+     "checked": 6,
+     "found_on_otodom": 4
+    },
+    "pre_opportunities_all": 118,
+    "quality": {
+     "district": 2403,
+     "street": 2322,
+     "area": 2432,
+     "rooms": 2432,
+     "floor": 20,
+     "price": 2386,
+     "added": 2432,
+     "lat": 20,
+     "rows": 2432,
+     "added_from_list": 0,
+     "unknown_osiedle": [
+      "",
+      "Wyczółki"
+     ]
+    },
+    "sellers": {
+     "private": 1345,
+     "agency": 1087,
+     "developer": 0,
+     "unknown": 0
+    }
+   },
+   "rent": {
+    "rows": 402,
+    "counter": 1778,
+    "pages": 4,
+    "duplikat": 170,
+    "prawdopodobny duplikat": 40,
+    "unikalna": 192,
+    "brak danych": 0,
+    "with_street": 357,
+    "with_district": 398
+   }
+  },
+  "oferty-net": {
+   "sale": {
+    "counter": 537,
+    "pages": 28,
+    "rows": 510,
+    "in_criteria": 340,
+    "in_window": 200,
+    "no_date_in_criteria": 0,
+    "window": {
+     "all": {
+      "n": 200,
+      "duplikat": 93,
+      "prawdopodobny": 6,
+      "unikalna": 101,
+      "unique_rate": {
+       "k": 101,
+       "n": 200,
+       "pct": 50.5,
+       "ci95": [
+        43.6,
+        57.4
+       ]
+      },
+      "unique_corrected_pct": 50.5
+     },
+     "private": {
+      "n": 3,
+      "duplikat": 1,
+      "prawdopodobny": 0,
+      "unikalna": 2,
+      "unique_rate": {
+       "k": 2,
+       "n": 3,
+       "pct": 66.7,
+       "ci95": [
+        20.8,
+        93.9
+       ]
+      }
+     },
+     "agency": {
+      "n": 120,
+      "duplikat": 92,
+      "prawdopodobny": 3,
+      "unikalna": 25,
+      "unique_rate": {
+       "k": 25,
+       "n": 120,
+       "pct": 20.8,
+       "ci95": [
+        14.5,
+        28.9
+       ]
+      }
+     },
+     "developer": {
+      "n": 77,
+      "duplikat": 0,
+      "prawdopodobny": 3,
+      "unikalna": 74,
+      "unique_rate": {
+       "k": 74,
+       "n": 77,
+       "pct": 96.1,
+       "ci95": [
+        89.2,
+        98.7
+       ]
+      }
+     }
+    },
+    "criteria": {
+     "all": {
+      "n": 340,
+      "duplikat": 118,
+      "prawdopodobny": 10,
+      "unikalna": 212,
+      "unique_rate": {
+       "k": 212,
+       "n": 340,
+       "pct": 62.4,
+       "ci95": [
+        57.1,
+        67.3
+       ]
+      },
+      "unique_corrected_pct": 62.4
+     },
+     "private": {
+      "n": 6,
+      "duplikat": 1,
+      "prawdopodobny": 0,
+      "unikalna": 5,
+      "unique_rate": {
+       "k": 5,
+       "n": 6,
+       "pct": 83.3,
+       "ci95": [
+        43.6,
+        97.0
+       ]
+      }
+     },
+     "agency": {
+      "n": 201,
+      "duplikat": 117,
+      "prawdopodobny": 5,
+      "unikalna": 79,
+      "unique_rate": {
+       "k": 79,
+       "n": 201,
+       "pct": 39.3,
+       "ci95": [
+        32.8,
+        46.2
+       ]
+      }
+     },
+     "developer": {
+      "n": 133,
+      "duplikat": 0,
+      "prawdopodobny": 5,
+      "unikalna": 128,
+      "unique_rate": {
+       "k": 128,
+       "n": 133,
+       "pct": 96.2,
+       "ci95": [
+        91.5,
+        98.4
+       ]
+      }
+     }
+    },
+    "verify": {
+     "window": {
+      "sampled": 15,
+      "checked": 0,
+      "found_on_otodom": 0,
+      "found_same_street": 0,
+      "false_unique_rate": {
+       "k": 0,
+       "n": 0,
+       "pct": null,
+       "ci95": null
+      },
+      "false_unique_rate_strict": {
+       "k": 0,
+       "n": 0,
+       "pct": null,
+       "ci95": null
+      }
+     },
+     "outside": {
+      "sampled": 10,
+      "checked": 0,
+      "found_on_otodom": 0,
+      "found_same_street": 0,
+      "false_unique_rate": {
+       "k": 0,
+       "n": 0,
+       "pct": null,
+       "ci95": null
+      },
+      "false_unique_rate_strict": {
+       "k": 0,
+       "n": 0,
+       "pct": null,
+       "ci95": null
+      }
+     }
+    },
+    "pre_opportunities_unique": [
+     {
+      "id": "1543487923",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-marywilska-warszawa-bialoleka-58m2-3-pokoje-580000-pln-ba,1543487923",
+      "district": "Białołęka",
+      "street": "Marywilska",
+      "area": "58.2",
+      "rooms": "3",
+      "price": "580000.0",
+      "seller": "agency",
+      "discount_pct": 29.3,
+      "roi_approx": 4.73,
+      "in_window": false,
+      "verify": ""
+     },
+     {
+      "id": "1543488158",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-zagloby-warszawa-ursus-58m2-4-pokoje-620000-pln-ba,1543488158",
+      "district": "Ursus",
+      "street": "Zagłoby",
+      "area": "58.0",
+      "rooms": "4",
+      "price": "620000.0",
+      "seller": "agency",
+      "discount_pct": 30.9,
+      "roi_approx": 5.87,
+      "in_window": false,
+      "verify": ""
+     },
+     {
+      "id": "1543490970",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-ul-wrzeciono-warszawa-bielany-47m2-3-pokoje-630000-pln-ba,1543490970",
+      "district": "Bielany",
+      "street": "Wrzeciono",
+      "area": "47.5",
+      "rooms": "3",
+      "price": "630000.0",
+      "seller": "agency",
+      "discount_pct": 10.4,
+      "roi_approx": 4.51,
+      "in_window": false,
+      "verify": ""
+     },
+     {
+      "id": "1543495893",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-elblaska-warszawa-zoliborz-37m2-2-pokoje-568000-pln-ba,1543495893",
+      "district": "Żoliborz",
+      "street": "Elbląska",
+      "area": "37.0",
+      "rooms": "2",
+      "price": "568000.0",
+      "seller": "agency",
+      "discount_pct": 12.1,
+      "roi_approx": 4.93,
+      "in_window": false,
+      "verify": ""
+     },
+     {
+      "id": "1543496046",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-sternicza-warszawa-bemowo-61m2-3-pokoje-700000-pln-ba,1543496046",
+      "district": "Bemowo",
+      "street": "Sternicza",
+      "area": "61.0",
+      "rooms": "3",
+      "price": "700000.0",
+      "seller": "agency",
+      "discount_pct": 16.8,
+      "roi_approx": 4.43,
+      "in_window": false,
+      "verify": ""
+     },
+     {
+      "id": "1543496226",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-warszawa-wlochy-56m2-3-pokoje-795000-pln-ba,1543496226",
+      "district": "Ochota",
+      "street": "",
+      "area": "56.6",
+      "rooms": "3",
+      "price": "795000.0",
+      "seller": "agency",
+      "discount_pct": 15.6,
+      "roi_approx": 4.16,
+      "in_window": true,
+      "verify": ""
+     },
+     {
+      "id": "1543500833",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-skarbka-z-gor-warszawa-bialoleka-60m2-3-pokoje-735000-pln-ba,1543500833",
+      "district": "Białołęka",
+      "street": "Skarbka z Gór",
+      "area": "60.2",
+      "rooms": "3",
+      "price": "735000.0",
+      "seller": "agency",
+      "discount_pct": 13.4,
+      "roi_approx": 4.09,
+      "in_window": true,
+      "verify": ""
+     },
+     {
+      "id": "1543501746",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-czarnomorska-warszawa-mokotow-56m2-2-pokoje-790000-pln-ba,1543501746",
+      "district": "Mokotów",
+      "street": "Czarnomorska",
+      "area": "56.2",
+      "rooms": "2",
+      "price": "790000.0",
+      "seller": "agency",
+      "discount_pct": 12.0,
+      "roi_approx": 4.55,
+      "in_window": true,
+      "verify": ""
+     },
+     {
+      "id": "1543505179",
+      "url": "https://www.oferty.net/mieszkanie-na-sprzedaz-fundamentowa-warszawa-praga-59m2-3-pokoje-737900-pln-ba,1543505179",
+      "district": "Praga-Południe",
+      "street": "Fundamentowa",
+      "area": "59.0",
+      "rooms": "3",
+      "price": "737900.0",
+      "seller": "agency",
+      "discount_pct": 17.1,
+      "roi_approx": 4.28,
+      "in_window": true,
+      "verify": ""
+     }
+    ],
+    "pre_opportunities_unique_window": 4,
+    "pre_opportunities_unique_window_confirmed": 0,
+    "pre_opportunities_unique_criteria": 9,
+    "pre_opportunities_outside_checked": {
+     "checked": 0,
+     "found_on_otodom": 0
+    },
+    "pre_opportunities_all": 26,
+    "quality": {
+     "district": 507,
+     "street": 443,
+     "area": 510,
+     "rooms": 510,
+     "floor": 509,
+     "price": 510,
+     "added": 510,
+     "lat": 3,
+     "rows": 510,
+     "added_from_list": 510,
+     "unknown_osiedle": [
+      "mazowieckie, Warszawa"
+     ]
+    },
+    "sellers": {
+     "private": 10,
+     "agency": 303,
+     "developer": 197,
+     "unknown": 0
+    }
+   },
+   "rent": {
+    "rows": 76,
+    "counter": 352,
+    "pages": 4,
+    "duplikat": 36,
+    "prawdopodobny duplikat": 8,
+    "unikalna": 32,
+    "brak danych": 0,
+    "with_street": 68,
+    "with_district": 74
+   }
+  }
+ },
+ "olx": {
+  "listings": 69,
+  "properties": 69,
+  "unique": 7,
+  "active_properties": 465,
+  "unique_opportunities": [
+   426
+  ],
+  "rentals": {
+   "olx": 726,
+   "otodom": 3808
+  },
+  "unique_quality": {
+   "n": 7,
+   "street": 1,
+   "lat": 1,
+   "floor": 6
+  }
+ }
+}
