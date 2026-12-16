@@ -222,6 +222,9 @@ Zasady wprowadzone w E3.1:
 - **Scalanie zawsze ręczne** (decyzja 0006): skan tylko zapisuje kandydatów; scalenie przenosi ogłoszenia (pochodzenie w `listing.origin_property_id` — bez klucza obcego, by złączenia `property`–`listing` zostały jednoznaczne), źródłowa (`merged_into_id`) znika z listy i z prób rabatu (nieaktywna). Rozdzielenie = para „nie duplikat”.
 - **Praca równoległa** z E2: osobne routery (`api_merge.py`, `pages_merge.py`) i szablony (`_merge.html`, `_merge_body.html`, `_phone.html`); test „każda akcja strony ma endpoint” dla routera scalania osobno.
 
+Zasady wprowadzone w E1.14 (CALC-10, WEB-18):
+- **Nadpisanie wyniku obliczenia**: `renovation_cost`/`furnishing_cost` to pola tylko w `property_override` (bez migracji); `calc.compute` używa kwoty zamiast stawek. Wartość „bieżąca” w formularzu pochodzi z `analysis` (`edit.computed_cost`), a niezmieniona kwota nie tworzy nadpisania.
+
 Zasady wprowadzone w E1.15 (WEB-19):
 - **Dwie warstwy dostępu z LAN**: adres nasłuchu (`127.0.0.1` domyślnie, `--lan` = jeden adres interfejsu LAN) i filtr adresu klienta w aplikacji (czysty middleware ASGI, działa przy każdym adresie nasłuchu, także w kontenerze). Zapora Windows tylko w profilu Prywatna (skrypt dla administratora).
 

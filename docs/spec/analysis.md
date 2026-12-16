@@ -20,6 +20,8 @@ umeblowanie = 30 000 + 300 × metraż   tylko gdy furnished == false
 inwestycja  = cena + remont + pośrednik + pcc + notariusz + umeblowanie
 ```
 
+Kwota remontu lub umeblowania wpisana ręcznie (CALC-10) zastępuje odpowiedni wiersz wyliczenia.
+
 Udział (DATA-10, ułamek `u`, całość = 1): cena dotyczy udziału; remont i umeblowanie × `u`; pośrednik, PCC i notariusz od ceny udziału; założenie `share_partial`.
 
 Stan wykończenia — kolejność: nadpisanie ręczne > LLM > stan z portalu (SCAN-05). Nieznany stan (`null`) → na rynku pierwotnym stawka `developer` (założenie `renovation_unknown_developer`), na wtórnym `partial` (założenie `renovation_unknown_partial`). LLM zwracający `full`/`partial` dla rynku pierwotnego jest zamieniany na `developer` (w nowym budynku to błąd interpretacji; `ready` — „pod klucz” — zostaje). Nieznane umeblowanie → traktowane jako nieumeblowane i flaga „założenie”.
@@ -107,7 +109,9 @@ Analiza jest przeliczana (jedna bieżąca analiza na nieruchomość — przelicz
 
 ### CALC-10 — Koszt remontu i umeblowania wpisany ręcznie
 Koszt remontu i koszt umeblowania można nadpisać kwotą dla nieruchomości (DATA-02); nadpisanie zastępuje wyliczenie ze stawek, wzór (WEB-13) pokazuje „wpisano ręcznie”; usunięcie nadpisania przywraca wyliczenie.
-- Etap: E1.14 · Status: planned
+- Kwota wpisana dotyczy całego zakupu i jest rzeczywiście ponoszona przez kupującego — przy udziale (DATA-10) **nie** jest mnożona przez udział. Przy kwocie ręcznej nie ma założeń `renovation_unknown_*` / `furnished_unknown_unfurnished` dla tej pozycji. Wpisane kwoty trafiają do `analysis.inputs.calc` (`renovation_cost_override`, `furnishing_cost_override`).
+- Akceptacja: test — nadpisanie 10 000 zł → `renovation_cost` = 10 000, inwestycja zmienia się o różnicę; usunięcie → wyliczenie.
+- Etap: E1.14 · Status: done (2026-12-16)
 
 ### CALC-11 — Flaga „potencjał podziału”
 Wynik LLM-08 jako flaga nieruchomości (tak / nie / niepewne / nie sprawdzono) z uzasadnieniem; ręczna korekta (nadpisanie). Flaga i filtr na liście; bez wpływu na flagę „okazja”.

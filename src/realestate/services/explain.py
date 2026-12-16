@@ -18,6 +18,7 @@ from realestate.numfmt import money, num
 from .calc import broker_fee, resolve_renovation
 
 M = "\u00a0×\u00a0"  # znak mnożenia z twardymi spacjami
+MANUAL = "wpisano ręcznie"
 
 
 def _pct(v: float, digits: int = 2) -> str:
@@ -42,10 +43,13 @@ def formulas(a: Analysis | None) -> dict[str, str]:
     sh = f"{M}udział {_pct(share * 100, 2)}" if share < 1 else ""
     out: dict[str, str] = {}
 
-    renovation, assumed = resolve_renovation(i.get("renovation"), i.get("market"))
-    rate = getattr(costs.renovation_per_m2, renovation)
-    label = RENOVATION_LABELS.get(renovation, renovation) + (", przyjęty" if assumed else "")
-    out["renovation_cost"] = f"{num(area)}\u00a0m²{M}{money(rate)}\u00a0zł/m²{sh} — {label}"
+    if i.get("renovation_cost_override") is not None:
+        out["renovation_cost"] = MANUAL  # CALC-10
+    else:
+        renovation, assumed = resolve_renovation(i.get("renovation"), i.get("market"))
+        rate = getattr(costs.renovation_per_m2, renovation)
+        label = RENOVATION_LABELS.get(renovation, renovation) + (", przyjęty" if assumed else "")
+        out["renovation_cost"] = f"{num(area)}\u00a0m²{M}{money(rate)}\u00a0zł/m²{sh} — {label}"
 
     fee, source = broker_fee(i.get("broker"), i.get("broker_fee_pct"), costs)
     out["broker_cost"] = {
@@ -57,7 +61,9 @@ def formulas(a: Analysis | None) -> dict[str, str]:
     primary = (i.get("market") or "secondary") == "primary"
     out["pcc_cost"] = "rynek pierwotny — bez PCC" if primary else f"cena{M}{_pct(costs.pcc_pct)}"
     out["notary_cost"] = f"cena{M}{_pct(costs.notary_pct)}"
-    if i.get("furnished"):
+    if i.get("furnishing_cost_override") is not None:
+        out["furnishing_cost"] = MANUAL
+    elif i.get("furnished"):
         out["furnishing_cost"] = "umeblowane — bez kosztu"
     else:
         f = costs.furnishing

@@ -29,7 +29,7 @@ input, select, button { font:inherit; padding:.25rem .4rem; }
 .range { display:flex; gap:.25rem; } .range input { width:7rem; }
 .actions { display:flex; gap:.6rem; align-items:center; }
 .criteria { margin:.8rem 0; display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
-.inline { display:inline; } button.link { border:0; background:none; color:var(--bad); cursor:pointer; }
+.inline { display:inline; } .cost-edit { margin-left:.4em; } .cost-edit input { width:7em; } button.link { border:0; background:none; color:var(--bad); cursor:pointer; }
 .saved { border:1px solid var(--line); border-radius:3px; padding:.1rem .4rem; }
 .table-wrap { overflow-x:auto; }
 table.list { border-collapse:collapse; width:100%; }

@@ -36,6 +36,8 @@ OVERRIDABLE_FIELDS: frozenset[str] = frozenset(
         # wartości liczone, które także można nadpisać
         "price",
         "monthly_rent_estimate",
+        "renovation_cost",  # CALC-10: kwota zamiast wyliczenia ze stawek
+        "furnishing_cost",
     }
 )
 

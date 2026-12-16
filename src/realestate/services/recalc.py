@@ -129,6 +129,8 @@ def build_inputs(prop: Property, monthly_rent: float | None) -> calc.CalcInputs 
         broker_fee_pct=effective_value(prop, "broker_fee_pct"),
         monthly_rent=monthly_rent,
         share=share_fraction(prop),
+        renovation_cost_override=effective_value(prop, "renovation_cost"),  # CALC-10
+        furnishing_cost_override=effective_value(prop, "furnishing_cost"),
     )
 
 

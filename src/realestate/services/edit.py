@@ -12,11 +12,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.base import utcnow
-from realestate.db.models import Heating, Market, Property, Renovation
+from realestate.db.models import Analysis, Heating, Market, Property, Renovation
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 
 from .analyze import geocode_property
@@ -38,9 +39,12 @@ FIELD_TYPES: dict[str, Any] = {
     "heating": Heating, "share_pct": float, "auction": bool,
     "broker": bool, "broker_fee_pct": float, "monthly_admin_fee": float, "key_money": float,
     "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
+    "renovation_cost": float, "furnishing_cost": float,
 }  # fmt: skip
 assert set(FIELD_TYPES) == OVERRIDABLE_FIELDS
 ADDRESS_FIELDS = {"street", "building_no", "district", "city"}
+# CALC-10: kwoty kosztów — bez nadpisania wartość bieżąca pochodzi z wyliczenia (analysis)
+COST_FIELDS = ("renovation_cost", "furnishing_cost")
 _TRUE = {"true", "1", "tak", "t", "yes", "y", "on"}
 _FALSE = {"false", "0", "nie", "n", "no", "off"}
 
@@ -92,7 +96,8 @@ def _validate(name: str, v: Any) -> None:
         raise EditError("share_pct: udział musi być w zakresie (0, 100]")
     if name in ("area_m2", "price", "monthly_rent_estimate") and v <= 0:
         raise EditError(f"{name}: musi być > 0")
-    if name in ("broker_fee_pct", "monthly_admin_fee", "key_money", "rooms") and v < 0:
+    non_negative = ("broker_fee_pct", "monthly_admin_fee", "key_money", "rooms", *COST_FIELDS)
+    if name in non_negative and v < 0:
         raise EditError(f"{name}: nie może być ujemne")
 
 
@@ -126,6 +131,12 @@ def apply_edits(
                 res.changed.append(name)
         elif v == _plain(effective_value(prop, name)):
             continue
+        elif (
+            name in COST_FIELDS
+            and not _has(prop, name)
+            and _same_amount(v, computed_cost(session, prop, name))
+        ):
+            continue  # formularz z wyliczoną kwotą wysłany bez zmian
         elif _has(prop, name) and v == _plain(source_value(prop, name)):
             clear_override(session, prop, name)  # wpisano wartość ze skanu/LLM — wraca automat
             res.changed.append(name)
@@ -160,13 +171,28 @@ def source_value(prop: Property, name: str) -> Any:
     """Wartość ze skanu/LLM (bez nadpisania); dla ceny — najniższa cena aktywnego ogłoszenia."""
     if name == "price":
         return current_price(prop)
-    if name == "monthly_rent_estimate":
-        return None  # tylko ręcznie
+    if name in ("monthly_rent_estimate", *COST_FIELDS):
+        return None  # tylko ręcznie (koszty bez nadpisania — wyliczenie, CALC-10)
     return getattr(prop, name, None)
 
 
-def input_value(prop: Property, name: str) -> str:
-    """Wartość startowa pola formularza: bieżąca, w postaci, która wraca bez zmian (WEB-05)."""
+def computed_cost(session: Session, prop: Property, name: str) -> float | None:
+    """Kwota kosztu z bieżącej analizy (wyliczenie albo nadpisanie)."""
+    a = session.scalar(select(Analysis).where(Analysis.property_id == prop.id))
+    return None if a is None else getattr(a, name)
+
+
+def _same_amount(v: float, cur: float | None) -> bool:
+    return cur is not None and abs(v - round(cur)) < 0.5
+
+
+def input_value(prop: Property, name: str, session: Session | None = None) -> str:
+    """Wartość startowa pola formularza: bieżąca, w postaci, która wraca bez zmian (WEB-05).
+
+    Koszty bez nadpisania (CALC-10): wyliczona kwota z analizy, w pełnych złotych."""
+    if name in COST_FIELDS and not _has(prop, name):
+        cur = computed_cost(session, prop, name) if session is not None else None
+        return "" if cur is None else str(round(cur))
     v = _plain(effective_value(prop, name))
     if v is None:
         return ""
