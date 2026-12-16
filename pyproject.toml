@@ -12,6 +12,7 @@ dependencies = [
     "playwright>=1.66.0",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
+    "pyproj>=3.7",
     "python-multipart>=0.0.34",
     "pyyaml>=6.0",
     "sqlalchemy>=2.0.36",
