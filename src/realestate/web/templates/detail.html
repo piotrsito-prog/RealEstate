@@ -100,13 +100,14 @@
     <td class="n">{{ l.price|money }}</td>
     <td>{% for h in l.price_history %}{{ h.observed_at[:10] }}: {{ h.price|money }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
     <td>{{ l.agency_name or ('osoba prywatna' if l.is_business == false else '—') }}{% if l.agent_name %}<br><small>{{ l.agent_name }}</small>{% endif %}</td>
-    <td>{{ l.phone or '—' }}</td>
+    <td>{% include "_phone.html" %}</td>
     <td>{{ l.first_seen_at[:10] }}</td>
     <td>{{ '' if l.active else 'nieaktywne' }}</td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
+{% include "_merge.html" %}
 
 <h2 id="rentals">Oferty najmu ({{ d.rentals|length }})
   {{ map_button("/properties/" ~ r.id ~ "/rentals/map", "Dodaj oferty najmu z mapy", loc) }}</h2>

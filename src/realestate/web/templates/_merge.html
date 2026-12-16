@@ -1,0 +1,5 @@
+{# Kandydaci do scalenia (WEB-06, DATA-07, E3.1) — fragment ładowany z /properties/{id}/merge #}
+<section id="merge" hx-get="/properties/{{ r.id }}/merge" hx-trigger="load" hx-swap="innerHTML">
+  <h2>Kandydaci do scalenia</h2>
+  <p class="muted"><a href="/properties/{{ r.id }}/merge">Pokaż kandydatów do scalenia</a></p>
+</section>

@@ -1,0 +1,53 @@
+{# Treść sekcji „Kandydaci do scalenia” (WEB-06); zmienne: m (merge.property_info), pid #}
+<h2>Kandydaci do scalenia{% if m.candidates|selectattr('state', 'equalto', 'open')|list %} ({{ m.candidates|selectattr('state', 'equalto', 'open')|list|length }}){% endif %}</h2>
+{% if m.merged_into_id %}
+<p class="flash">Ta nieruchomość jest scalona z <a href="/properties/{{ m.merged_into_id }}">#{{ m.merged_into_id }}</a> — jej ogłoszenia są tam.
+<form method="post" action="/properties/{{ pid }}/split" class="inline"><button>Rozdziel</button></form></p>
+{% endif %}
+{% if m.merged_from %}
+<p>Scalone z tą nieruchomością:</p>
+<ul>
+  {% for p in m.merged_from %}
+  <li>#{{ p.id }} {{ p.title or '' }} — {{ p.address or '' }}
+    <form method="post" action="/properties/{{ p.id }}/split" class="inline"><button>Rozdziel</button></form></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if m.candidates %}
+<table class="list">
+  <thead><tr><th>Grupa</th><th>Nieruchomość</th><th>m²</th><th>Cena</th><th>Pokoje / piętro</th><th>Portale, biuro, telefon</th><th>Powody</th><th>Stan</th><th></th></tr></thead>
+  <tbody>
+  {% for c in m.candidates %}{% set o = c.other %}
+  <tr>
+    <td><span class="flag" style="background:{{ c.group_color or '#888' }};color:#fff">&nbsp;&nbsp;</span></td>
+    <td>{% if o %}<a href="/properties/{{ o.id }}">#{{ o.id }}</a> {{ o.title or '' }}<br><small>{{ o.address or '' }}</small>{% endif %}</td>
+    <td class="n">{{ o.area_m2|num(2) if o else '' }}</td>
+    <td class="n">{{ o.price|money if o else '' }}</td>
+    <td>{{ o.rooms if o and o.rooms is not none else '—' }} / {{ o.floor if o and o.floor is not none else '—' }}</td>
+    <td>{% if o %}{{ o.portals|join(', ') }}{% if o.agencies %}<br><small>{{ o.agencies|join(', ') }}</small>{% endif %}{% if o.phones %}<br><small>{{ o.phones|join(', ') }}</small>{% endif %}{% endif %}</td>
+    <td><small>{{ c.reasons|join('; ') }}</small></td>
+    <td>{{ {'open': 'kandydat', 'merged': 'scalone', 'dismissed': 'nie duplikat'}[c.state] }}</td>
+    <td class="nowrap">
+      {% if c.state == 'open' and o %}
+      <form method="post" action="/merge-candidates/{{ c.id }}/merge" class="inline">
+        <input type="hidden" name="target_id" value="{{ pid }}"><input type="hidden" name="back" value="{{ pid }}">
+        <button title="Ogłoszenia #{{ o.id }} przejdą do tej nieruchomości">Scal tutaj</button></form>
+      <form method="post" action="/merge-candidates/{{ c.id }}/merge" class="inline">
+        <input type="hidden" name="target_id" value="{{ o.id }}"><input type="hidden" name="back" value="{{ pid }}">
+        <button title="Ogłoszenia tej nieruchomości przejdą do #{{ o.id }}">Scal tam</button></form>
+      <form method="post" action="/merge-candidates/{{ c.id }}/dismiss" class="inline">
+        <input type="hidden" name="back" value="{{ pid }}"><button>To nie duplikat</button></form>
+      {% elif c.state == 'dismissed' %}
+      <form method="post" action="/merge-candidates/{{ c.id }}/reopen" class="inline">
+        <input type="hidden" name="back" value="{{ pid }}"><button>Przywróć</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif not m.merged_into_id and not m.merged_from %}
+<p class="muted">Brak kandydatów do scalenia.</p>
+{% endif %}
+<form method="post" action="/merge-candidates/find" class="inline">
+  <input type="hidden" name="back" value="{{ pid }}"><button>Wyszukaj kandydatów ponownie</button></form>

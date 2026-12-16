@@ -42,6 +42,7 @@ Flag = Literal[
     "queued",
     "share",
     "auction",
+    "merge",  # kandydat do scalenia (DATA-07, E3.1)
 ]
 FLAGS: tuple[str, ...] = Flag.__args__  # type: ignore[attr-defined]
 
@@ -149,6 +150,7 @@ class PropertyRow:
     active: bool = True
     analysis_state: str = "pending"
     flags: list[str] = field(default_factory=list)
+    merge_color: str | None = None  # kolor grupy kandydatów do scalenia (WEB-01, E3.1)
 
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -296,13 +298,28 @@ def load_rows(
         q = q.where(Property.status.in_(statuses))
     if ids is not None:
         q = q.where(Property.id.in_(ids))
+    else:
+        q = q.where(Property.merged_into_id.is_(None))  # scalone — ukryte (WEB-06)
     props = list(session.scalars(q))
     analyses: dict[int, Analysis] = {}
     if props:
         aq = select(Analysis).where(Analysis.property_id.in_([p.id for p in props]))
         for a in session.scalars(aq.order_by(Analysis.computed_at)):
             analyses[a.property_id] = a  # najnowsza wygrywa
-    return [build_row(p, analyses.get(p.id), cfg, now) for p in props]
+    rows = [build_row(p, analyses.get(p.id), cfg, now) for p in props]
+    _mark_merge(session, rows)
+    return rows
+
+
+def _mark_merge(session: Session, rows: list[PropertyRow]) -> None:
+    """Flaga „kandydat do scalenia” z kolorem grupy (WEB-01, DATA-07)."""
+    from .merge import open_colors
+
+    colors = open_colors(session)
+    for r in rows:
+        if r.id in colors:
+            r.flags.append("merge")
+            r.merge_color = colors[r.id]
 
 
 # --- filtry i sortowanie ------------------------------------------------------------------

@@ -135,6 +135,7 @@ def property_detail(
             "published_at": lst.published_at.isoformat() if lst.published_at else None,
             "first_seen_at": lst.first_seen_at.isoformat(), "agency_name": lst.agency_name,
             "agent_name": lst.agent_name, "phone": lst.phone, "is_business": lst.is_business,
+            "phone_source": lst.phone_source,
             "price_history": [
                 {"observed_at": h.observed_at.isoformat(), "price": h.price}
                 for h in sorted(lst.price_history, key=lambda h: (h.observed_at, h.id))
