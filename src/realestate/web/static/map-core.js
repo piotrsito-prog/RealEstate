@@ -78,11 +78,11 @@
     if (data.max_radius_m) {
       ring(data.max_radius_m, { color: "#d1242f", dashArray: "8 6", weight: 2 }, km(data.max_radius_m) + " (maks.)");
     }
-    L.marker(center, { zIndexOffset: 1000, title: data.property.address })
+    var marker = L.marker(center, { zIndexOffset: 1000, title: data.property.address })
       .addTo(map)
       .bindPopup(el("strong", data.property.address));
 
-    var ctx = { map: map, center: center, control: control };
+    var ctx = { map: map, center: center, control: control, marker: marker };
     if (data.poi_radius_m) {
       ctx.poi = poi(ctx, data.poi_radius_m, !!opts.poiOn, opts.poiStatus);
     }

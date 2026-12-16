@@ -13,6 +13,7 @@ from realestate.db.models import JobKind, JobRun, Property
 from realestate.services import comparables as comp
 from realestate.services import edit as edit_svc
 from realestate.services import jobs
+from realestate.services import location as loc_svc
 from realestate.services import rental_map as rmap
 from realestate.services import rentals_admin as ra
 from realestate.services import sale_map as smap
@@ -87,6 +88,18 @@ def area_map(cfg: AppConfig, prop: Property) -> dict[str, Any]:
         return rmap.area_map(cfg, prop)
     except rmap.NoLocation as e:
         raise HTTPException(409, str(e)) from e
+
+
+def set_location(session: Session, cfg: AppConfig, prop: Property, lat: float, lon: float):
+    """GEO-03: lokalizacja ręczna z mapy; poza obszarem → 422."""
+    try:
+        return loc_svc.set_location(session, cfg, prop, lat, lon)
+    except loc_svc.LocationError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+def restore_location(session: Session, cfg: AppConfig, prop: Property):
+    return loc_svc.restore_location(session, cfg, prop)
 
 
 def sale_map(session: Session, cfg: AppConfig, prop: Property) -> dict[str, Any]:

@@ -12,6 +12,21 @@
   {{ map_button("/properties/" ~ p.id ~ "/comparables/map", "Próba rabatu na mapie") }}
   {% if loc %}<a class="small-link" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">otwórz w OSM ↗</a>{% endif %}</p>
 <h1>Okolica: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+{% set L = m.location %}
+<div class="location-bar" id="loc-bar">
+  {% if not L.located %}<p class="error">Nieruchomość nie ma lokalizacji — znacznik stoi w centrum Warszawy. Kliknij „Zmień lokalizację”, przeciągnij znacznik na budynek i zapisz.</p>{% endif %}
+  <span>Lokalizacja: <strong>{% if L.manual %}ręczna{% elif L.located %}z geokodowania{% if p.precision %} ({{ {'building': 'budynek', 'street': 'ulica', 'district': 'dzielnica'}.get(p.precision, p.precision) }}){% endif %}{% else %}brak{% endif %}</strong></span>
+  <button type="button" id="loc-edit" hidden>Zmień lokalizację</button>
+  <form method="post" action="/properties/{{ p.id }}/location" id="loc-form" class="inline">
+    <label>szer. <input name="lat" id="loc-lat" value="{{ '%.6f'|format(p.lat) }}" size="10" inputmode="decimal"></label>
+    <label>dł. <input name="lon" id="loc-lon" value="{{ '%.6f'|format(p.lon) }}" size="10" inputmode="decimal"></label>
+    <button id="loc-save">Zapisz lokalizację</button>
+    <button type="button" id="loc-cancel" hidden>Anuluj</button>
+  </form>
+  {% if L.manual %}<form method="post" action="/properties/{{ p.id }}/location/restore" class="inline">
+    <button title="Usuń lokalizację ręczną{% if L.geocoded %} — wróci {{ '%.6f'|format(L.geocoded.lat) }}, {{ '%.6f'|format(L.geocoded.lon) }}{% endif %}">Przywróć z geokodowania</button></form>{% endif %}
+</div>
 <p class="legend">
   <span class="dot" style="background:#a371f7"></span> przystanki
   <span class="dot" style="background:#e3b341"></span> sklepy

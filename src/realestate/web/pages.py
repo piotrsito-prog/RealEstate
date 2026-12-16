@@ -314,14 +314,40 @@ def rental_map_page(
 
 
 @router.get("/properties/{property_id}/map", response_class=HTMLResponse)
-def area_map_page(request: Request, property_id: int, session: SessionDep, cfg: CfgDep) -> Response:
-    """Mapa okolicy: komunikacja, sklepy, usługi (WEB-14)."""
+def area_map_page(
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep, msg: str = ""
+) -> Response:
+    """Mapa okolicy: komunikacja, sklepy, usługi (WEB-14); zmiana lokalizacji (WEB-16)."""
+    prop = actions.get_property(session, property_id)
+    data = actions.area_map(cfg, prop)
+    return _render(request, "area_map.html", {"m": data, "loc": _location(prop), "msg": msg})
+
+
+def _to_area_map(property_id: int, msg: str) -> RedirectResponse:
+    return RedirectResponse(
+        f"/properties/{property_id}/map?{urlencode({'msg': msg})}", status_code=303
+    )
+
+
+@router.post("/properties/{property_id}/location")
+def set_location_page(
+    property_id: int, session: SessionDep, cfg: CfgDep,
+    lat: Annotated[float, Form()], lon: Annotated[float, Form()],
+) -> Response:  # fmt: skip
+    """Zapis lokalizacji z mapy (GEO-03, WEB-16) — zapas bez JS dla PUT /api/v1/…/location."""
     prop = actions.get_property(session, property_id)
     try:
-        data = actions.area_map(cfg, prop)
+        actions.set_location(session, cfg, prop, lat, lon)
     except HTTPException as e:
-        return _to_detail(property_id, str(e.detail))
-    return _render(request, "area_map.html", {"m": data, "loc": _location(prop)})
+        return _to_area_map(property_id, str(e.detail))
+    return _to_area_map(property_id, "Zapisano lokalizację ręczną. Przeliczono.")
+
+
+@router.post("/properties/{property_id}/location/restore")
+def restore_location_page(property_id: int, session: SessionDep, cfg: CfgDep) -> Response:
+    prop = actions.get_property(session, property_id)
+    actions.restore_location(session, cfg, prop)
+    return _to_area_map(property_id, "Przywrócono lokalizację z geokodowania. Przeliczono.")
 
 
 @router.get("/properties/{property_id}/comparables/map", response_class=HTMLResponse)

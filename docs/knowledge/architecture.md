@@ -97,6 +97,7 @@ src/realestate/
                       adresu, współrzędne ręczne, przeliczenie
     rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku;
                       (E1.8) link_rentals (z mapy), unlink (ręczna — usuń, automatyczna — wyklucz)
+    location.py       (E1.11) lokalizacja ręczna z mapy (nadpisania lat/lon), przywrócenie, obszar
     rental_map.py     (E1.8) oferty najmu w promieniu map_radius_m ze stanem względem nieruchomości;
                       (E1.9) property_point, area_map (mapa okolicy)
     sale_map.py       (E1.9) oferty sprzedaży wokół nieruchomości ze stanem względem próby rabatu
@@ -224,6 +225,9 @@ Zasady wprowadzone w E3.1:
 
 Zasady wprowadzone w E1.14 (CALC-10, WEB-18):
 - **Nadpisanie wyniku obliczenia**: `renovation_cost`/`furnishing_cost` to pola tylko w `property_override` (bez migracji); `calc.compute` używa kwoty zamiast stawek. Wartość „bieżąca” w formularzu pochodzi z `analysis` (`edit.computed_cost`), a niezmieniona kwota nie tworzy nadpisania.
+
+Zasady wprowadzone w E1.11 (GEO-03, WEB-16):
+- **Lokalizacja z mapy** = nadpisania `lat`+`lon` (`services/location.py`), przeliczenie jednej nieruchomości; kolumny geokodowania zostają, więc przywrócenie nie wymaga sieci. Znacznik przeciągalny tylko w trybie edycji; zapis zwykłym formularzem (działa bez JS), API zwraca nowe dane mapy.
 
 Zasady wprowadzone w E1.15 (WEB-19):
 - **Dwie warstwy dostępu z LAN**: adres nasłuchu (`127.0.0.1` domyślnie, `--lan` = jeden adres interfejsu LAN) i filtr adresu klienta w aplikacji (czysty middleware ASGI, działa przy każdym adresie nasłuchu, także w kontenerze). Zapora Windows tylko w profilu Prywatna (skrypt dla administratora).
