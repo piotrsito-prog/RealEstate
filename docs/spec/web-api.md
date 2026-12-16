@@ -2,7 +2,7 @@
 type: spec
 title: CLI, strona WWW, REST API, zadania w tle
 area: CLI, WEB, API, JOB
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # CLI
@@ -31,20 +31,20 @@ Kod wyjścia ≠ 0 przy błędzie; komendy działają bez interakcji (nadają si
 Strona renderowana po stronie serwera (FastAPI + szablony Jinja2, interakcje htmx bez CDN), korzysta z tej samej warstwy usług co API. Dostępna w sieci lokalnej, **bez logowania** ([decyzja 0004](../decisions/0004-lan-bez-logowania.md)); domyślnie nasłuch tylko na `127.0.0.1`, LAN przez `web.host` ([decyzja 0008](../decisions/0008-adres-nasluchu-serwera.md)).
 
 ### WEB-01 — Lista nieruchomości
-Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu, koszt pośrednika, PCC, cena końcowa/m² (inwestycja/metraż), całkowity koszt zakupu (inwestycja), roczny dochód z najmu (netto), ROI, cash-on-cash, rabat (RCN/oferty), flagi: nowa, okazja, obniżka, mało danych, założenie, kandydat do scalenia (kolor grupy), status.
-- Etap: E1.6 · Status: done (2026-12-14; kolumna/flaga „kandydat do scalenia” — E3.1, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
+Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu, koszt pośrednika, PCC, cena końcowa/m² (inwestycja/metraż), całkowity koszt zakupu (inwestycja), roczny dochód z najmu (netto), ROI, cash-on-cash, rabat vs oferty, rabat vs RCN, flagi: nowa, okazja (ze źródłem: oferty / RCN / oba — CALC-07), obniżka, mało danych, założenie, kandydat do scalenia (kolor grupy), status.
+- Etap: E1.6, E2 (rabat RCN, źródło okazji) · Status: in-progress (2026-12-14; kolumna/flaga „kandydat do scalenia” — E3.1, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
 
 ### WEB-02 — Filtry, sortowanie, zapisane kryteria
-Filtrowanie po: profilu, dzielnicy, rynku (pierwotny / wtórny — nieznany liczony jako wtórny, jak w CALC-01), ogrzewaniu (DATA-09), udziale (całość / udział, DATA-10), licytacji (DATA-11), cenie, cenie/m², metrażu, pokojach, ROI, rabacie, statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
+Filtrowanie po: profilu, dzielnicy, rynku (pierwotny / wtórny — nieznany liczony jako wtórny, jak w CALC-01), ogrzewaniu (DATA-09), udziale (całość / udział, DATA-10), licytacji (DATA-11), cenie, cenie/m², metrażu, pokojach, ROI, rabacie vs oferty, rabacie vs RCN, źródle okazji (oferty / RCN), statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
 - Akceptacja: zapisany plik kryteriów wczytany ponownie daje tę samą listę.
-- Etap: E1.6, E1.8.1 (rynek), E1.9 (udział, licytacja) · Status: done (2026-12-15; filtr „profil” = bieżące kryteria profilu na wartościach efektywnych; ostatnie kryteria w `criteria/.last.yaml`; plik: `name`, `filters`, `sort`, `order`)
+- Etap: E1.6, E1.8.1 (rynek), E1.9 (udział, licytacja), E2 (rabat RCN, źródło okazji) · Status: in-progress (2026-12-15; filtr „profil” = bieżące kryteria profilu na wartościach efektywnych; ostatnie kryteria w `criteria/.last.yaml`; plik: `name`, `filters`, `sort`, `order`)
 
 ### WEB-03 — Statusy
 Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy i ze szczegółów.
 - Etap: E1.6 · Status: done (2026-12-14; z listy — htmx; ze szczegółów — E1.7)
 
 ### WEB-04 — Szczegóły nieruchomości
-Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk mapy okolicy (WEB-14), liczba ofert przy medianie najmu jako link do sekcji ofert najmu, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN (E2), kandydaci do scalenia (E3), surowy wynik LLM.
+Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk mapy okolicy (WEB-14), liczba ofert przy medianie najmu jako link do sekcji ofert najmu, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN z transakcjami i edycją próby (RCN-04, RCN-05), kandydaci do scalenia (E3), surowy wynik LLM.
 - Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2, kandydaci do scalenia — E3.1, telefony — E3.1)
 
 ### WEB-05 — Edycja i przeliczenie
