@@ -112,7 +112,11 @@ class Loan(_Strict):
 
 
 class RentalMatch(_Strict):
-    radius_m: PosInt = 1000
+    radius_m: PosInt = 1000  # promień maksymalny (ostatni krok)
+    # kroki promienia (RENT-03): bierzemy najmniejszy, w którym jest step_min_samples ofert;
+    # kroki >= radius_m są pomijane, radius_m jest zawsze ostatnim krokiem
+    radius_steps_m: list[PosInt] = Field(default_factory=lambda: [500])
+    step_min_samples: PosInt = 10
     area_tolerance_pct: Pct = 20
     rooms_tolerance: Annotated[int, Field(ge=0)] = 1
     min_samples: PosInt = 3

@@ -41,7 +41,9 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `loan.down_payment_pct` | 20 % | wkład własny (od ceny) |
 | `loan.interest_pct` | 7,0 % | oprocentowanie roczne |
 | `loan.years` | 25 | okres kredytu, raty równe |
-| `rental_match.radius_m` | 1000 | promień dopasowania najmu |
+| `rental_match.radius_m` | 1000 | promień dopasowania najmu — maksymalny (ostatni krok) |
+| `rental_match.radius_steps_m` | [500] | mniejsze kroki promienia (RENT-03): bierzemy najmniejszy z co najmniej `step_min_samples` ofertami |
+| `rental_match.step_min_samples` | 10 | ofert w kroku, by nie rozszerzać promienia |
 | `rental_match.area_tolerance_pct` | 20 | tolerancja metrażu |
 | `rental_match.rooms_tolerance` | 1 | tolerancja liczby pokoi |
 | `rental_match.min_samples` | 3 | poniżej → „mało danych” |

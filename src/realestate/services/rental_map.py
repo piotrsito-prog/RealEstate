@@ -109,7 +109,8 @@ def rental_map(
         "rings_m": [x for x in RINGS_M if x < radius],
         "max_radius_m": radius,
         "poi_radius_m": cfg.map.poi_radius_m,
-        "match_radius_m": cfg.rental_match.radius_m,
+        "match_radius_m": ((a.inputs or {}).get("rent_radius_m") if a is not None else None)
+        or cfg.rental_match.radius_m,
         "rentals": rentals,
         "district_only": district_only,
         "counts": {s: sum(1 for x in rentals if x["state"] == s) for s in STATE_ORDER},

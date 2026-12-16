@@ -7,6 +7,10 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — RENT-03: stopniowany promień dopasowania najmu
+- Zgłoszenie: dla otodom 68740809 do mediany najmu wchodziło 114 ofert z 1000 m, choć 47 było w 500 m.
+- `rental_match.radius_steps_m` (500) + `step_min_samples` (10): najmniejszy krok z wystarczającą próbą; użyty promień w `analysis.inputs.rent_radius_m`, przy medianie najmu i na mapie najmu.
+
 ## 2026-12-16 — scalenie E2 i E3.1 do main
 - E2 scalone pierwsze; E3.1 drugie — migracja `0011_merge_phones` przenumerowana na `0012_merge_phones` (`down_revision = 0011`), obie sprawdzone na kopii prawdziwej bazy (klucze obce i integralność OK).
 - Konflikty: `web/app.py` (routery obu kroków), `list.html` (flaga okazji ze źródłem + kolor kandydata), dokumentacja (`CLAUDE.md`, `index.md`, `architecture.md`, `web-api.md`, `log.md`).

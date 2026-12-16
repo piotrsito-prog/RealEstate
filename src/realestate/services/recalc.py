@@ -183,6 +183,7 @@ def recalc_property(
             "calc": asdict(inputs),
             "rent_sample": sorted(sample),
             "rent_median": rent_median,
+            "rent_radius_m": stats.radius_m,
             "rent_override": override_rent,
             "offers_median_m2": med[0] if med else None,
             "offers_sample": sorted(offers),  # CALC-09: ID nieruchomości w próbie rabatu

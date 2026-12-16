@@ -72,7 +72,9 @@ def formulas(a: Analysis | None) -> dict[str, str]:
     if inputs.get("rent_override") is not None:
         out["monthly_rent"] = "wpisany ręcznie"
     elif a.monthly_rent is not None:
-        out["monthly_rent"] = f"mediana z {len(inputs.get('rent_sample') or [])} ofert najmu"
+        out["monthly_rent"] = f"mediana z {len(inputs.get('rent_sample') or [])} ofert najmu" + (
+            f" w promieniu {inputs['rent_radius_m']} m" if inputs.get("rent_radius_m") else ""
+        )
     if a.monthly_rent is not None:
         vac = income.vacancy_weeks
         out["annual_rent_gross"] = f"{money(a.monthly_rent)}{sh}{M}12{M}(52 − {num(vac)}) / 52 tyg."
