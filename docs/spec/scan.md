@@ -27,6 +27,7 @@ Z listy wyników (bez otwierania ogłoszenia), o ile portal je udostępnia: tytu
 ### SCAN-04 — Nowe vs znane ogłoszenia
 Ogłoszenie identyfikowane jest przez (`portal`, `portal_id`). Nowe → tworzy `listing` i nową `property` (stan analizy: oczekuje). Znane → aktualizuje `last_seen_at`, cenę (DATA-03), aktywność (DATA-04).
 - Akceptacja: dwukrotny skan tych samych danych nie tworzy duplikatów.
+- Pozycje zastępcze w wynikach Otodom (od 2026-12-15: `id` ≥ 9 000 000 000 wspólny dla wszystkich stron, `dateCreated` 1999-…, `slug` za każdym razem innego ogłoszenia) są pomijane; prawdziwe ogłoszenie występuje w zwykłych wynikach. Wcześniej scalały różne ogłoszenia w jeden rekord (mieszana historia cen, adres z innej oferty).
 - Etap: E1.2 · Status: done (2026-12-14)
 
 ### SCAN-05 — Szczegóły ogłoszenia
