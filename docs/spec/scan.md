@@ -12,7 +12,7 @@ Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wty
 ### SCAN-01 — Interfejs wtyczki portalu
 Każdy portal to wtyczka o wspólnym interfejsie (`realestate.portals.base.Portal`): `search_urls(profile) -> list[str]`, `page_url(url, page)`, `parse_search(html) -> SearchPage[ListingSummary]`, `parse_detail(html) -> ListingDetail` oraz `page_marker` (znacznik strony z danymi). Wtyczka nie pobiera stron sama — robi to wspólny `Fetcher` (opóźnienia, ponowienia, blokady, Playwright), więc parsowanie testujemy na zapisanych stronach. Opcjonalnie `fetch_phone(listing, fetcher) -> str | None` — telefon z portalu (SCAN-06). Dodanie portalu nie wymaga zmian poza wtyczką i rejestracją (`register()`).
 - Akceptacja: wtyczka testowa (fake) przechodzi przez tę samą usługę skanu co Otodom.
-- Etap: E1.2 · Status: done (2026-12-14; `fetch_phone` — E3.1)
+- Etap: E1.2, E3.1 · Status: done (2026-12-14; `fetch_phone`, `ListingSummary.detail`/`external_url` — 2026-12-16)
 
 ### SCAN-02 — Wyszukiwanie wg profilu
 Skaner pobiera strony wyników dla każdego włączonego profilu, do `max_pages`, z kryteriami: cena całkowita, cena/m², metraż, liczba pokoi, data wystawienia (maks. wiek), obszar (miasto, dzielnice). Kryteria, których portal nie obsługuje w zapytaniu, są stosowane jako filtr po pobraniu.
@@ -43,7 +43,7 @@ Telefon ogłoszenia sprzedaży (`listing.phone`, znormalizowany `+48XXXXXXXXX`, 
 3. **ręcznie** — na stronie szczegółów i przez API (`phone_source = manual`; wpis ręczny nie jest nadpisywany przez skan).
 Dla ofert najmu telefony nie są pobierane.
 - Akceptacja: przy `fetch_phones: false` nie jest wykonywane żadne zapytanie o telefon; numer z opisu trafia do ogłoszenia; ręczny wpis przez API.
-- Etap: E3.1 · Status: in-progress
+- Etap: E3.1 · Status: done (2026-12-16; numery komórkowe z opisu, ręcznie na stronie i `PUT /api/v1/listings/{id}/phone`; `fetch_phone` sprawdzony wtyczką testową — Otodom/OLX go nie mają, decyzja 0010)
 
 ### SCAN-07 — Uprzejmość i odporność
 Losowe opóźnienie `scan.delay_s` między zapytaniami do portalu; limit stron na profil; ponowienie przy błędzie przejściowym (maks. 3, z rosnącym odstępem). Najpierw zwykłe zapytanie HTTP; Playwright tylko gdy zwykłe zapytanie zostanie zablokowane lub strona wymaga JS.
@@ -63,4 +63,4 @@ Playwright używa **trwałego profilu przeglądarki** (zapamiętane ciasteczka).
 ### SCAN-10 — OLX
 Wtyczka OLX (sprzedaż i najem) wg SCAN-01..09. Dane z `window.__PRERENDERED_STATE__`; wyniki wyszukiwania zawierają pełne dane ogłoszenia, więc strona ogłoszenia nie jest otwierana. Ogłoszenia OLX będące kopią Otodom (`partner.code = otodom_pl`, link `externalUrl`) nie tworzą nowej nieruchomości: gdy ogłoszenie Otodom jest w bazie — ogłoszenie OLX jest dołączane do jego nieruchomości (to samo ogłoszenie, nie zgadywanie — DATA-07 nie dotyczy); gdy nie — pozycja jest pomijana (złapie ją skan Otodom). Kopie Otodom wśród ofert najmu są pomijane. Pozycje promowane to zwykłe ogłoszenia (stałe ID) — przechodzą przez filtr lokalny.
 - Akceptacja: test na zapisanych stronach OLX (wyniki sprzedaży i najmu, ogłoszenie, kopia Otodom).
-- Etap: E3.1 · Status: in-progress
+- Etap: E3.1 · Status: done (2026-12-16; bezgłowa przeglądarka blokowana na OLX — skan tylko przez HTTP; kopie rozpoznawane po kluczu `ID…` z linku Otodom)

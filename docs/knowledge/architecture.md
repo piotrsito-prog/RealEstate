@@ -1,15 +1,15 @@
 ---
 type: concept
 title: Architektura
-updated: 2026-12-15
-status: E1.9 zrealizowany (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
+updated: 2026-12-16
+status: E3.1 zrealizowany (OLX sprzedaż i najem, telefony z opisu i ręcznie, kandydaci do scalenia, scal/rozdziel) po pełnym etapie E1; równolegle E2 (RCN)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.9)
+## Stan faktyczny (po E3.1)
 
 ```
 src/realestate/
@@ -29,7 +29,7 @@ src/realestate/
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
                       0005_analysis_breakdown.py, 0006_job_run_process.py,
                       0007_job_cancel.py, 0008_llm_queue.py, 0009_comparables_heating.py,
-                      0010_share_auction.py
+                      0010_share_auction.py, 0011_merge_phones.py (E3.1)
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -38,10 +38,15 @@ src/realestate/
     blocking.py       detect_block, wyjątki FetchError / NotFound / PortalBlocked
   portals/            (E1.2)
     base.py           Portal (Protocol), ListingSummary, ListingDetail, SearchPage, rejestr,
-                      fold/slugify, split_street (ulica bez „ul.”, numer budynku z nazwy)
+                      fold/slugify, split_street (ulica bez „ul.”, numer budynku z nazwy);
+                      E3.1: PhonePortal.fetch_phone (opcjonalne), extract_phone / normalize_phone,
+                      ListingSummary.detail (pełne dane z wyników), external_url (kopia), lat/lon
     otodom.py         adresy wyszukiwania (sprzedaż/najem), parsowanie __NEXT_DATA__ (wyniki, ogłoszenie,
                       promień pinezki mapDetails.radius); parse_raw — obiekt `ad` (też z migawki);
                       E1.8: heating, construction_status → renovation
+    olx.py            (E3.1) adresy wyszukiwania (sprzedaż/najem, district_id), parsowanie
+                      window.__PRERENDERED_STATE__ (wyniki = pełne dane ogłoszenia), kopie Otodom
+                      (otodom_key), ulica z tytułu/opisu najmu
   geo/                (E1.3)
     distance.py       haversine_m, bbox (filtr wstępny w SQL)
     nominatim.py      Geocoder: budynek → ulica → dzielnica, wynik z dzielnicy ogłoszenia, odstęp ≥ 1 s,
@@ -55,6 +60,9 @@ src/realestate/
   web/                (E1.6) — tylko interfejs
     app.py            create_app(cfg, session_factory=None): FastAPI, Jinja2, /static (htmx, CSS,
                       Leaflet 1.9.4, map.js)
+    api_merge.py      (E3.1) /api/v1: merge-candidates (lista, find, merge, dismiss, reopen),
+                      properties/{id}/merge-candidates, properties/{id}/split, listings/{id}/phone
+    pages_merge.py    (E3.1) fragment /properties/{id}/merge (htmx) i formularze tych akcji
     api.py            /api/v1: properties (lista, szczegóły, PATCH status/notatki, overrides, recalc,
                       analyze, rentals, rental-map, rentals/link, comparables), rentals (ignorowanie),
                       criteria (CRUD), jobs, meta
@@ -101,12 +109,16 @@ src/realestate/
     recalc.py         (E1.5) recalc(ids|None): dopasowanie → mediana najmu → compute → rabat vs
                       mediana ofert → okazja; zastępuje wiersz analysis. E1.8: offer_groups (dzielnica,
                       rynek) + offer_sample (bez siebie, − usunięte, + ręczne) per nieruchomość
+    merge.py          (E3.1) find_candidates (okno po metrażu, kryteria DATA-07, grupy i kolory),
+                      merge / split / dismiss / reopen, set_phone (ręczny), property_info, open_colors
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
     scan.py           scan(): profile sale → strony wyników → filtr lokalny → upsert → kolejka
                       szczegółów (limit); profile rent → rental (upsert) → lokalizacja ofert
                       (Nominatim, mapa strony oferty, dzielnica) → dezaktywacja niewidzianych
                       (ogłoszenia i oferty najmu); rentals_for_average(); ScanResult;
-                      apply_portal_facts, refresh_from_snapshots (E1.8, `db refresh-details`)
+                      apply_portal_facts, refresh_from_snapshots (E1.8, `db refresh-details`);
+                      E3.1: kopie (find_original → ogłoszenie przy nieruchomości oryginału),
+                      szczegóły z wyników, telefony (opis, _fetch_phones), kandydaci po skanie
 scripts/windows/register-tasks.ps1   Harmonogram zadań: run i backup codziennie, rcn-sync miesięcznie
 scripts/capture_fixture.py           zapis przyciętej strony portalu do tests/fixtures/
 tests/                              pytest; baza tymczasowa na migracjach (conftest.write_config)
@@ -179,6 +191,13 @@ Zasady wprowadzone w E1.9:
 - **Edycja z wartościami bieżącymi**: formularz wypełniony wartościami efektywnymi (`edit.input_value` — postać, która po sparsowaniu daje tę samą wartość); `apply_edits` porównuje z wartością efektywną (bez zmian = brak nadpisania), a wartość równa źródłowej (`edit.source_value`) usuwa nadpisanie.
 - **Mapy**: jeden rdzeń JS (`REMap`) i trzy strony; punkty okolicy z Overpass ładowane w przeglądarce tylko po włączeniu warstwy (na mapie okolicy — od razu). Odświeżenie tabeli bez przewijania strony (`keepScroll`).
 - Klasy CSS przycisków nie mogą kolidować z klasami kontenerów (`.map` → `.btn-map`) — wykryte na zrzucie ekranu, testy HTML tego nie widzą.
+
+Zasady wprowadzone w E3.1:
+- **Wyniki z pełnymi danymi** (`ListingSummary.detail`) — skan stosuje je od razu (`apply_detail`, migawka), ogłoszenie nie trafia do kolejki szczegółów; portal bez tej cechy (Otodom) działa jak dotąd.
+- **Kopia ogłoszenia z innego portalu** (`external_url`) nie tworzy nieruchomości: ogłoszenie dołączane do nieruchomości oryginału (pewne — nie jest to scalanie z DATA-07), bez oryginału pomijane; w najmie zawsze pomijane.
+- **Telefony**: z opisu (bez zapytań), z portalu tylko przez `fetch_phone` przy `scan.fetch_phones` (decyzja 0010 — Otodom/OLX nie), ręcznie (`phone_source = manual`, skan nie nadpisuje).
+- **Scalanie zawsze ręczne** (decyzja 0006): skan tylko zapisuje kandydatów; scalenie przenosi ogłoszenia (pochodzenie w `listing.origin_property_id` — bez klucza obcego, by złączenia `property`–`listing` zostały jednoznaczne), źródłowa (`merged_into_id`) znika z listy i z prób rabatu (nieaktywna). Rozdzielenie = para „nie duplikat”.
+- **Praca równoległa** z E2: osobne routery (`api_merge.py`, `pages_merge.py`) i szablony (`_merge.html`, `_merge_body.html`, `_phone.html`); test „każda akcja strony ma endpoint” dla routera scalania osobno.
 
 ## Docelowo — warstwy
 

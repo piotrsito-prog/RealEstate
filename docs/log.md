@@ -7,6 +7,13 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — E3.1 OLX, telefony, kandydaci do scalenia (done)
+- Rozpoznanie OLX ([źródło](sources/olx-phones-2026-12-16.md)): dane w `__PRERENDERED_STATE__`, wyniki z pełnymi danymi ogłoszenia, kopie Otodom (`externalUrl`), bezgłowa przeglądarka blokowana (403 CloudFront).
+- Telefony: „pokaż numer” Otodom wymaga reCAPTCHA, OLX — widocznej przeglądarki → [decyzja 0010](decisions/0010-telefony-bez-obchodzenia-zabezpieczen.md): numer z opisu i ręcznie; `fetch_phone` w interfejsie wtyczki.
+- Wtyczka OLX (sprzedaż i najem), kopie Otodom dołączane do nieruchomości oryginału / pomijane (SCAN-10); kandydaci do scalenia, scal / rozdziel / „to nie duplikat”, flaga na liście, telefony edytowalne (DATA-07, WEB-06, WEB-01, WEB-04, API-01). Migracja 0011.
+- Na kopii bazy ([źródło](sources/e31-check-2026-12-16.md)): 56 kopii Otodom dołączonych, 45 par kandydatów; wykryty i poprawiony 15-sekundowy przestój logu przebiegu przy zajętej bazie (JOB-01) i błędy wyłuskiwania ulic.
+- Strony wiedzy: olx.md, otodom.md (telefon), architecture.md, tech-stack.md; spec SCAN-01/06/10, DATA-07, WEB-01/04/06, API-01, config.md.
+
 ## 2026-12-16 — zmiana planu etapów (decyzja użytkownika)
 - E2 = tylko RCN. Raport e-mail (REP-01…03) i prywatność (GEN-03) → nowy E4.
 - E3 rozbity: E3.1 OLX, telefony, kandydaci do scalenia; E3.2 refaktoryzacja pod łatwe dodawanie portali; E3.3 Oferty.net; E3.4 Nieruchomosci-online.pl; E3.5 Adresowo.pl; E3.6 Morizon; E3.7 Gratka.pl; E3.8 Domiporta.pl; E3.9 RynekPierwotny.pl.

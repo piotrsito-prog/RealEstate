@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe), **E1.8** (mapa OSM i oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski), **E1.9** (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi). Następny krok: **E2** (Rejestr Cen Nieruchomości). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe), **E1.8** (mapa OSM i oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski), **E1.9** (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi), **E3.1** (OLX sprzedaż i najem, telefony z opisu i ręcznie, kandydaci do scalenia, scal/rozdziel). Następny krok: **E2** (Rejestr Cen Nieruchomości). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -56,10 +56,12 @@ uv run realestate analyze [--since "RRRR-MM-DD GG:MM" | --since-hours N | --queu
                                           # analiza LLM: kolejka + okno czasowe (domyślnie 24 h), od najnowszych
 uv run realestate analyze --property ID [--force]   # jedna nieruchomość
 uv run realestate recalc [--property ID | --all]      # dopasowanie najmu, ROI, okazje
+uv run realestate merge find              # kandydaci do scalenia (DATA-07) bez skanu
 uv run realestate run                     # scan → analyze → recalc (raport: E4)
 uv run realestate serve [--host H --port P]   # strona http://127.0.0.1:8000, API /api/v1, /docs
 uv run realestate --trigger cron run      # wyzwalacz w historii przebiegów (cli/cron/web)
 uv run python scripts/capture_fixture.py URL NAZWA   # nowa fixture Otodom
+uv run python scripts/capture_fixture.py --portal olx URL NAZWA [--ids 1,2]   # fixture OLX
 ```
 
 Nowa migracja po zmianie modeli (`src/realestate/db/models.py`): wygeneruj autogenerate przez `realestate.services.db_admin.alembic_config(url)` + `alembic.command.revision(..., autogenerate=True)` na bazie po `upgrade`, przejrzyj plik w `src/realestate/migrations/versions/`; test `test_models_match_migrations` wykrywa brak migracji. Każdą nową migrację sprawdź też na kopii prawdziwej bazy (sqlite3 backup API do scratchpadu) — pusta baza testowa nie pokazuje błędów kluczy obcych przy przebudowie tabel.

@@ -2,7 +2,7 @@
 type: spec
 title: Model danych
 area: DATA
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Model danych
@@ -14,11 +14,11 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | Encja | Najważniejsze pola |
 |---|---|
 | `search_profile` | name, portal(e), transaction (sale/rent), city, districts[], price_min/max, price_m2_min/max, area_min/max, rooms_min/max, max_age_days, max_pages, enabled — źródło: plik konfiguracji |
-| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), heating (urban/gas/electric/boiler_room/tiled_stove/heat_pump/other), share_pct (udział %, NULL = całość), auction (licytacja), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at, geocoded_at (NULL = lokalizacja do ustalenia), llm_queued_at (kolejka analizy LLM) |
-| `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone, is_business, raw_snapshot_ref, description, details_fetched_at |
+| `property` | id, title, street, district, city, lat, lon, geo_precision, area_m2, rooms, floor, floors_total, build_year, market (primary/secondary), renovation (full/partial/ready/developer), furnished (bool/null), heating (urban/gas/electric/boiler_room/tiled_stove/heat_pump/other), share_pct (udział %, NULL = całość), auction (licytacja), broker (bool), broker_fee_pct, monthly_admin_fee, key_money, utilities_desc, status (new/watched/contact/rejected), notes, first_seen_at, last_seen_at, active, analysis_state, analyzed_at, geocoded_at (NULL = lokalizacja do ustalenia), llm_queued_at (kolejka analizy LLM), merged_into_id (scalona z — WEB-06) |
+| `listing` | id, property_id, portal, portal_id, url, title, price, price_m2, published_at, first_seen_at, last_seen_at, active, agency_name, agent_name, phone (+48…), phone_source (description/portal/manual), is_business, raw_snapshot_ref, description, details_fetched_at, origin_property_id (przed scaleniem) |
 | `price_history` | listing_id, observed_at, price |
 | `property_override` | property_id, field, value, created_at — ręczne nadpisania |
-| `merge_candidate` | property_a, property_b, score, reasons[], group_color, state (open/merged/dismissed) |
+| `merge_candidate` | property_a (mniejsze ID), property_b, score, reasons[], group_color, state (open/merged/dismissed), created_at, updated_at |
 | `rental` | id, portal, portal_id, url, title, published_at, first_seen_at, last_seen_at, active, rent, admin_fee, heating_fee, area_m2, rooms, street, building_no, district, city, is_business, lat, lon, geo_precision, geocoded_at (NULL = kolejka lokalizacji), needs_map (lokalizacja z mapy strony oferty), map_radius_m, ignored (global) |
 | `property_rental` | property_id, rental_id, distance_m, auto (bool), excluded (bool), manual (bool) — relacja wiele-do-wielu |
 | `property_comparable` | property_id, other_property_id, manual (bool), excluded (bool), created_at — ręczne zmiany próby rabatu (CALC-09) |
@@ -66,7 +66,7 @@ Nieruchomość jest „nowa w raporcie”, gdy `first_seen_at` > data ostatniego
 Po każdym skanie (i komendą `merge find`) system wyszukuje pary aktywnych, niescalonych nieruchomości będące prawdopodobnie tym samym mieszkaniem i zapisuje `merge_candidate` z powodami. Kryteria (konfigurowalne, sekcja `merge`): ten sam telefon **lub** ta sama nazwa biura/agenta (`merge.require_contact`), oraz metraż ±0,5 m², cena ±3 %, ta sama liczba pokoi i piętro (gdy znane po obu stronach), odległość ≤ 150 m (gdy obie mają współrzędne; inaczej ta sama dzielnica). Grupy (spójne składowe par) mają wspólny kolor w UI. **Scalenie zawsze wymaga ręcznego zatwierdzenia** ([decyzja 0006](../decisions/0006-nieruchomosc-i-ogloszenia.md)); możliwe też „rozdziel” i „to nie duplikat” (para odrzucona nie wraca). Kandydaci otwarci, którzy przestali spełniać kryteria, są usuwani przy kolejnym wyszukiwaniu.
 Scalenie: ogłoszenia nieruchomości źródłowej przechodzą do docelowej (`listing.origin_property_id` pamięta pochodzenie), źródłowa dostaje `merged_into_id` i znika z listy; dane, nadpisania i najem docelowej wygrywają. Rozdzielenie przywraca ogłoszenia wg `origin_property_id`. Po obu przeliczenie (CALC-08).
 - Akceptacja: test — dwie nieruchomości spełniające kryteria tworzą kandydata z listą powodów; bez zatwierdzenia nie są scalane; scal → rozdziel przywraca stan.
-- Etap: E3.1 · Status: in-progress
+- Etap: E3.1 · Status: done (2026-12-16; rozdzielenie oznacza parę jako „nie duplikat”; łańcuch scaleń wskazuje ostatnią docelową)
 
 ### DATA-08 — Migracje
 Każda zmiana schematu ma migrację Alembic; baza jest tworzona i aktualizowana wyłącznie przez migracje. Na SQLite migracja wykonuje się w jednej transakcji (także DDL) z wyłączonymi na ten czas kluczami obcymi; nowe naruszenia kluczy obcych wycofują całą migrację.
