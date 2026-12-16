@@ -153,8 +153,12 @@ class Property(Base):
     geocoded_at: Mapped[datetime | None] = mapped_column(DateTime)
     # w kolejce do analizy LLM od (LLM-06); NULL = poza kolejką
     llm_queued_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    # scalona z inną nieruchomością (DATA-07, WEB-06); NULL = samodzielna
+    merged_into_id: Mapped[int | None] = mapped_column(ForeignKey("property.id"), index=True)
 
-    listings: Mapped[list[Listing]] = relationship(back_populates="property")
+    listings: Mapped[list[Listing]] = relationship(
+        back_populates="property", foreign_keys="Listing.property_id"
+    )
     overrides: Mapped[list[PropertyOverride]] = relationship(
         back_populates="property", cascade="all, delete-orphan"
     )
@@ -192,13 +196,18 @@ class Listing(Base):
     agency_name: Mapped[str | None] = mapped_column(String(200))
     agent_name: Mapped[str | None] = mapped_column(String(200))
     phone: Mapped[str | None] = mapped_column(String(40))
+    # skąd telefon (SCAN-06): description / portal / manual
+    phone_source: Mapped[str | None] = mapped_column(String(20))
     is_business: Mapped[bool | None] = mapped_column(Boolean)
     raw_snapshot_ref: Mapped[str | None] = mapped_column(String(500))
     description: Mapped[str | None] = mapped_column(Text)
     # NULL = szczegóły ogłoszenia jeszcze niepobrane (kolejka SCAN-05)
     details_fetched_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    # nieruchomość, do której ogłoszenie należało przed scaleniem (WEB-06 „rozdziel”); bez
+    # klucza obcego — drugi FK do `property` uczyniłby niejednoznacznymi złączenia property–listing
+    origin_property_id: Mapped[int | None] = mapped_column(Integer, index=True)
 
-    property: Mapped[Property] = relationship(back_populates="listings")
+    property: Mapped[Property] = relationship(back_populates="listings", foreign_keys=[property_id])
     price_history: Mapped[list[PriceHistory]] = relationship(
         back_populates="listing", cascade="all, delete-orphan"
     )
@@ -244,6 +253,7 @@ class MergeCandidate(Base):
         _enum(MergeState, "merge_state"), default=MergeState.OPEN
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class Rental(Base):
