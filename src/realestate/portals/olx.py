@@ -50,12 +50,13 @@ ROOMS = {w: n for n, w in ROOM_WORDS.items()}
 OTODOM_PARTNER = "otodom_pl"
 
 STATE_RE = re.compile(r'window\.__PRERENDERED_STATE__\s*=\s*("(?:[^"\\]|\\.)*")', re.S)
-# ulica w tytule/opisie ogłoszenia najmu („ul. Marzanny 5”, „al. Jana Pawła II”)
+# ulica w tytule/opisie ogłoszenia najmu („ul. Marzanny 5”, „al. Jana Pawła II”); kolejne słowa
+# nazwy — od wielkiej litery, ≥ 3 znaki (bez „Na”, „OD”), kropka kończy nazwę
 _UPPER = "A-ZĄĆĘŁŃÓŚŹŻ"
 STREET_RE = re.compile(
     rf"\b(?:ul\.?|ulica|ulicy|al\.|aleja|alei|pl\.|plac|placu)\s+"
-    rf"((?:[{_UPPER}][\w\-.]*|\d+)(?:\s+(?:[{_UPPER}][\w\-.]*|I{{1,3}}|IV|V|VI{{0,3}})){{0,2}}"
-    rf"(?:\s+\d+[a-zA-Z]?)?)"
+    rf"((?:[{_UPPER}][\w\-]*|\d+)(?:\s+(?:[{_UPPER}][\w\-]{{2,}}|(?:I{{1,3}}|IV|VI{{0,3}}|V)\b)){{0,2}}"
+    rf"(?:\s+\d+[a-zA-Z]?\b)?)"
 )
 
 

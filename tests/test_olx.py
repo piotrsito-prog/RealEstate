@@ -172,6 +172,11 @@ def test_street_from_text():
         None,
     )
     assert street_from_text("Mieszkanie 2 pokoje Wola") == (None, None)
+    assert street_from_text("blisko ul. Bednarskiej. To świetne miejsce") == ("Bednarskiej", None)
+    assert street_from_text("ul. Krępowieckiego Na Woli") == ("Krępowieckiego", None)
+    assert street_from_text("ul. Stalowa 15, Praga") == ("Stalowa", "15")
+    assert street_from_text("ul. Okopowa 40m2") == ("Okopowa", None)
+    assert street_from_text("ul. 11 Listopada 50") == ("11 Listopada", "50")
 
 
 # --- telefony (SCAN-06) ---------------------------------------------------------------
