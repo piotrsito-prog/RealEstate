@@ -46,3 +46,7 @@ Wykluczenia i ręczne dodania przetrwają ponowne dopasowanie automatyczne. Każ
 - Akceptacja: wykluczona oferta nie wraca po ponownym dopasowaniu; zmienia się mediana i ROI.
 Także z mapy (WEB-12): dodanie oferty z bazy do porównania (`manual = true`); usunięcie z porównania — oferta dodana tylko ręcznie traci powiązanie, dopasowana automatycznie jest wykluczana.
 - Etap: E1.7, E1.8 (mapa) · Status: done (2026-12-15; dodanie po linku — Otodom; przywrócenie ignorowanej oferty przelicza wszystkie nieruchomości)
+
+### RENT-06 — Próba najmu dla wariantu podziału
+Dla mieszkań powyżej `split.rent_min_area_m2` (domyślnie 45 m²) druga próba najmu: oferty o metrażu ok. połowy mieszkania (połowa ± tolerancja `rental_match`), z tymi samymi krokami promienia (RENT-03). Wykluczanie, przywracanie, dodanie ręczne i z mapy — jak RENT-05 / WEB-12, osobno dla wariantu „podział”.
+- Etap: E1.13 · Status: planned

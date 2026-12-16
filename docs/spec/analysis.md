@@ -104,3 +104,15 @@ Dwa niezależne wskaźniki atrakcyjności (decyzja użytkownika 2026-12-16 — R
 ### CALC-08 — Przeliczanie
 Analiza jest przeliczana (jedna bieżąca analiza na nieruchomość — przeliczenie zastępuje poprzednią): po analizie LLM, po zmianie ceny, po zmianie dopasowań najmu, po edycji danych, po synchronizacji RCN (wszystkie), na żądanie (pojedyncza nieruchomość lub wszystkie) z UI/CLI. Zmiana konfiguracji kosztów wymaga przeliczenia wszystkich (`recalc --all`).
 - Etap: E1.5 · Status: done (po analizie LLM, zmianie ceny, zmianie ofert najmu, na żądanie: E1.5; po edycji i zmianach najmu z WWW: E1.7; po RCN: E2)
+
+### CALC-10 — Koszt remontu i umeblowania wpisany ręcznie
+Koszt remontu i koszt umeblowania można nadpisać kwotą dla nieruchomości (DATA-02); nadpisanie zastępuje wyliczenie ze stawek, wzór (WEB-13) pokazuje „wpisano ręcznie”; usunięcie nadpisania przywraca wyliczenie.
+- Etap: E1.14 · Status: planned
+
+### CALC-11 — Flaga „potencjał podziału”
+Wynik LLM-08 jako flaga nieruchomości (tak / nie / niepewne / nie sprawdzono) z uzasadnieniem; ręczna korekta (nadpisanie). Flaga i filtr na liście; bez wpływu na flagę „okazja”.
+- Etap: E1.12 · Status: planned
+
+### CALC-12 — Opłacalność wariantu podziału
+Dla mieszkań z RENT-06: przychód = 2 × mediana próby „podział”; koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.
+- Etap: E1.13 · Status: planned

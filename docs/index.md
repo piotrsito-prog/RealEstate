@@ -52,6 +52,12 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.8 | Mapa OSM, oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski (WEB-12, WEB-13, CALC-09, DATA-09) | **done** — [plan](plans/E1.8.md) |
 | E1.8.1 | Filtr rynku (pierwotny / wtórny) na liście (WEB-02) | **done** |
 | E1.9 | Mapy okolicy (Overpass) i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi (WEB-14, WEB-15, DATA-10, DATA-11) | **done** — [plan](plans/E1.9.md) |
+| E1.10 | Automatyczne scalanie pewnych duplikatów, oferent/agent z LLM (DATA-12, LLM-07) — kolejność 4 | planned — [plan](plans/E1.10.md) |
+| E1.11 | Lokalizacja poprawiana na mapie (GEO-03, WEB-16) — kolejność 3 | planned — [plan](plans/E1.11.md) |
+| E1.12 | Potencjał podziału z rzutu mieszkania (LLM-08, CALC-11) — kolejność 5 | planned — [plan](plans/E1.12.md) |
+| E1.13 | Przychód z najmu po podziale, próba i ROI podziału (RENT-06, CALC-12, WEB-17) — kolejność 6 | planned — [plan](plans/E1.13.md) |
+| E1.14 | Koszt remontu i umeblowania wpisywany dla oferty (CALC-10, WEB-18) — kolejność 2 | planned — [plan](plans/E1.14.md) |
+| E1.15 | Dostęp z sieci lokalnej do testów (WEB-19) — kolejność 1 | planned — [plan](plans/E1.15.md) |
 | E2 | Rejestr Cen Nieruchomości: synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby (RCN-01…05, CALC-07) | **done** — [plan](plans/E2.md) |
 | E3.1 | OLX (sprzedaż i najem), telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | **done** — [plan](plans/E3.1.md) |
 | E3.2 | Refaktoryzacja pod łatwe dodawanie kolejnych portali | planned |
@@ -63,7 +69,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E3.8 | Portal Domiporta.pl | planned |
 | E3.9 | Portal RynekPierwotny.pl | planned |
 | E4 | Raport e-mail, prywatność danych (REP-01…03, GEN-03) | planned |
-| E5 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
+| E5 | Wdrożenie Docker na serwer Linux, Claude z tokenem; opcja: dostawca `anthropic_api` z trybem batch (Message Batches, −50 %) dla analizy nocnej | planned |
 | E6 | Rozbudowa logiki kredytowej, kompletne API pod Androida | planned |
 
 ## Do zmiany (przypomnienia)

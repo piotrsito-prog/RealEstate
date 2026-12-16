@@ -87,3 +87,8 @@ Pole `property.share_pct`: udział we współwłasności w procentach, gdy sprze
 ### DATA-11 — Licytacja
 Pole `property.auction`: licytacja (komornicza, syndyk, przetarg); `NULL`/`false` = zwykła sprzedaż. Źródło: LLM; nadpisanie ręczne wygrywa. Tylko oznaczenie (decyzja użytkownika): flaga „licytacja” i filtr na liście, bez wpływu na obliczenia.
 - Etap: E1.9 · Status: done (2026-12-15)
+
+### DATA-12 — Automatyczne scalanie pewnych duplikatów
+Para aktywnych, niescalonych nieruchomości jest scalana automatycznie (bez potwierdzenia), gdy: cena równa, dzielnica równa, metraż równy (±0,01 m²), cena/m² równa (po zaokrągleniu do 1 zł), wspólny oferent lub agent (z portalu albo wyczytany przez LLM — LLM-07; porównanie bez polskich znaków i wielkości liter); pokoje i piętro, gdy znane po obu stronach, równe. Docelowa = starsza (`first_seen_at`). Scalenie zapisane jako automatyczne z powodami, widoczne na szczegółach; „rozdziel” działa jak przy ręcznym (DATA-07, WEB-06), rozdzielona para nie jest scalana ponownie. Uruchamiane po skanie i po analizie LLM; wyłącznik `merge.auto`. Uzupełnia decyzję 0006 (nowa decyzja).
+- Akceptacja: test — para spełniająca wszystkie warunki scalona, różnica ceny 1 zł — nie; po rozdzieleniu kolejny przebieg nie scala.
+- Etap: E1.10 · Status: planned

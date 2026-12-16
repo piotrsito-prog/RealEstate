@@ -7,6 +7,12 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — plany E1.10–E1.15
+- Zgłoszenia użytkownika: automatyczne scalanie pewnych duplikatów (oferent/agent także z LLM), poprawianie lokalizacji na mapie, potencjał podziału z rzutu (45–80 m²), przychód z najmu po podziale (> 45 m²) z edycją próby, edycja kosztu remontu i umeblowania, dostęp z LAN do testów.
+- Decyzje: scalanie automatyczne bez potwierdzenia (z rozdzieleniem); koszt adaptacji z konfiguracji i osobny ROI podziału (okazja bez zmian); analiza rzutu — checkbox domyślnie zaznaczony w analizie zbiorczej, opcja CLI, checkbox domyślnie niezaznaczony na ekranie oferty.
+- Realizacja w jednej sesji po kolei (oszczędność tokenów): E1.15 → E1.14 → E1.11 → E1.10 → E1.12 → E1.13. Tryb batch (Message Batches) dla analizy LLM — opcja w E5.
+- Nowe wymagania (planned): DATA-12, LLM-07, LLM-08, GEO-03, RENT-06, CALC-10…12, WEB-16…19.
+
 ## 2026-12-16 — RENT-03: stopniowany promień dopasowania najmu
 - Zgłoszenie: dla otodom 68740809 do mediany najmu wchodziło 114 ofert z 1000 m, choć 47 było w 500 m.
 - `rental_match.radius_steps_m` (500) + `step_min_samples` (10): najmniejszy krok z wystarczającą próbą; użyty promień w `analysis.inputs.rent_radius_m`, przy medianie najmu i na mapie najmu.

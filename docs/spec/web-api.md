@@ -125,3 +125,19 @@ Gdy proces nie żyje — anulowanie i wycofanie wykonuje od razu strona/API. „
 Żądanie zgłoszone po ostatnim punkcie kontrolnym też jest honorowane: zakończenie przebiegu jest atomowe („tylko jeśli nie zgłoszono zatrzymania”), inaczej przebieg kończy się jako anulowany (z wycofaniem, jeśli zażądano). API: `POST /api/v1/jobs/{id}/cancel` `{rollback, force}` — 404 brak, 409 już zakończony, 422 wycofanie niedostępne.
 - Akceptacja: test — żądanie zatrzymania przerywa skan po bieżącej stronie, stan `cancelled`, blokada zwolniona; wycofanie usuwa nowe ogłoszenia/nieruchomości/oferty najmu przebiegu, a rekordy sprzed przebiegu zostają.
 - Etap: E1.7.1 · Status: done (2026-12-15)
+
+### WEB-16 — Zmiana lokalizacji na mapie
+Przycisk na szczegółach: „Pokaż lokalizację lub zmień na mapie”; mapa z przeciągalnym znacznikiem, „Zapisz lokalizację”, „Przywróć z geokodowania” (GEO-03). API dla każdej akcji.
+- Etap: E1.11 · Status: planned
+
+### WEB-17 — Przychód z najmu: całe mieszkanie i po podziale
+Dla mieszkań z RENT-06 sekcja przychodu z najmu w dwóch kolumnach: „całe mieszkanie” (jak dotąd) i „po podziale (2 × …)” z kosztem adaptacji i ROI (CALC-12); pod nią próba najmu wariantu podziału z edycją jak dla całego mieszkania (tabela, „edytuj z mapy”).
+- Etap: E1.13 · Status: planned
+
+### WEB-18 — Edycja kosztu remontu i umeblowania
+W sekcji kosztów na szczegółach pola edycji kwot remontu i umeblowania z wartością bieżącą i „przywróć wyliczenie” (CALC-10); API.
+- Etap: E1.14 · Status: planned
+
+### WEB-19 — Dostęp z sieci lokalnej do testów
+`serve --lan` (lub `web.host: lan`) nasłuchuje na adresie IP interfejsu LAN i wypisuje adresy do otwarcia z innych urządzeń; ostrzeżenie przy profilu sieci „Publiczna”. Filtr adresów klientów `web.allowed_networks` (domyślnie loopback i sieci prywatne) — inne dostają 403 (decyzja 0004). Skrypty Windows do reguły zapory tylko w profilu prywatnym i lokalnej podsieci (decyzja 0008).
+- Etap: E1.15 · Status: planned

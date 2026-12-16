@@ -72,3 +72,15 @@ Nieruchomości (w `analyze`, po LLM): ulica + numer → Nominatim; budynek w pro
 ### GEO-02 — Brak współrzędnych
 Nieruchomość bez współrzędnych nie jest dopasowywana do najmu ani RCN; ma flagę „brak lokalizacji” do ręcznego uzupełnienia (adres lub współrzędne na ekranie edycji).
 - Etap: E1.4 (flaga), E1.5 (pomijanie w dopasowaniu), E1.7 (edycja) · Status: done (2026-12-15)
+
+### LLM-07 — Oferent i agent z treści ogłoszenia
+Analiza LLM zwraca też `advertiser_name` (biuro lub osoba ogłaszająca) i `agent_name` (osoba kontaktowa) z treści i podpisu ogłoszenia. Zapis w nieruchomości; dane z portalu (`listing.agency_name`, `agent_name`) mają pierwszeństwo, LLM uzupełnia braki. Używane przez DATA-12.
+- Etap: E1.10 · Status: planned
+
+### LLM-08 — Analiza rzutu mieszkania (potencjał podziału)
+Dla mieszkań o metrażu `split.area_min_m2`–`split.area_max_m2` (domyślnie 45–80 m²) z rzutem w ogłoszeniu (Otodom: `floorPlans` / `images[].isFloorPlan`) obrazek rzutu jest pobierany (decyzja 0005) i oceniany przez model z widzeniem (`claude -p` z odczytem tylko pliku rzutu, model `llm.floorplan_model`). Wynik: położenie wejścia, łazienki i WC, czy łazienka/WC jest naprzeciw wejścia mniej więcej centralnie, potencjał podziału (tak/nie/niepewne), uzasadnienie, pewność. Uruchamianie: analiza zbiorcza ze strony zadań — checkbox „analizuj rzut”, domyślnie zaznaczony; CLI `analyze --floorplan/--no-floorplan` i `analyze-floorplan [--property ID] [--force]`; analiza z ekranu oferty — checkbox, domyślnie niezaznaczony.
+- Etap: E1.12 · Status: planned
+
+### GEO-03 — Lokalizacja poprawiona na mapie
+Na mapie oferty (przycisk „Pokaż lokalizację lub zmień na mapie”) znacznik można przeciągnąć i zapisać: współrzędne jako nadpisanie ręczne (DATA-02, lokalizacja ręczna), przeliczenie dopasowań najmu, RCN i analizy (CALC-08). „Przywróć z geokodowania” usuwa nadpisanie.
+- Etap: E1.11 · Status: planned
