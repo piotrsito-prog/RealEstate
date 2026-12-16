@@ -7,6 +7,10 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — E1.14 koszt remontu i umeblowania (done)
+- Nadpisania `renovation_cost`, `furnishing_cost` (bez migracji): kwota zastępuje wyliczenie, bez mnożenia przez udział, wzór „wpisano ręcznie” (CALC-10).
+- Szczegóły: pola w wierszach Remont i Umeblowanie z kwotą bieżącą, „Przywróć wyliczenie”; API przez istniejące `overrides` (WEB-18). Spec: `analysis.md`, `web-api.md`, `data-model.md` (DATA-02).
+
 ## 2026-12-16 — E1.15 dostęp z sieci lokalnej (done)
 - `serve --lan` / `web.host: lan`: nasłuch na adresie IPv4 interfejsu LAN, wypisanie adresu, ostrzeżenie przy profilu Windows „Publiczna” (WEB-19).
 - Filtr klientów `web.allowed_networks` (middleware ASGI, 403 poza listą); `scripts/windows/allow-lan.ps1` / `remove-lan.ps1` — reguła zapory tylko Prywatna + LocalSubnet. Dopisek w decyzji 0008, `config.md`, `dev-environment.md` (instrukcja, diagnostyka, GPO).

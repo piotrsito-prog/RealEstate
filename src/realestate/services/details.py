@@ -14,7 +14,7 @@ from realestate.db.base import utcnow
 from realestate.db.models import Analysis, LlmResult, Property
 
 from .comparables import ComparableRow, sample_rows
-from .edit import FIELD_TYPES, input_value, source_value
+from .edit import COST_FIELDS, FIELD_TYPES, input_value, source_value
 from .explain import formulas
 from .listing_query import PropertyRow, load_rows
 from .properties import effective_value, has_override
@@ -31,8 +31,9 @@ FIELD_LABELS = {
     "key_money": "Odstępne [zł]", "utilities_desc": "Media (opis)", "price": "Cena [zł]",
     "monthly_rent_estimate": "Szacowany najem [zł/mies.]",
 }  # fmt: skip
-FIELD_ORDER = list(FIELD_LABELS)
-assert set(FIELD_ORDER) == set(FIELD_TYPES)
+FIELD_ORDER = list(FIELD_LABELS)  # tabela „Dane (edycja)”
+COST_LABELS = {"renovation_cost": "Remont [zł]", "furnishing_cost": "Umeblowanie [zł]"}
+assert set(FIELD_ORDER) | set(COST_FIELDS) == set(FIELD_TYPES)
 
 
 def _plain(v: Any) -> Any:
@@ -61,6 +62,7 @@ class PropertyDetail:
     rentals: list[dict[str, Any]] = field(default_factory=list)
     comparables: list[ComparableRow] = field(default_factory=list)
     formulas: dict[str, str] = field(default_factory=dict)  # WEB-13
+    costs: dict[str, FieldView] = field(default_factory=dict)  # CALC-10, WEB-18
     rcn: dict[str, Any] = field(default_factory=dict)  # RCN-04: sekcja transakcji RCN
 
     def as_dict(self) -> dict[str, Any]:
@@ -74,7 +76,7 @@ class PropertyDetail:
                     "source_value": f.source_value,
                     "overridden": f.overridden,
                 }
-                for f in self.fields
+                for f in [*self.fields, *self.costs.values()]
             ],
             "analysis": None
             if a is None
@@ -122,6 +124,14 @@ def property_detail(
             source_value=_plain(source_value(prop, name)), overridden=has_override(prop, name),
             kind=_kind(name), input_value=input_value(prop, name),
         ))  # fmt: skip
+    costs = {
+        name: FieldView(
+            name=name, label=COST_LABELS[name], value=effective_value(prop, name),
+            source_value=None, overridden=has_override(prop, name), kind="float",
+            input_value=input_value(prop, name, session),
+        )
+        for name in COST_FIELDS
+    }  # fmt: skip
     a = session.scalar(
         select(Analysis)
         .where(Analysis.property_id == prop.id)
@@ -159,5 +169,5 @@ def property_detail(
     return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
                           listings=listings, rentals=rentals,
                           comparables=sample_rows(session, prop, a),
-                          formulas=formulas(a),
+                          formulas=formulas(a), costs=costs,
                           rcn=rcn_section(session, cfg, prop, a))  # fmt: skip

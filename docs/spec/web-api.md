@@ -136,7 +136,8 @@ Dla mieszkań z RENT-06 sekcja przychodu z najmu w dwóch kolumnach: „całe mi
 
 ### WEB-18 — Edycja kosztu remontu i umeblowania
 W sekcji kosztów na szczegółach pola edycji kwot remontu i umeblowania z wartością bieżącą i „przywróć wyliczenie” (CALC-10); API.
-- Etap: E1.14 · Status: planned
+- Bez nadpisania pole zawiera wyliczoną kwotę (pełne złote); wysłanie jej bez zmian nie tworzy nadpisania. Zapis przez `POST /properties/{id}/edit` (pola `renovation_cost`, `furnishing_cost`); API: `PUT`/`DELETE /api/v1/properties/{id}/overrides/{renovation_cost|furnishing_cost}` lub `PATCH …/overrides`. W odpowiedzi szczegółów oba pola są na liście `fields`.
+- Etap: E1.14 · Status: done (2026-12-16)
 
 ### WEB-19 — Dostęp z sieci lokalnej do testów
 `serve --lan` (lub `web.host: lan`) nasłuchuje na adresie IP interfejsu LAN i wypisuje adresy do otwarcia z innych urządzeń; ostrzeżenie przy profilu sieci „Publiczna”. Filtr adresów klientów `web.allowed_networks` (domyślnie loopback i sieci prywatne) — inne dostają 403 (decyzja 0004). Skrypty Windows do reguły zapory tylko w profilu prywatnym i lokalnej podsieci (decyzja 0008).

@@ -1,4 +1,4 @@
-"""Obliczenia opłacalności — czyste funkcje bez bazy (CALC-01..05, CALC-07, RENT-04).
+"""Obliczenia opłacalności — czyste funkcje bez bazy (CALC-01..05, CALC-07, CALC-10, RENT-04).
 
 Wzory: docs/spec/analysis.md. Kwoty w zł bez zaokrągleń; wskaźniki w procentach.
 """
@@ -34,6 +34,9 @@ class CalcInputs:
     broker_fee_pct: float | None = None
     monthly_rent: float | None = None
     share: float = 1.0  # udział w całości (DATA-10): 0,5 = 1/2; cena dotyczy udziału
+    # CALC-10: kwoty wpisane ręcznie — zastępują wyliczenie ze stawek (bez mnożenia przez udział)
+    renovation_cost_override: float | None = None
+    furnishing_cost_override: float | None = None
 
 
 @dataclass
@@ -97,10 +100,13 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     c, inc, loan = cfg.costs, cfg.income, cfg.loan
     assumptions: list[str] = []
 
-    renovation, assumed = resolve_renovation(inp.renovation, inp.market)
-    if assumed:
-        assumptions.append(assumed)
-    renovation_cost = inp.area_m2 * getattr(c.renovation_per_m2, renovation) * inp.share
+    if inp.renovation_cost_override is not None:
+        renovation_cost = float(inp.renovation_cost_override)
+    else:
+        renovation, assumed = resolve_renovation(inp.renovation, inp.market)
+        if assumed:
+            assumptions.append(assumed)
+        renovation_cost = inp.area_m2 * getattr(c.renovation_per_m2, renovation) * inp.share
 
     fee_pct, fee_source = broker_fee(inp.broker, inp.broker_fee_pct, c)
     if fee_source == "default" and inp.broker is None:
@@ -114,13 +120,18 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     pcc_cost = inp.price * c.pcc_pct / 100 if market == "secondary" else 0.0
     notary_cost = inp.price * c.notary_pct / 100
 
-    furnished = inp.furnished
-    if furnished is None:
-        furnished = False
-        assumptions.append(A_FURNISHED)
-    furnishing_cost = (
-        0.0 if furnished else (c.furnishing.fixed + c.furnishing.per_m2 * inp.area_m2) * inp.share
-    )
+    if inp.furnishing_cost_override is not None:
+        furnishing_cost = float(inp.furnishing_cost_override)
+    else:
+        furnished = inp.furnished
+        if furnished is None:
+            furnished = False
+            assumptions.append(A_FURNISHED)
+        furnishing_cost = (
+            0.0
+            if furnished
+            else (c.furnishing.fixed + c.furnishing.per_m2 * inp.area_m2) * inp.share
+        )
 
     if inp.share < 1:
         assumptions.append(A_SHARE)

@@ -229,7 +229,8 @@ async def edit_property(
     request: Request, property_id: int, session: SessionDep, cfg: CfgDep
 ) -> Response:
     form = await request.form()
-    values = {name: form.get(name, "") for name in details.FIELD_ORDER if name in form}
+    names = [*details.FIELD_ORDER, *details.COST_FIELDS]
+    values = {name: form.get(name, "") for name in names if name in form}
     prop = actions.get_property(session, property_id)
     try:
         res = actions.apply_edits(request, session, cfg, prop, values)
