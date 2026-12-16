@@ -61,6 +61,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E3.6 | Portal Morizon | planned |
 | E3.7 | Portal Gratka.pl | planned |
 | E3.8 | Portal Domiporta.pl | planned |
+| E3.9 | Portal RynekPierwotny.pl | planned |
 | E4 | Raport e-mail, prywatność danych (REP-01…03, GEN-03) | planned |
 | E5 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
 | E6 | Rozbudowa logiki kredytowej, kompletne API pod Androida | planned |
