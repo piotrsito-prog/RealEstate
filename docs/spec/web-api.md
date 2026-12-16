@@ -53,8 +53,8 @@ Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02) — kolumny
 - Etap: E1.7, E1.9 (układ, wartości startowe) · Status: done (2026-12-15; puste pole = wartość ze skanu/LLM, zmiana adresu → geokodowanie, wpisane współrzędne = lokalizacja ręczna; „wymuś analizę” = zadanie w tle)
 
 ### WEB-06 — Scalanie
-Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie duplikat”, „rozdziel” (dla scalonej nieruchomości).
-- Etap: E3.1 · Status: planned
+Na szczegółach (sekcja „Kandydaci do scalenia” pod ogłoszeniami): kandydaci z kolorem grupy, powodami i porównaniem (metraż, cena, pokoje, piętro, odległość, biuro/telefon); akcje: „scal tutaj” (bieżąca nieruchomość docelowa), „scal tam”, „to nie duplikat”; dla nieruchomości scalonej — informacja i „rozdziel”. Na liście flaga „kandydat do scalenia” w kolorze grupy (WEB-01); nieruchomości scalone są ukryte. API: `/api/v1/properties/{id}/merge-candidates`, `/api/v1/merge-candidates/{id}/merge|dismiss`, `/api/v1/properties/{id}/split`, `/api/v1/merge-candidates/find`, `/api/v1/listings/{id}/phone`.
+- Etap: E3.1 · Status: in-progress
 
 ### WEB-07 — Uruchamianie zadań
 Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.

@@ -63,9 +63,10 @@ Nieruchomość jest „nowa w raporcie”, gdy `first_seen_at` > data ostatniego
 - Etap: E1.6 (plakietka), E4 (raport) · Status: in-progress (plakietka: E1.6)
 
 ### DATA-07 — Kandydaci do scalenia
-Po każdym skanie system wyszukuje pary nieruchomości będące prawdopodobnie tym samym mieszkaniem i zapisuje `merge_candidate` z powodami. Kryteria (konfigurowalne): ten sam telefon **lub** ta sama nazwa biura/agenta, oraz metraż ±0,5 m², cena ±3 %, ta sama liczba pokoi i piętro, odległość ≤ 150 m. Grupy kandydatów mają wspólny kolor w UI. **Scalenie zawsze wymaga ręcznego zatwierdzenia**; możliwe też „rozdziel” i „to nie duplikat”.
-- Akceptacja: test — dwie nieruchomości spełniające kryteria tworzą kandydata z listą powodów; bez zatwierdzenia nie są scalane.
-- Etap: E3.1 · Status: planned
+Po każdym skanie (i komendą `merge find`) system wyszukuje pary aktywnych, niescalonych nieruchomości będące prawdopodobnie tym samym mieszkaniem i zapisuje `merge_candidate` z powodami. Kryteria (konfigurowalne, sekcja `merge`): ten sam telefon **lub** ta sama nazwa biura/agenta (`merge.require_contact`), oraz metraż ±0,5 m², cena ±3 %, ta sama liczba pokoi i piętro (gdy znane po obu stronach), odległość ≤ 150 m (gdy obie mają współrzędne; inaczej ta sama dzielnica). Grupy (spójne składowe par) mają wspólny kolor w UI. **Scalenie zawsze wymaga ręcznego zatwierdzenia** ([decyzja 0006](../decisions/0006-nieruchomosc-i-ogloszenia.md)); możliwe też „rozdziel” i „to nie duplikat” (para odrzucona nie wraca). Kandydaci otwarci, którzy przestali spełniać kryteria, są usuwani przy kolejnym wyszukiwaniu.
+Scalenie: ogłoszenia nieruchomości źródłowej przechodzą do docelowej (`listing.origin_property_id` pamięta pochodzenie), źródłowa dostaje `merged_into_id` i znika z listy; dane, nadpisania i najem docelowej wygrywają. Rozdzielenie przywraca ogłoszenia wg `origin_property_id`. Po obu przeliczenie (CALC-08).
+- Akceptacja: test — dwie nieruchomości spełniające kryteria tworzą kandydata z listą powodów; bez zatwierdzenia nie są scalane; scal → rozdziel przywraca stan.
+- Etap: E3.1 · Status: in-progress
 
 ### DATA-08 — Migracje
 Każda zmiana schematu ma migrację Alembic; baza jest tworzona i aktualizowana wyłącznie przez migracje. Na SQLite migracja wykonuje się w jednej transakcji (także DDL) z wyłączonymi na ten czas kluczami obcymi; nowe naruszenia kluczy obcych wycofują całą migrację.
