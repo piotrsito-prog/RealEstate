@@ -173,7 +173,8 @@ DEFAULT_USER_AGENT = (
 
 class Scan(_Strict):
     delay_s: tuple[NonNeg, NonNeg] = (2, 5)
-    fetch_phones: bool = True
+    fetch_phones: bool = True  # „pokaż numer” portalu, gdy wtyczka to umie (SCAN-06)
+    phones_from_description: bool = True  # numer komórkowy z opisu ogłoszenia (SCAN-06)
     max_details_per_run: Annotated[int, Field(ge=0)] = 150
     max_rental_details_per_run: Annotated[int, Field(ge=0)] = 100
     timeout_s: Annotated[float, Field(gt=0)] = 30
@@ -185,6 +186,16 @@ class Scan(_Strict):
         if self.delay_s[0] > self.delay_s[1]:
             raise ValueError("delay_s: min > max")
         return self
+
+
+class Merge(_Strict):
+    """Kandydaci do scalenia (DATA-07)."""
+
+    enabled: bool = True
+    require_contact: bool = True  # wspólny telefon lub biuro/agent
+    area_tolerance_m2: NonNeg = 0.5
+    price_tolerance_pct: Pct = 3
+    max_distance_m: NonNeg = 150
 
 
 LlmProvider = Literal["claude_cli", "anthropic_api", "google"]
@@ -254,6 +265,7 @@ class AppConfig(_Strict):
     opportunity: Opportunity = Field(default_factory=Opportunity)
     rcn: Rcn = Field(default_factory=Rcn)
     scan: Scan = Field(default_factory=Scan)
+    merge: Merge = Field(default_factory=Merge)
     llm: Llm = Field(default_factory=Llm)
     geocode: Geocode = Field(default_factory=Geocode)
     ui: Ui = Field(default_factory=Ui)

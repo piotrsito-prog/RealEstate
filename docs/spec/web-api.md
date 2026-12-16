@@ -32,7 +32,7 @@ Strona renderowana po stronie serwera (FastAPI + szablony Jinja2, interakcje htm
 
 ### WEB-01 — Lista nieruchomości
 Kolumny: adres (link do oryginalnego ogłoszenia), metraż, cena, koszt remontu, koszt pośrednika, PCC, cena końcowa/m² (inwestycja/metraż), całkowity koszt zakupu (inwestycja), roczny dochód z najmu (netto), ROI, cash-on-cash, rabat vs oferty, rabat vs RCN, flagi: nowa, okazja (ze źródłem: oferty / RCN / oba — CALC-07), obniżka, mało danych, założenie, kandydat do scalenia (kolor grupy), status.
-- Etap: E1.6, E2 (rabat RCN, źródło okazji) · Status: done (2026-12-16 — E2: kolumny „Rabat (oferty)”, „Rabat RCN”, flaga okazji ze źródłem; kolumna/flaga „kandydat do scalenia” — E3.1, rabat RCN — E2; „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
+- Etap: E1.6, E2 (rabat RCN, źródło okazji) · Status: done (2026-12-16 — E2: kolumny „Rabat (oferty)”, „Rabat RCN”, flaga okazji ze źródłem; flaga „kandydat do scalenia” w kolorze grupy i filtr — E3.1 (2026-12-16); „obniżka” = ostatnia zmiana ceny to spadek w ciągu `ui.price_drop_days`)
 
 ### WEB-02 — Filtry, sortowanie, zapisane kryteria
 Filtrowanie po: profilu, dzielnicy, rynku (pierwotny / wtórny — nieznany liczony jako wtórny, jak w CALC-01), ogrzewaniu (DATA-09), udziale (całość / udział, DATA-10), licytacji (DATA-11), cenie, cenie/m², metrażu, pokojach, ROI, rabacie vs oferty, rabacie vs RCN, źródle okazji (oferty / RCN), statusie, flagach, dacie pojawienia się, aktywności. Sortowanie po dowolnej kolumnie. Ostatnie kryteria są zapamiętywane. Kryteria można zapisać do pliku zewnętrznego (YAML, katalog `criteria/`) i wczytać; te same pliki definiują sekcje raportu (REP-02).
@@ -44,8 +44,8 @@ Zmiana statusu (`new/watched/contact/rejected`) i notatek bezpośrednio z listy 
 - Etap: E1.6 · Status: done (2026-12-14; z listy — htmx; ze szczegółów — E1.7)
 
 ### WEB-04 — Szczegóły nieruchomości
-Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk mapy okolicy (WEB-14), liczba ofert przy medianie najmu jako link do sekcji ofert najmu, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN z transakcjami i edycją próby (RCN-04, RCN-05), kandydaci do scalenia (E3), surowy wynik LLM.
-- Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2 (sekcja `_rcn.html`, 2026-12-16), kandydaci do scalenia — E3.1, telefony — E3.1)
+Wszystkie dane z WEB-01, rozbicie kosztów i przychodu (ze wzorami — WEB-13), scenariusz kredytowy, próba ofert do rabatu (CALC-09), przycisk mapy okolicy (WEB-14), liczba ofert przy medianie najmu jako link do sekcji ofert najmu, wszystkie ogłoszenia nieruchomości (portal, link, historia cen, biuro/agent, telefon), powiązane oferty najmu (ID, link, adres, cena, czynsz, odległość, status wykluczenia), porównanie RCN z transakcjami i edycją próby (RCN-04, RCN-05), kandydaci do scalenia (E3.1), surowy wynik LLM.
+- Etap: E1.7 · Status: done (2026-12-15; porównanie RCN — E2 (sekcja `_rcn.html`, 2026-12-16), kandydaci do scalenia i telefony z edycją — E3.1, 2026-12-16)
 
 ### WEB-05 — Edycja i przeliczenie
 Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02) — kolumny: pole | wartość bieżąca (przy nadpisaniu także ze skanu/LLM) | pole edycji wypełnione wartością bieżącą; zapis zmienia tylko pola różne od bieżących, wpisanie wartości ze skanu/LLM lub puste pole przywraca automat; wykluczanie/ignorowanie/dodawanie ofert najmu (RENT-05), przycisk „przelicz” (pojedyncza) i „wymuś ponowną analizę LLM”. Wynik przeliczenia widoczny od razu.
@@ -53,8 +53,8 @@ Edycja każdego pola wejściowego analizy (jako nadpisanie, DATA-02) — kolumny
 - Etap: E1.7, E1.9 (układ, wartości startowe) · Status: done (2026-12-15; puste pole = wartość ze skanu/LLM, zmiana adresu → geokodowanie, wpisane współrzędne = lokalizacja ręczna; „wymuś analizę” = zadanie w tle)
 
 ### WEB-06 — Scalanie
-Grupy kandydatów oznaczone kolorem z powodami; akcje: „scal”, „to nie duplikat”, „rozdziel” (dla scalonej nieruchomości).
-- Etap: E3.1 · Status: planned
+Na szczegółach (sekcja „Kandydaci do scalenia” pod ogłoszeniami): kandydaci z kolorem grupy, powodami i porównaniem (metraż, cena, pokoje, piętro, odległość, biuro/telefon); akcje: „scal tutaj” (bieżąca nieruchomość docelowa), „scal tam”, „to nie duplikat”; dla nieruchomości scalonej — informacja i „rozdziel”. Na liście flaga „kandydat do scalenia” w kolorze grupy (WEB-01); nieruchomości scalone są ukryte. API: `/api/v1/properties/{id}/merge-candidates`, `/api/v1/merge-candidates/{id}/merge|dismiss`, `/api/v1/properties/{id}/split`, `/api/v1/merge-candidates/find`, `/api/v1/listings/{id}/phone`.
+- Etap: E3.1 · Status: done (2026-12-16; sekcja ładowana przez htmx z `/properties/{id}/merge`, bez JS — link; „przywróć” dla par odrzuconych)
 
 ### WEB-07 — Uruchamianie zadań
 Panel zadań: uruchomienie `scan`, `analyze`, `recalc --all`, `rcn-sync`, `report`, `run`; podgląd postępu i logu bieżącego przebiegu; historia przebiegów z błędami.
@@ -100,7 +100,7 @@ Strona w ciemnym motywie (dark mode) — kolory tła, tekstu, tabel, flag i form
 ### API-01 — `/api/v1`
 REST JSON pod `/api/v1` z automatyczną dokumentacją OpenAPI. Obejmuje wszystkie operacje strony WWW: lista z filtrami, szczegóły, edycja/nadpisania, statusy, wykluczenia najmu, przeliczanie, zadania, kryteria, scalanie.
 - Akceptacja: test — każda akcja WEB ma endpoint API.
-- Etap: E1.6–E1.7 (bieżąco), E6 (kompletność pod Androida) · Status: in-progress (E1.6–E1.7: każda akcja strony ma endpoint — test `test_every_page_action_has_api_endpoint`; kompletność pod Androida — E6)
+- Etap: E1.6–E1.7 (bieżąco), E6 (kompletność pod Androida) · Status: in-progress (E1.6–E1.7: każda akcja strony ma endpoint — test `test_every_page_action_has_api_endpoint`; E3.1: scalanie i telefony — test `test_every_merge_page_action_has_api_endpoint`; kompletność pod Androida — E6)
 
 ### API-02 — Gotowość na uwierzytelnienie
 Bez logowania teraz; API zaprojektowane tak, by dało się dodać token (middleware) bez zmian w endpointach. Dostęp spoza domu (VPN, np. Tailscale + token) — wymaganie przyszłe.

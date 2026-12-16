@@ -8,6 +8,10 @@ backups/
 logs/
 browser-profile/
 reports/
+criteria/.last.yaml
+
+# worktree agentów Claude Code (praca równoległa)
+.claude/worktrees/
 
 # python
 .venv/

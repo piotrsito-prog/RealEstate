@@ -64,7 +64,13 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `rcn.page_size` | 1000 | rekordów na stronę WFS |
 | `rcn.max_geocode_per_run` | 300 | zapytania Nominatim o adresy transakcji bez punktu w przebiegu |
 | `scan.delay_s` | [2, 5] | losowe opóźnienie między zapytaniami |
-| `scan.fetch_phones` | true | pobieranie telefonów dla nowych ogłoszeń sprzedaży |
+| `scan.fetch_phones` | true | „pokaż numer” portalu dla nowych ogłoszeń sprzedaży — tylko wtyczki z `fetch_phone` (Otodom/OLX nie: decyzja 0010) |
+| `scan.phones_from_description` | true | numer komórkowy z opisu ogłoszenia (SCAN-06) |
+| `merge.enabled` | true | wyszukiwanie kandydatów do scalenia po skanie (DATA-07) |
+| `merge.require_contact` | true | wymagany wspólny telefon lub biuro/agent |
+| `merge.area_tolerance_m2` | 0.5 | różnica metrażu |
+| `merge.price_tolerance_pct` | 3 | różnica ceny (% większej) |
+| `merge.max_distance_m` | 150 | odległość, gdy obie mają współrzędne (inaczej ta sama dzielnica) |
 | `scan.max_details_per_run` | 150 | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); do 2026-12-14 tymczasowo 10 |
 | `scan.max_rental_details_per_run` | 100 | limit stron ofert najmu otwieranych w przebiegu (lokalizacja z mapy, RENT-01) |
 | `scan.timeout_s` | 30 | limit czasu zapytania / ładowania strony |

@@ -36,6 +36,8 @@ db_app = typer.Typer(help="Baza danych.", no_args_is_help=True)
 config_app = typer.Typer(help="Konfiguracja.", no_args_is_help=True)
 app.add_typer(db_app, name="db")
 app.add_typer(config_app, name="config")
+merge_app = typer.Typer(help="Kandydaci do scalenia (DATA-07).", no_args_is_help=True)
+app.add_typer(merge_app, name="merge")
 
 
 class _State:
@@ -359,6 +361,15 @@ def _scan_step(session, cfg: AppConfig, profile: str | None):
             f"(strony ofert: {res.rentals_map_fetched}, zapytania Nominatim: "
             f"{res.geocode_requests}, w kolejce: {res.rentals_locate_pending})"
         )
+    if res.copies_linked or res.copies_skipped or res.rentals_copies_skipped:
+        typer.echo(
+            f"Kopie ogłoszeń Otodom na OLX — dołączone: {res.copies_linked}, "
+            f"pominięte: {res.copies_skipped}, najem pominięty: {res.rentals_copies_skipped}"
+        )
+    typer.echo(
+        f"Telefony — z opisu: {res.phones_from_description}, z portalu: {res.phones_fetched}; "
+        f"kandydaci do scalenia: {res.merge_candidates}"
+    )
     for s in res.skipped_profiles:
         typer.echo(f"Pominięto: {s}")
     _print_errors(res.errors)
@@ -506,6 +517,28 @@ def scan(
             engine.dispose()
     if not ok:
         raise typer.Exit(EXIT_ERROR)
+
+
+@merge_app.command("find")
+def merge_find() -> None:
+    """Wyszukaj kandydatów do scalenia (bez skanu); scalenie — na stronie lub przez API."""
+    cfg = _load()
+    from realestate.services.merge import find_candidates
+
+    engine = None
+    try:
+        engine, factory = _session(cfg)
+        with factory() as session:
+            r = find_candidates(session, cfg)
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    typer.echo(
+        f"Kandydaci do scalenia: {r.open} (nowi: {r.added}, usunięci: {r.removed}, "
+        f"grupy: {r.groups})"
+    )
 
 
 @app.command("browser-login")

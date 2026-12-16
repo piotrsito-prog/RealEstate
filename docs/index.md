@@ -53,7 +53,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.8.1 | Filtr rynku (pierwotny / wtórny) na liście (WEB-02) | **done** |
 | E1.9 | Mapy okolicy (Overpass) i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi (WEB-14, WEB-15, DATA-10, DATA-11) | **done** — [plan](plans/E1.9.md) |
 | E2 | Rejestr Cen Nieruchomości: synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby (RCN-01…05, CALC-07) | **done** — [plan](plans/E2.md) |
-| E3.1 | OLX, telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | planned |
+| E3.1 | OLX (sprzedaż i najem), telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | **done** — [plan](plans/E3.1.md) |
 | E3.2 | Refaktoryzacja pod łatwe dodawanie kolejnych portali | planned |
 | E3.3 | Portal Oferty.net | planned |
 | E3.4 | Portal Nieruchomosci-online.pl | planned |
@@ -74,7 +74,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 
 - [architecture.md](knowledge/architecture.md) — architektura i przepływ danych
 - [tech-stack.md](knowledge/tech-stack.md) — wybrane technologie z uzasadnieniem
-- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale (Otodom: zweryfikowane ścieżki JSON i parametry URL, sprzedaż i najem)
+- [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale (zweryfikowane ścieżki JSON i parametry URL, sprzedaż i najem; „pokaż numer” — reCAPTCHA / CloudFront)
 - [nominatim.md](knowledge/nominatim.md) — geokodowanie OSM: zapytania, pułapki
 - [rcn.md](knowledge/rcn.md) — Rejestr Cen Nieruchomości (WFS: filtr FES 2.0, pola, ID rekordu, TERYT powiatów)
 - [costs-and-taxes.md](knowledge/costs-and-taxes.md) — koszty zakupu i podatki

@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Stos technologiczny
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Stos technologiczny
@@ -43,6 +43,8 @@ updated: 2026-12-15
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
 | pyproj (E2) | 3.8.0 |
+
+E3.1 bez nowych zależności: OLX przez httpx (stan strony `window.__PRERENDERED_STATE__`, parser `json`). Bezgłowe Chromium Playwright jest na OLX blokowane (403 CloudFront) — dla OLX przeglądarka nie jest zapasem; „pokaż numer” Otodom/OLX wymaga reCAPTCHA lub widocznej przeglądarki, więc telefonów z portali nie pobieramy ([decyzja 0010](../decisions/0010-telefony-bez-obchodzenia-zabezpieczen.md)).
 
 E1.8: **Leaflet 1.9.4** (BSD-2-Clause) w `web/static/leaflet/` (z rejestru npm, SHA-1 `23fae724…` zgodny z rejestrem; bez mapy źródeł) — bez CDN, jak htmx. Kafelki mapy ładuje przeglądarka z internetu: **ÖPNVKarte** (`tile.memomaps.de`, CC-BY-SA, linie i przystanki komunikacji miejskiej) i **OpenStreetMap** (`tile.openstreetmap.org`, zasady użycia kafelków OSMF — mały ruch, atrybucja) — [decyzja 0009](../decisions/0009-kafelki-mapy-z-internetu.md). Serwer aplikacji nie łączy się z serwerami kafelków. Mapa rysuje znaczniki na canvasie (`preferCanvas`; ~700 ofert w 4 km na Woli).
 

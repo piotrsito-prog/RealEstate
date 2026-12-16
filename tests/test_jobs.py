@@ -92,6 +92,28 @@ def test_log_handler_masks_secrets(session, cfg, factory):
     assert "pomijane" not in run.log and "po zakończeniu" not in run.log
 
 
+def test_log_handler_does_not_wait_for_locked_db(session, cfg, factory):
+    """Rekord logu wołany, gdy sesja przebiegu trzyma zapis (flush przed commit) — bez
+    czekania 15 s; linia trafia do logu przy kolejnym rekordzie (E3.1)."""
+    import time
+
+    from realestate.db.models import GeocodeCache
+
+    run = jobs.start(session, cfg, JobKind.SCAN)
+    lg = logging.getLogger("realestate.test")
+    with jobs.job_logging(factory, run):
+        session.add(GeocodeCache(query="blokada"))
+        session.flush()  # transakcja zapisu otwarta
+        t0 = time.monotonic()
+        lg.info("w trakcie zapisu")
+        assert time.monotonic() - t0 < 5
+        session.commit()
+        lg.info("po zapisie")
+    session.refresh(run)
+    assert "w trakcie zapisu" in run.log and "po zapisie" in run.log
+    assert run.log.index("w trakcie zapisu") < run.log.index("po zapisie")
+
+
 def test_launch_background(session, cfg):
     calls = []
 

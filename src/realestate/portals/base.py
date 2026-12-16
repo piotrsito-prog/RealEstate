@@ -45,6 +45,13 @@ class ListingSummary:
     promoted: bool = False
     #: promień przybliżenia pinezki na mapie portalu (m); 0 = dokładna
     map_radius_m: float | None = None
+    #: współrzędne dokładnej pinezki z wyników (OLX); przybliżone nie są podawane
+    lat: float | None = None
+    lon: float | None = None
+    #: ogłoszenie jest kopią z innego portalu (OLX → Otodom: link oryginału) — SCAN-10
+    external_url: str | None = None
+    #: pełne dane ogłoszenia, gdy są już w wynikach (OLX) — bez otwierania strony (SCAN-05)
+    detail: ListingDetail | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -104,6 +111,24 @@ class Portal(Protocol):
         ...
 
 
+class PageFetcher(Protocol):
+    def get(self, url: str, *, portal: str, expect: str | None = None) -> str: ...
+
+
+class PhonePortal(Protocol):
+    """Opcjonalne rozszerzenie wtyczki: telefon z portalu („pokaż numer”, SCAN-06).
+
+    Tylko gdy portal udostępnia numer bez CAPTCHA i bez ukrywania automatu (decyzja 0010);
+    Otodom i OLX tego nie implementują. Zwraca numer (dowolny zapis) albo None.
+    """
+
+    def fetch_phone(self, portal_id: str, url: str, fetcher: PageFetcher) -> str | None: ...
+
+
+def supports_phone(portal: object) -> bool:
+    return callable(getattr(portal, "fetch_phone", None))
+
+
 _REGISTRY: dict[str, Portal] = {}
 
 
@@ -114,7 +139,7 @@ def register(portal: Portal) -> Portal:
 
 def get_portal(name: str) -> Portal | None:
     if not _REGISTRY:
-        from . import otodom  # noqa: F401 — rejestracja przy imporcie
+        from . import olx, otodom  # noqa: F401 — rejestracja przy imporcie
     return _REGISTRY.get(name)
 
 
@@ -167,3 +192,36 @@ def split_street(name: str | None, number: str | None = None) -> tuple[str | Non
         m2 = _NO.match(str(number).strip())
         no = m2.group(0) if m2 else no
     return (s or None), (no.upper() if no else None)
+
+
+# --- telefony (SCAN-06) ----------------------------------------------------------------
+
+# Prefiksy komórkowe w Polsce (numer 9-cyfrowy); stacjonarne pomijamy — w opisach częściej
+# są to numery biur, a ryzyko pomyłki z innymi liczbami (KW, NIP) większe.
+MOBILE_PREFIXES = ("45", "50", "51", "53", "57", "60", "66", "69", "72", "73", "78", "79", "88")
+_PHONE_RE = re.compile(
+    r"(?<![\d/.,-])(?:(?:\+|00)\s?48[\s.-]?)?(\d{3})[\s.-]?(\d{3})[\s.-]?(\d{3})(?![\d/.,]\d|\d)"
+)
+
+
+def normalize_phone(text: str | None) -> str | None:
+    """Numer w dowolnym zapisie → „+48XXXXXXXXX” (9 cyfr krajowych) albo None."""
+    if not text:
+        return None
+    digits = re.sub(r"\D", "", text)
+    if digits.startswith("0048"):
+        digits = digits[4:]
+    elif digits.startswith("48") and len(digits) == 11:
+        digits = digits[2:]
+    return f"+48{digits}" if len(digits) == 9 and digits[0] != "0" else None
+
+
+def extract_phone(text: str | None) -> str | None:
+    """Pierwszy numer komórkowy z tekstu ogłoszenia (znormalizowany) albo None."""
+    if not text:
+        return None
+    for m in _PHONE_RE.finditer(text):
+        digits = "".join(m.groups())
+        if digits[:2] in MOBILE_PREFIXES:
+            return "+48" + digits
+    return None

@@ -10,7 +10,7 @@ paths:
 
 search_profiles:
   - name: warszawa-sprzedaz-2-3-pokoje
-    portals: [otodom]
+    portals: [otodom, olx]
     transaction: sale
     city: Warszawa
     districts: [Mokotów, Wola, Ochota]
@@ -24,7 +24,7 @@ search_profiles:
     max_pages: 5
     enabled: true
   - name: warszawa-najem
-    portals: [otodom]
+    portals: [otodom, olx]
     transaction: rent
     city: Warszawa
     districts: []          # pusta lista = całe miasto
@@ -96,12 +96,20 @@ rcn:
 
 scan:
   delay_s: [2, 5]
-  fetch_phones: true
+  fetch_phones: true          # „pokaż numer” portalu — Otodom/OLX nie (CAPTCHA, decyzja 0010)
+  phones_from_description: true   # numer komórkowy z opisu ogłoszenia
   max_details_per_run: 150   # stron ogłoszeń otwieranych w przebiegu
   max_rental_details_per_run: 100   # stron ofert najmu (lokalizacja z mapy, gdy brak ulicy)
   timeout_s: 30
   max_retries: 3
   # user_agent: "Mozilla/5.0 ..."   # domyślnie nagłówek zwykłej przeglądarki
+
+merge:                      # kandydaci do scalenia (DATA-07); scalenie zawsze ręcznie
+  enabled: true
+  require_contact: true     # wspólny telefon lub biuro/agent
+  area_tolerance_m2: 0.5
+  price_tolerance_pct: 3
+  max_distance_m: 150       # bez współrzędnych po obu stronach — ta sama dzielnica
 
 llm:
   provider: claude_cli          # claude_cli | anthropic_api | google

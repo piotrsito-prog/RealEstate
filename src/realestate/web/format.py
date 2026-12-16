@@ -22,6 +22,7 @@ FLAG_LABELS = {
     "queued": "w kolejce LLM",
     "share": "udział",
     "auction": "licytacja",
+    "merge": "kandydat do scalenia",
 }
 STATUS_LABELS = {"new": "nowa", "watched": "obserwowana", "contact": "kontakt",
                  "rejected": "odrzucona"}  # fmt: skip

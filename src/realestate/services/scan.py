@@ -1,10 +1,15 @@
-"""Skan ofert sprzedaży i najmu (SCAN-02..05, SCAN-09, DATA-03, DATA-04, RENT-01, RENT-02, GEO-01).
+"""Skan ofert sprzedaży i najmu (SCAN-02..06, SCAN-09, SCAN-10, DATA-03, DATA-04, DATA-07,
+RENT-01, RENT-02, GEO-01).
 
 Przebieg: dla każdego profilu i jego portali — strony wyników, filtr lokalny, zapis/aktualizacja
 (`sale` → `listing`/`property`, `rent` → `rental`); potem kolejka szczegółów sprzedaży
 (ogłoszenia bez `details_fetched_at`, maks. `scan.max_details_per_run` na przebieg), lokalizacja
 ofert najmu (Nominatim, a dla ofert bez ulicy — mapa na stronie oferty); na końcu dezaktywacja
-niewidzianych.
+niewidzianych i wyszukanie kandydatów do scalenia (DATA-07).
+
+Portal, którego wyniki zawierają pełne dane ogłoszenia (OLX: `ListingSummary.detail`), nie
+trafia do kolejki szczegółów. Kopie ogłoszeń z innego portalu (`external_url`, SCAN-10) nie
+tworzą nieruchomości.
 """
 
 from __future__ import annotations
@@ -33,7 +38,7 @@ from realestate.db.models import (
 from realestate.fetch import FetchError, NotFound, PortalBlocked
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 from realestate.portals import ListingDetail, ListingSummary, Portal, get_portal
-from realestate.portals.base import ParseError, fold
+from realestate.portals.base import ParseError, extract_phone, fold, normalize_phone, supports_phone
 from realestate.services.jobs import checkpoint
 
 log = logging.getLogger(__name__)
@@ -68,6 +73,14 @@ class ScanResult:
     rentals_map_fetched: int = 0
     rentals_locate_pending: int = 0
     geocode_requests: int = 0
+    # kopie z innego portalu (OLX → Otodom, SCAN-10)
+    copies_linked: int = 0  # dołączone do nieruchomości z oryginałem
+    copies_skipped: int = 0  # oryginału nie ma w bazie
+    rentals_copies_skipped: int = 0
+    # telefony (SCAN-06) i kandydaci do scalenia (DATA-07)
+    phones_from_description: int = 0
+    phones_fetched: int = 0
+    merge_candidates: int = 0  # otwarte po skanie
 
     @property
     def ok(self) -> bool:
@@ -134,14 +147,22 @@ def _set_price(lst: Listing, price: float | None, now: datetime) -> bool:
 
 
 def upsert_summary(
-    session: Session, portal: str, s: ListingSummary, now: datetime
+    session: Session,
+    portal: str,
+    s: ListingSummary,
+    now: datetime,
+    attach_to: Property | None = None,
 ) -> tuple[Listing, bool, bool]:
-    """(ogłoszenie, czy nowe, czy zmieniła się cena) — SCAN-04."""
+    """(ogłoszenie, czy nowe, czy zmieniła się cena) — SCAN-04.
+
+    `attach_to` — nowe ogłoszenie dołączane do istniejącej nieruchomości (kopia ogłoszenia
+    z innego portalu, SCAN-10) zamiast tworzenia nowej.
+    """
     lst = session.scalar(
         select(Listing).where(Listing.portal == portal, Listing.portal_id == s.portal_id)
     )
     if lst is None:
-        prop = Property(
+        prop = attach_to or Property(
             title=s.title,
             street=s.street,
             building_no=s.building_no,
@@ -173,6 +194,9 @@ def upsert_summary(
         )
         _set_price(lst, s.price, now)
         session.add(lst)
+        if attach_to is not None:
+            attach_to.last_seen_at = now
+            attach_to.active = True
         return lst, True, False
     lst.last_seen_at = now
     lst.active = True
@@ -240,6 +264,17 @@ def apply_detail(lst: Listing, d: ListingDetail, now: datetime, snapshot_dir: Pa
         lst.raw_snapshot_ref = rel.as_posix()
     lst.details_fetched_at = now
     return changed
+
+
+def set_phone_from_description(lst: Listing) -> bool:
+    """SCAN-06: numer komórkowy z opisu, gdy ogłoszenie nie ma telefonu. True — ustawiono."""
+    if lst.phone is not None:
+        return False
+    phone = extract_phone(lst.description)
+    if phone is None:
+        return False
+    lst.phone, lst.phone_source = phone, "description"
+    return True
 
 
 @dataclass
@@ -320,7 +355,7 @@ def scan(
                 sale_portals[pname] = portal
 
                 def store(items, prof=prof, pname=pname):
-                    _store_page(session, prof, pname, items, now, res, seen)
+                    _store_page(session, cfg, prof, pname, items, now, res, seen)
             else:
                 rent_portals[pname] = portal
 
@@ -335,6 +370,7 @@ def scan(
     for pname, portal in sale_portals.items():
         if pname not in res.blocked_portals:
             _fetch_details(session, cfg, portal, fetcher, now, res)
+            _fetch_phones(session, cfg, portal, fetcher, seen, now, res)
         res.details_pending += _pending(session, pname)
 
     if rent_portals:
@@ -348,6 +384,10 @@ def scan(
     if geocoder is not None:
         res.geocode_requests = geocoder.requests
     session.commit()
+    if cfg.merge.enabled and sale_portals:
+        from realestate.services.merge import find_candidates
+
+        res.merge_candidates = find_candidates(session, cfg, now).open
     log.info("skan zakończony: %s", res)
     return res
 
@@ -394,6 +434,7 @@ def _scan_profile(
 
 def _store_page(
     session: Session,
+    cfg: AppConfig,
     prof: SearchProfile,
     portal: str,
     items: Iterable[ListingSummary],
@@ -405,18 +446,45 @@ def _store_page(
         if not matches(prof, s, now):
             res.filtered_out += 1
             continue
-        lst, is_new, price_changed = upsert_summary(session, portal, s, now)
+        attach_to = None
+        if s.external_url:
+            original = find_original(session, s.external_url)
+            if original is None:
+                res.copies_skipped += 1  # złapie je skan portalu oryginału
+                continue
+            attach_to = original.property
+        lst, is_new, price_changed = upsert_summary(session, portal, s, now, attach_to)
         session.flush()
         if lst.id in seen:
             continue
         seen.add(lst.id)
-        if is_new:
+        if is_new and attach_to is not None:
+            res.copies_linked += 1
+            lst.details_fetched_at = now  # opis i dane ma oryginał
+        elif is_new:
             res.new += 1
         else:
             res.updated += 1
+        if lst.details_fetched_at is None and s.detail is not None:
+            # pełne dane już w wynikach (OLX) — bez otwierania strony ogłoszenia
+            price_changed |= apply_detail(lst, s.detail, now, cfg.snapshot_dir)
+            if cfg.scan.phones_from_description and set_phone_from_description(lst):
+                res.phones_from_description += 1
         res.price_changes += price_changed
         if price_changed:
             res.changed_property_ids.add(lst.property_id)
+
+
+def find_original(session: Session, url: str) -> Listing | None:
+    """Ogłoszenie Otodom w bazie dla linku z kopii OLX (SCAN-10) — po kluczu `ID…` z adresu."""
+    from realestate.portals.olx import otodom_key
+
+    key = otodom_key(url)
+    if key is None:
+        return None
+    q = select(Listing).where(Listing.portal == "otodom", Listing.url.like(f"%-{key}"))
+    # LIKE w SQLite nie rozróżnia wielkości liter, a klucz tak — porównanie dokładne
+    return next((x for x in session.scalars(q) if x.url.rstrip("/").endswith(f"-{key}")), None)
 
 
 def _queue(portal: str):
@@ -469,7 +537,50 @@ def _fetch_details(
         if apply_detail(lst, detail, now, cfg.snapshot_dir):
             res.price_changes += 1
             res.changed_property_ids.add(lst.property_id)
+        if cfg.scan.phones_from_description and set_phone_from_description(lst):
+            res.phones_from_description += 1
         res.details_fetched += 1
+        session.commit()
+        checkpoint()
+
+
+def _fetch_phones(
+    session: Session,
+    cfg: AppConfig,
+    portal: Portal,
+    fetcher: PageFetcher,
+    seen: set[int],
+    now: datetime,
+    res: ScanResult,
+) -> None:
+    """SCAN-06: „pokaż numer” dla nowych ogłoszeń sprzedaży z tego przebiegu.
+
+    Tylko gdy `scan.fetch_phones` i wtyczka ma `fetch_phone` (decyzja 0010: Otodom i OLX nie).
+    Blokada portalu kończy pobieranie telefonów; wpis ręczny nie jest nadpisywany.
+    """
+    if not cfg.scan.fetch_phones or not supports_phone(portal) or not seen:
+        return
+    q = select(Listing).where(
+        Listing.portal == portal.name,
+        Listing.id.in_(seen),
+        Listing.first_seen_at >= now,
+        Listing.active.is_(True),
+        or_(Listing.phone.is_(None), Listing.phone_source == "description"),
+    )
+    for lst in session.scalars(q.order_by(Listing.id)).all():
+        try:
+            raw = portal.fetch_phone(lst.portal_id, lst.url, fetcher)  # type: ignore[attr-defined]
+        except PortalBlocked as e:
+            res.errors.append(f"telefony: {e}")
+            log.error("telefony — portal zablokowany: %s", e)
+            return
+        except (FetchError, ParseError) as e:
+            log.warning("telefon %s: %s", lst.url, e)
+            continue
+        phone = normalize_phone(raw)
+        if phone is not None:
+            lst.phone, lst.phone_source = phone, "portal"
+            res.phones_fetched += 1
         session.commit()
         checkpoint()
 
@@ -531,6 +642,7 @@ def upsert_rental(
             map_radius_m=s.map_radius_m,
         )
         session.add(r)
+        _locate_from_summary(r, s, now)
         return r, True, False
     r.last_seen_at = now
     r.active = True
@@ -550,7 +662,14 @@ def upsert_rental(
         r.map_radius_m = s.map_radius_m
         r.geocoded_at = None
         r.needs_map = False
+    _locate_from_summary(r, s, now)
     return r, False, changed
+
+
+def _locate_from_summary(r: Rental, s: ListingSummary, now: datetime) -> None:
+    """Dokładna pinezka już w wynikach (OLX, promień 0) — bez geokodowania."""
+    if r.geocoded_at is None and s.lat is not None and s.lon is not None and s.map_radius_m == 0:
+        _set_location(r, s.lat, s.lon, GeoPrecision.STREET, now)
 
 
 def _store_rentals(
@@ -565,6 +684,9 @@ def _store_rentals(
     for s in items:
         if not matches(prof, s, now):
             res.filtered_out += 1
+            continue
+        if s.external_url:
+            res.rentals_copies_skipped += 1  # kopia oferty z innego portalu (SCAN-10)
             continue
         r, is_new, changed = upsert_rental(session, portal, s, now)
         session.flush()

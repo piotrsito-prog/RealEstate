@@ -1,0 +1,8 @@
+{# Telefon ogłoszenia z ręczną edycją (SCAN-06, WEB-04, E3.1); zmienne: l, r #}
+<form method="post" action="/listings/{{ l.id }}/phone" class="inline phone-form">
+  <input type="hidden" name="back" value="{{ r.id }}">
+  <input name="phone" type="tel" value="{{ l.phone or '' }}" size="13" placeholder="—"
+         title="{{ {'description': 'z opisu ogłoszenia', 'portal': 'z portalu', 'manual': 'wpisany ręcznie'}.get(l.phone_source, 'brak') }}">
+  <button title="Zapisz telefon">✓</button>
+  {% if l.phone_source %}<small class="muted">{{ {'description': 'opis', 'portal': 'portal', 'manual': 'ręcznie'}.get(l.phone_source, '') }}</small>{% endif %}
+</form>

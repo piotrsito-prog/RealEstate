@@ -1,13 +1,13 @@
 ---
 type: concept
 title: Otodom — dane i zachowanie portalu
-updated: 2026-12-15
-sources: [../sources/research-2026-12-14.md, ../sources/otodom-fixtures-2026-12-14.md, ../sources/otodom-rent-nominatim-2026-12-14.md]
+updated: 2026-12-16
+sources: [../sources/research-2026-12-14.md, ../sources/otodom-fixtures-2026-12-14.md, ../sources/otodom-rent-nominatim-2026-12-14.md, ../sources/olx-phones-2026-12-16.md]
 ---
 
 # Otodom
 
-Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego API — scraping. Należy do tej samej grupy co OLX; wiele ogłoszeń OLX to kopie z Otodom. Wtyczka: `src/realestate/portals/otodom.py`.
+Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego API — scraping. Należy do tej samej grupy co OLX; wiele ogłoszeń OLX to kopie z Otodom (rozpoznawane po kluczu `ID…` z adresu — [olx.md](olx.md)). Wtyczka: `src/realestate/portals/otodom.py`.
 
 ## Dostęp (zweryfikowane 2026-12-14, E1.2)
 
@@ -47,7 +47,14 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 - `target{…}` — te same dane w innej postaci (`Floor_no: ["floor_2"]`, `Extras_types`, `Rent`).
 - `location.coordinates{latitude,longitude}`, `location.address.street`, `location.reverseGeocoding` jak w wynikach.
 - `agency{name,address,…}`, `owner`, `contactDetails{name,type,hasPhoneNumber,phones:[]}`.
-- **Telefon nie jest w danych strony** (`phones: []`, `hasPhoneNumber: true`) — „pokaż numer” to osobne zapytanie (E3.1, SCAN-06).
+- **Telefon nie jest w danych strony** (`phones: []`, `hasPhoneNumber: true`) — „pokaż numer” to osobne zapytanie (SCAN-06), patrz niżej.
+
+## Telefon — „Pokaż numer” (2026-12-16, E3.1)
+
+- GraphQL `POST https://www.otodom.pl/api/query`, `operationName: AdContactPhoneNumbers`, zmienne `{"id": "<ad.id>", "shouldIncludeOwnerAccountPhone": true}` (lub `contactIds`).
+- Wymaga nagłówka **`x-captcha-token`** (reCAPTCHA Enterprise, wykonywane przez skrypt strony po kliknięciu). Z bezgłowej przeglądarki: `{"errors":[{"message":"request was rejected by the captcha"}]}`, `phoneNumber: ""`.
+- Wniosek ([decyzja 0010](../decisions/0010-telefony-bez-obchodzenia-zabezpieczen.md)): **bez automatycznego pobierania**; telefon z opisu ogłoszenia lub ręcznie.
+- Przycisk bywa zasłonięty dymkiem „Podoba Ci się ta nieruchomość?” (zwykłe kliknięcie Playwright kończy się przekroczeniem czasu).
 - Pełna strona ogłoszenia ≈ 0,5 MB; snapshot `ad` (JSON) zapisywany do `paths.snapshot_dir`.
 
 ## Najem (zweryfikowane 2026-12-14, E1.3)
@@ -61,7 +68,6 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 
 ## Do ustalenia
 
-- Endpoint „pokaż numer” (E3.1).
 - Wygląd strony wyzwania/CAPTCHA Otodom (jeszcze nie wystąpiła).
 - Ogłoszenie prywatne (pola `owner`/`contactDetails` przy `advertiserType: private`).
 - Czy pozycje z ID `9000…` w wynikach najmu to zawsze kopie (deduplikacja ofert najmu).

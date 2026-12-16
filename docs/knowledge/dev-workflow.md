@@ -23,6 +23,18 @@ Jedna osoba + Claude Code. Lekkie spec-driven development, bez ciężkich framew
    - wpis w `docs/log.md`, stan etapu w `docs/index.md`.
 7. **Scalenie** do `main`.
 
+## Praca równoległa (od E2/E3.1, 2026-12-16)
+
+Dwa kroki mogą iść równolegle — każdy prowadzi osobny agent Claude Code:
+- **Osobny worktree i gałąź** (`.claude/worktrees/…`, w `.gitignore`); agent nie scala do `main` — scalenie po przeglądzie.
+- **Osobna baza i dane**: kopia `data/realestate.db` (sqlite3 backup API) i własny `config.yaml` w worktree; migracje gałęzi nigdy na wspólnej bazie.
+- **Migracje**: obie gałęzie od tego samego `down_revision`; scalana jako druga przenumerowuje swoją (plik, `revision`, `down_revision`) i jest sprawdzana na kopii prawdziwej bazy.
+- **Pliki wspólne zmieniane w osobnych blokach**: nowe routery (`web/api_*.py`, `web/pages_*.py`) dołączane w `web/app.py`, sekcje szczegółów jako include (`templates/_*.html`), osobne klasy w `config.py`, dopisywane (nie przestawiane) kolumny i filtry listy.
+- **Własność modułów** zapisana w planach kroków; zmiana cudzego modułu — notatka w planie i uzgodnienie przy scaleniu.
+- **Dokumentacja wspólna** (`index.md`, `log.md`, `architecture.md`, `tech-stack.md`, CLAUDE.md) — aktualizowana przy zamknięciu kroku; scalający drugi łączy wpisy.
+
+Doświadczenie E2 + E3.1: konflikty tylko w dokumentacji, `web/app.py` (dołączenie routerów) i jednej linii `list.html`; migracja E3.1 przenumerowana na `0012`.
+
 ## Zasady wiki (LLM wiki / OKF)
 
 - Każdy plik ma nagłówek YAML z polem `type` (`spec`, `plan`, `decision`, `concept`, `source`, `log`, `index`).

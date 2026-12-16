@@ -81,6 +81,11 @@ def create_app(cfg: AppConfig, session_factory: sessionmaker | None = None) -> F
 
     app.include_router(api_rcn_router)
     app.include_router(pages_rcn_router)
+    from .api_merge import router as api_merge_router  # E3.1: scalanie, telefony
+    from .pages_merge import router as pages_merge_router
+
+    app.include_router(api_merge_router)
+    app.include_router(pages_merge_router)
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:

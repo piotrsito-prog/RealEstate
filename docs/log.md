@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — scalenie E2 i E3.1 do main
+- E2 scalone pierwsze; E3.1 drugie — migracja `0011_merge_phones` przenumerowana na `0012_merge_phones` (`down_revision = 0011`), obie sprawdzone na kopii prawdziwej bazy (klucze obce i integralność OK).
+- Konflikty: `web/app.py` (routery obu kroków), `list.html` (flaga okazji ze źródłem + kolor kandydata), dokumentacja (`CLAUDE.md`, `index.md`, `architecture.md`, `web-api.md`, `log.md`).
+- `dev-workflow.md`: sekcja „Praca równoległa”; `.gitignore`: `.claude/worktrees/`, `criteria/.last.yaml`.
+
 ## 2026-12-16 — E2 Rejestr Cen Nieruchomości (done)
 - Zrealizowano plan [E2](plans/E2.md) na gałęzi `e2-rcn` (równolegle z E3.1, osobny worktree i kopia bazy).
 - Decyzje użytkownika: kroki promienia 500 → 1000 → 2000 m; RCN jako osobny wskaźnik okazji (CALC-07: dwa wskaźniki, okazja = którykolwiek); sekcja transakcji RCN jak oferty najmu + mapa próby (nowe RCN-05); lokalizacja transakcji = budynek (punkt RCN, zapasowo Nominatim po `LOK_ADRES`); Warszawa + 9 powiatów ościennych w `rcn.teryt`; import z pliku tylko GeoPackage.
@@ -15,6 +20,13 @@ Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmia
 - Migracja `0011_rcn_sample` (`down_revision = 0010`), sprawdzona na kopii prawdziwej bazy (dotychczasowe okazje → `is_opportunity_offers`).
 - Nowa zależność: pyproj 3.8.0. Wiki: `architecture.md`, `tech-stack.md`, `rcn.md`.
 - Pierwsza pełna synchronizacja (kopia bazy): 66 244 transakcje z 10 powiatów w 9 min 19 s (82 zapytania WFS); wykryto i poprawiono niepełne strony w środku stronicowania (koniec wg `RESULTTYPE=hits`). 433 testy (3 znane niestabilne `test_analyze_*`).
+
+## 2026-12-16 — E3.1 OLX, telefony, kandydaci do scalenia (done)
+- Rozpoznanie OLX ([źródło](sources/olx-phones-2026-12-16.md)): dane w `__PRERENDERED_STATE__`, wyniki z pełnymi danymi ogłoszenia, kopie Otodom (`externalUrl`), bezgłowa przeglądarka blokowana (403 CloudFront).
+- Telefony: „pokaż numer” Otodom wymaga reCAPTCHA, OLX — widocznej przeglądarki → [decyzja 0010](decisions/0010-telefony-bez-obchodzenia-zabezpieczen.md): numer z opisu i ręcznie; `fetch_phone` w interfejsie wtyczki.
+- Wtyczka OLX (sprzedaż i najem), kopie Otodom dołączane do nieruchomości oryginału / pomijane (SCAN-10); kandydaci do scalenia, scal / rozdziel / „to nie duplikat”, flaga na liście, telefony edytowalne (DATA-07, WEB-06, WEB-01, WEB-04, API-01). Migracja 0011.
+- Na kopii bazy ([źródło](sources/e31-check-2026-12-16.md)): 56 kopii Otodom dołączonych, 45 par kandydatów; wykryty i poprawiony 15-sekundowy przestój logu przebiegu przy zajętej bazie (JOB-01) i błędy wyłuskiwania ulic.
+- Strony wiedzy: olx.md, otodom.md (telefon), architecture.md, tech-stack.md; spec SCAN-01/06/10, DATA-07, WEB-01/04/06, API-01, config.md.
 
 ## 2026-12-16 — zmiana planu etapów (decyzja użytkownika)
 - E2 = tylko RCN. Raport e-mail (REP-01…03) i prywatność (GEN-03) → nowy E4.
