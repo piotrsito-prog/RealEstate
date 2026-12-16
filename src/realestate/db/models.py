@@ -19,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -134,6 +135,9 @@ class Property(Base):
     share_pct: Mapped[float | None] = mapped_column(Float)
     # licytacja (komornicza, syndyk, przetarg) — DATA-11; NULL = zwykła sprzedaż
     auction: Mapped[bool | None] = mapped_column(Boolean)
+    # LLM-07: oferent (biuro/osoba) i agent z treści ogłoszenia — gdy portal ich nie podaje
+    advertiser_name: Mapped[str | None] = mapped_column(String(200))
+    agent_name: Mapped[str | None] = mapped_column(String(200))
     broker: Mapped[bool | None] = mapped_column(Boolean)
     broker_fee_pct: Mapped[float | None] = mapped_column(Float)
     monthly_admin_fee: Mapped[float | None] = mapped_column(Float)
@@ -253,6 +257,7 @@ class MergeCandidate(Base):
     score: Mapped[float] = mapped_column(Float)
     reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
     group_color: Mapped[str | None] = mapped_column(String(20))
+    auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # DATA-12
     state: Mapped[MergeState] = mapped_column(
         _enum(MergeState, "merge_state"), default=MergeState.OPEN
     )

@@ -30,6 +30,9 @@ Zasady:
 - utilities: krótki opis opłat za media, jeśli opisane.
 - street, building_no, district: adres możliwie dokładnie; ulica bez „ul.”, numer bez numeru lokalu.
 - floor, rooms, market: tylko gdy brak w znanych danych albo ogłoszenie podaje je inaczej.
+- advertiser_name: nazwa biura nieruchomości (z nazwy firmy, stopki lub podpisu) albo osoby
+  ogłaszającej; agent_name: imię i nazwisko osoby kontaktowej (agenta). Tylko gdy wprost
+  w treści — nie zgaduj, nie wpisuj numeru telefonu ani adresu e-mail.
 - confidence: pewność 0–1 dla renovation, furnished, broker, building_no.
 """
 

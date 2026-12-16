@@ -226,6 +226,10 @@ Zasady wprowadzone w E3.1:
 Zasady wprowadzone w E1.14 (CALC-10, WEB-18):
 - **Nadpisanie wyniku obliczenia**: `renovation_cost`/`furnishing_cost` to pola tylko w `property_override` (bez migracji); `calc.compute` używa kwoty zamiast stawek. Wartość „bieżąca” w formularzu pochodzi z `analysis` (`edit.computed_cost`), a niezmieniona kwota nie tworzy nadpisania.
 
+Zasady wprowadzone w E1.10 (DATA-12, LLM-07):
+- **Scalanie automatyczne** (`merge.auto_merge`) używa tej samej funkcji `merge()` co ręczne (para `merge_candidate` ze stanem `merged`, `auto = true`) — rozdzielenie i blokada ponownego scalenia działają tak samo. Porównanie w oknie po cenie (równa cena), grupy łączone do najstarszej.
+- Oferent/agent z LLM w kolumnach `property` (tylko gdy portal nie podaje) — kontakt do porównań to suma nazw z ogłoszeń i z LLM.
+
 Zasady wprowadzone w E1.11 (GEO-03, WEB-16):
 - **Lokalizacja z mapy** = nadpisania `lat`+`lon` (`services/location.py`), przeliczenie jednej nieruchomości; kolumny geokodowania zostają, więc przywrócenie nie wymaga sieci. Znacznik przeciągalny tylko w trybie edycji; zapis zwykłym formularzem (działa bez JS), API zwraca nowe dane mapy.
 

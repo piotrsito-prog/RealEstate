@@ -69,6 +69,7 @@ class AnalyzeResult:
     errors: list[str] = field(default_factory=list)
     analyzed_ids: set[int] = field(default_factory=set)
     queued: int = 0  # pozostało w kolejce LLM (LLM-06)
+    auto_merged: int = 0  # DATA-12: scalone automatycznie po analizie (oferent/agent z LLM)
 
     @property
     def ok(self) -> bool:
@@ -189,6 +190,11 @@ def known_fields(prop: Property, lst: Listing) -> dict[str, Any]:
     }
 
 
+def _name(v: str | None) -> str | None:
+    v = " ".join((v or "").split())
+    return v[:200] or None
+
+
 def apply_facts(prop: Property, lst: Listing, f: ListingFacts) -> None:
     """Wynik LLM → kolumny nieruchomości (reguły: plan E1.4, Ustalenie 5)."""
     if f.renovation:  # null — zostaje stan z portalu (jeśli był)
@@ -216,6 +222,11 @@ def apply_facts(prop: Property, lst: Listing, f: ListingFacts) -> None:
         prop.rooms = f.rooms
     if prop.market is None and f.market:
         prop.market = Market(f.market)
+    # LLM-07: oferent i agent — portal ma pierwszeństwo, LLM uzupełnia braki
+    prop.advertiser_name = (
+        None if any(x.agency_name for x in prop.listings) else _name(f.advertiser_name)
+    )
+    prop.agent_name = None if any(x.agent_name for x in prop.listings) else _name(f.agent_name)
     if prop.district is None:
         prop.district = f.district
     if f.building_no:
@@ -411,5 +422,11 @@ def analyze(
         if not has_location(p)
     )  # fmt: skip
     session.commit()
+    if res.analyzed and cfg.merge.enabled and cfg.merge.auto:
+        from .merge import auto_merge
+
+        am = auto_merge(session, cfg, now)  # DATA-12: LLM-07 mógł dać wspólnego oferenta
+        res.auto_merged = am.merged
+        res.errors += [f"scalanie automatyczne {e}" for e in am.errors]
     log.info("analiza zakończona: %s", res)
     return res

@@ -81,6 +81,7 @@ class ScanResult:
     phones_from_description: int = 0
     phones_fetched: int = 0
     merge_candidates: int = 0  # otwarte po skanie
+    auto_merged: int = 0  # DATA-12: scalone automatycznie
 
     @property
     def ok(self) -> bool:
@@ -385,9 +386,14 @@ def scan(
         res.geocode_requests = geocoder.requests
     session.commit()
     if cfg.merge.enabled and sale_portals:
-        from realestate.services.merge import find_candidates
+        from realestate.services.merge import auto_merge, find_candidates
 
         res.merge_candidates = find_candidates(session, cfg, now).open
+        am = auto_merge(session, cfg, now)  # DATA-12
+        res.auto_merged = am.merged
+        res.errors += [f"scalanie automatyczne {e}" for e in am.errors]
+        if am.merged:
+            res.merge_candidates = find_candidates(session, cfg, now).open
     log.info("skan zakończony: %s", res)
     return res
 

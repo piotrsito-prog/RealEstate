@@ -52,7 +52,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.8 | Mapa OSM, oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski (WEB-12, WEB-13, CALC-09, DATA-09) | **done** — [plan](plans/E1.8.md) |
 | E1.8.1 | Filtr rynku (pierwotny / wtórny) na liście (WEB-02) | **done** |
 | E1.9 | Mapy okolicy (Overpass) i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi (WEB-14, WEB-15, DATA-10, DATA-11) | **done** — [plan](plans/E1.9.md) |
-| E1.10 | Automatyczne scalanie pewnych duplikatów, oferent/agent z LLM (DATA-12, LLM-07) — kolejność 4 | planned — [plan](plans/E1.10.md) |
+| E1.10 | Automatyczne scalanie pewnych duplikatów, oferent/agent z LLM (DATA-12, LLM-07) | **done** — [plan](plans/E1.10.md) |
 | E1.11 | Lokalizacja poprawiana na mapie (GEO-03, WEB-16) | **done** — [plan](plans/E1.11.md) |
 | E1.12 | Potencjał podziału z rzutu mieszkania (LLM-08, CALC-11) — kolejność 5 | planned — [plan](plans/E1.12.md) |
 | E1.13 | Przychód z najmu po podziale, próba i ROI podziału (RENT-06, CALC-12, WEB-17) — kolejność 6 | planned — [plan](plans/E1.13.md) |

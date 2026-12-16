@@ -3,7 +3,9 @@
 Wyszukiwanie: pary aktywnych, niescalonych nieruchomości z ceną i metrażem; para musi mieć wspólny
 kontakt (telefon lub biuro/agent — `merge.require_contact`) i zgodne: metraż (±m²), cenę (±%),
 pokoje i piętro (gdy znane po obu stronach), położenie (≤ `max_distance_m`, gdy obie mają
-współrzędne; inaczej ta sama dzielnica). Scalenie zawsze ręcznie (decyzja 0006).
+współrzędne; inaczej ta sama dzielnica). Scalenie ręczne (decyzja 0006) albo — dla pewnych
+duplikatów — automatyczne (DATA-12, decyzja 0012): pełna zgodność ceny, dzielnicy, metrażu,
+ceny/m², pokoi i piętra (gdy znane) oraz wspólny oferent/agent (portal lub LLM-07).
 
 Scalenie przenosi ogłoszenia źródłowej do docelowej (`listing.origin_property_id` pamięta
 pochodzenie), źródłowa dostaje `merged_into_id` i znika z listy; dane, nadpisania i najem
@@ -217,6 +219,171 @@ def open_colors(session: Session) -> dict[int, str]:
     return out
 
 
+# --- scalanie automatyczne (DATA-12) ---------------------------------------------------------
+
+
+@dataclass
+class AutoMergeResult:
+    merged: int = 0
+    pairs: list[tuple[int, int]] = field(default_factory=list)  # (źródłowa, docelowa)
+    errors: list[str] = field(default_factory=list)
+
+
+@dataclass
+class _Exact:
+    id: int
+    first_seen_at: datetime
+    price: float
+    area: float
+    district: str
+    rooms: int | None
+    floor: int | None
+    contacts: set[str]
+
+
+def _norm(name: str | None) -> str | None:
+    v = " ".join(fold(name).split()) if name and name.strip() else ""
+    return v or None
+
+
+def _exact(p: Property) -> _Exact | None:
+    area, price = effective_value(p, "area_m2"), effective_value(p, "price")
+    district = effective_value(p, "district")
+    if not area or not price or not district:
+        return None
+    names = [p.advertiser_name, p.agent_name]
+    for lst in p.listings:
+        names += [lst.agency_name, lst.agent_name]
+    contacts = {n for n in map(_norm, names) if n}
+    if not contacts:
+        return None
+    return _Exact(
+        id=p.id, first_seen_at=p.first_seen_at, price=float(price), area=float(area),
+        district=fold(district).strip(), rooms=effective_value(p, "rooms"),
+        floor=effective_value(p, "floor"), contacts=contacts,
+    )  # fmt: skip
+
+
+def exact_match(a: _Exact, b: _Exact, cfg: AppConfig) -> list[str] | None:
+    """DATA-12: powody, gdy para jest pewnym duplikatem; inaczej None."""
+    if a.price != b.price or a.district != b.district:
+        return None
+    if abs(a.area - b.area) > cfg.merge.auto_area_tolerance_m2 + 1e-9:
+        return None
+    if round(a.price / a.area) != round(b.price / b.area):
+        return None
+    reasons = [f"cena {a.price:,.0f} zł".replace(",", " "), f"metraż {a.area:g} m²",
+               f"dzielnica {a.district}"]  # fmt: skip
+    for name, x, y in (("pokoje", a.rooms, b.rooms), ("piętro", a.floor, b.floor)):
+        if x is not None and y is not None:
+            if x != y:
+                return None
+            reasons.append(f"{name} {x}")
+    common = a.contacts & b.contacts
+    if not common:
+        return None
+    return [*reasons, f"oferent/agent: {sorted(common)[0]}"]
+
+
+def auto_merge(session: Session, cfg: AppConfig, now: datetime | None = None) -> AutoMergeResult:
+    """DATA-12: scal automatycznie pewne duplikaty (młodsza → najstarsza w grupie).
+
+    Pary odrzucone („to nie duplikat”, rozdzielone) nie są scalane ponownie."""
+    now = now or utcnow()
+    res = AutoMergeResult()
+    if not (cfg.merge.enabled and cfg.merge.auto):
+        return res
+    facts = sorted(
+        (f for p in session.scalars(_candidates_query()) if (f := _exact(p)) is not None),
+        key=lambda f: (f.price, f.area),
+    )
+    blocked = {
+        (c.property_a_id, c.property_b_id)
+        for c in session.scalars(
+            select(MergeCandidate).where(MergeCandidate.state != MergeState.OPEN)
+        )
+    }
+    # pary z tą samą ceną (sortowanie po cenie — okno bez porównywania wszystkich par)
+    hits: dict[tuple[int, int], list[str]] = {}
+    for i, a in enumerate(facts):
+        for b in facts[i + 1 :]:
+            if b.price != a.price:
+                break
+            key = (min(a.id, b.id), max(a.id, b.id))
+            if key in blocked:
+                continue
+            reasons = exact_match(a, b, cfg)
+            if reasons is not None:
+                hits[key] = reasons
+    if not hits:
+        return res
+    by_id = {f.id: f for f in facts}
+    parent: dict[int, int] = {}
+
+    def root(x: int) -> int:
+        while parent.setdefault(x, x) != x:
+            x = parent[x]
+        return x
+
+    for a_id, b_id in hits:
+        ra, rb = root(a_id), root(b_id)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+    groups: dict[int, list[_Exact]] = {}
+    for x in list(parent):
+        groups.setdefault(root(x), []).append(by_id[x])
+    for members in groups.values():
+        members.sort(key=lambda f: (f.first_seen_at, f.id))
+        target = members[0]
+        for m in members[1:]:
+            key = (min(target.id, m.id), max(target.id, m.id))
+            if key in blocked:
+                continue  # odrzucona para z najstarszą — zostaje osobno
+            reasons = hits.get(key) or exact_match(target, m, cfg)
+            if reasons is None:
+                # łańcuch: m pasuje do innego członka grupy — ten sam zestaw danych kluczowych
+                reasons = next(
+                    (hits[k] for k in hits if m.id in k and set(k) <= {f.id for f in members}),
+                    None,
+                )
+            if reasons is None:
+                continue
+            try:
+                _auto_merge_pair(session, cfg, target.id, m.id, reasons, now)
+            except (MergeError, LookupError) as e:
+                session.rollback()
+                res.errors.append(f"{m.id} -> {target.id}: {e}")
+                continue
+            res.merged += 1
+            res.pairs.append((m.id, target.id))
+            log.info("scalono automatycznie %s do %s: %s", m.id, target.id, "; ".join(reasons))
+    if res.merged:
+        assign_colors(list(session.scalars(
+            select(MergeCandidate).where(MergeCandidate.state == MergeState.OPEN)
+        )))  # fmt: skip
+        session.commit()
+    log.info("scalanie automatyczne: %s", res)
+    return res
+
+
+def _auto_merge_pair(session: Session, cfg: AppConfig, target_id: int, source_id: int,
+                     reasons: list[str], now: datetime) -> None:  # fmt: skip
+    a, b = min(target_id, source_id), max(target_id, source_id)
+    c = session.scalar(
+        select(MergeCandidate).where(
+            MergeCandidate.property_a_id == a, MergeCandidate.property_b_id == b
+        )
+    )
+    if c is None:
+        c = MergeCandidate(property_a_id=a, property_b_id=b, score=10, reasons=[],
+                           state=MergeState.OPEN, created_at=now)  # fmt: skip
+        session.add(c)
+        session.flush()
+    c.reasons = ["scalono automatycznie", *reasons]
+    c.auto = True
+    merge(session, cfg, c.id, target_id, now)
+
+
 # --- szczegóły ------------------------------------------------------------------------------
 
 
@@ -258,7 +425,9 @@ def candidate_dict(c: MergeCandidate, this_id: int | None, session: Session) -> 
         "reasons": list(c.reasons or []),
         "group_color": c.group_color,
         "state": c.state.value,
+        "auto": bool(c.auto),
         "created_at": c.created_at.isoformat() if c.created_at else None,
+        "updated_at": c.updated_at.isoformat() if c.updated_at else None,
     }
 
 

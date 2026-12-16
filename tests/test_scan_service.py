@@ -212,6 +212,7 @@ def test_price_change_writes_history(session, make_cfg):
 
 
 def test_deactivation_after_inactive_days(session, cfg):
+    cfg.merge.auto = False  # identyczne oferty testowe — bez scalania automatycznego (DATA-12)
     f = FakeFetcher({"mokotow": [item(1), item(2)]})
     scan(session, cfg, f, now=NOW)
     f.results["mokotow"] = [item(1)]

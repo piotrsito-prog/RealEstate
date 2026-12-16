@@ -29,6 +29,7 @@ Jedno wywołanie na nieruchomość, odpowiedź jako JSON zgodny ze schematem:
 | `key_money` | odstępne, jeśli wyszczególnione |
 | `utilities` | opis/kwota opłat za media, jeśli opisane |
 | `floor`, `rooms`, `market` | gdy brak w danych strony |
+| `advertiser_name`, `agent_name` | oferent i osoba kontaktowa z treści (LLM-07) |
 | `confidence` | 0–1 dla pól kluczowych |
 
 Odpowiedź niezgodna ze schematem → jedno ponowienie, potem `llm_result.valid = false` i nieruchomość oznaczona do ręcznego uzupełnienia.
@@ -75,7 +76,8 @@ Nieruchomość bez współrzędnych nie jest dopasowywana do najmu ani RCN; ma f
 
 ### LLM-07 — Oferent i agent z treści ogłoszenia
 Analiza LLM zwraca też `advertiser_name` (biuro lub osoba ogłaszająca) i `agent_name` (osoba kontaktowa) z treści i podpisu ogłoszenia. Zapis w nieruchomości; dane z portalu (`listing.agency_name`, `agent_name`) mają pierwszeństwo, LLM uzupełnia braki. Używane przez DATA-12.
-- Etap: E1.10 · Status: planned
+- Kolumny `property.advertiser_name`, `property.agent_name` (migracja 0013); zapisywane tylko, gdy żadne ogłoszenie nieruchomości nie ma odpowiednio `agency_name` / `agent_name`. Model nie wpisuje telefonu ani e-maila.
+- Etap: E1.10 · Status: done (2026-12-16)
 
 ### LLM-08 — Analiza rzutu mieszkania (potencjał podziału)
 Dla mieszkań o metrażu `split.area_min_m2`–`split.area_max_m2` (domyślnie 45–80 m²) z rzutem w ogłoszeniu (Otodom: `floorPlans` / `images[].isFloorPlan`) obrazek rzutu jest pobierany (decyzja 0005) i oceniany przez model z widzeniem (`claude -p` z odczytem tylko pliku rzutu, model `llm.floorplan_model`). Wynik: położenie wejścia, łazienki i WC, czy łazienka/WC jest naprzeciw wejścia mniej więcej centralnie, potencjał podziału (tak/nie/niepewne), uzasadnienie, pewność. Uruchamianie: analiza zbiorcza ze strony zadań — checkbox „analizuj rzut”, domyślnie zaznaczony; CLI `analyze --floorplan/--no-floorplan` i `analyze-floorplan [--property ID] [--force]`; analiza z ekranu oferty — checkbox, domyślnie niezaznaczony.

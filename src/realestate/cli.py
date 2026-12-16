@@ -368,7 +368,7 @@ def _scan_step(session, cfg: AppConfig, profile: str | None):
         )
     typer.echo(
         f"Telefony — z opisu: {res.phones_from_description}, z portalu: {res.phones_fetched}; "
-        f"kandydaci do scalenia: {res.merge_candidates}"
+        f"kandydaci do scalenia: {res.merge_candidates}, scalone automatycznie: {res.auto_merged}"
     )
     for s in res.skipped_profiles:
         typer.echo(f"Pominięto: {s}")
@@ -454,6 +454,8 @@ def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force
         f"Zlokalizowane: {res.geocoded} (zapytania Nominatim: {res.geocode_requests}, "
         f"bez lokalizacji: {res.no_location})"
     )
+    if res.auto_merged:
+        typer.echo(f"Scalone automatycznie: {res.auto_merged}")
     for sw in res.provider_switches:
         typer.echo(f"Przełączono dostawcę LLM: {sw}")
     _print_errors(res.errors)
@@ -539,6 +541,30 @@ def merge_find() -> None:
         f"Kandydaci do scalenia: {r.open} (nowi: {r.added}, usunięci: {r.removed}, "
         f"grupy: {r.groups})"
     )
+
+
+@merge_app.command("auto")
+def merge_auto() -> None:
+    """Scal automatycznie pewne duplikaty (DATA-12) bez skanu; rozdzielenie — na stronie."""
+    cfg = _load()
+    from realestate.services.merge import auto_merge
+
+    engine = None
+    try:
+        engine, factory = _session(cfg)
+        with factory() as session:
+            r = auto_merge(session, cfg)
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    typer.echo(f"Scalone automatycznie: {r.merged}")
+    for src, dst in r.pairs:
+        typer.echo(f"  #{src} -> #{dst}")
+    _print_errors(r.errors)
+    if not (cfg.merge.enabled and cfg.merge.auto):
+        typer.echo("Scalanie automatyczne wyłączone (merge.enabled / merge.auto).")
 
 
 @app.command("browser-login")
