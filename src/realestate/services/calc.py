@@ -161,21 +161,42 @@ def discount_pct(price_m2: float | None, median_m2: float | None) -> float | Non
     return (1 - price_m2 / median_m2) * 100
 
 
+@dataclass(frozen=True)
+class Opportunity:
+    """CALC-07: dwa niezależne wskaźniki okazji — rabat vs oferty i rabat vs RCN."""
+
+    offers: bool = False
+    rcn: bool = False
+
+    @property
+    def any(self) -> bool:
+        return self.offers or self.rcn
+
+    @property
+    def source(self) -> str | None:
+        """`offers`, `rcn`, `offers+rcn` albo None (bez okazji)."""
+        parts = [name for name, on in (("offers", self.offers), ("rcn", self.rcn)) if on]
+        return "+".join(parts) or None
+
+
 def opportunity(
     discount_vs_offers_pct: float | None,
     discount_vs_rcn_pct: float | None,
     rcn_sample_size: int | None,
     cfg: AppConfig,
-) -> tuple[bool, str | None]:
-    """CALC-07: rabat RCN, gdy próba RCN ≥ rcn.min_samples, inaczej rabat vs oferty."""
-    if (
+    *,
+    share: float = 1.0,
+) -> Opportunity:
+    """CALC-07: okazja z ofert i/lub z RCN (RCN tylko przy próbie ≥ rcn.min_samples).
+
+    Udział (DATA-10) nigdy nie jest okazją."""
+    if share < 1:
+        return Opportunity()
+    threshold = cfg.opportunity.discount_threshold_pct
+    offers = discount_vs_offers_pct is not None and discount_vs_offers_pct >= threshold
+    rcn = (
         discount_vs_rcn_pct is not None
-        and rcn_sample_size is not None
-        and rcn_sample_size >= cfg.rcn.min_samples
-    ):
-        disc, source = discount_vs_rcn_pct, "rcn"
-    elif discount_vs_offers_pct is not None:
-        disc, source = discount_vs_offers_pct, "offers"
-    else:
-        return False, None
-    return disc >= cfg.opportunity.discount_threshold_pct, source
+        and (rcn_sample_size or 0) >= cfg.rcn.min_samples
+        and discount_vs_rcn_pct >= threshold
+    )
+    return Opportunity(offers=offers, rcn=rcn)

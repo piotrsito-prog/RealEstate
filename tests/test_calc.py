@@ -125,10 +125,12 @@ def test_discount_pct():
 
 
 def test_opportunity_branches(cfg):
-    # RCN z wystarczającą próbą wygrywa
-    assert opportunity(2.0, 12.0, 5, cfg) == (True, "rcn")
-    assert opportunity(15.0, 5.0, 5, cfg) == (False, "rcn")
-    # mała próba RCN → oferty
-    assert opportunity(10.0, 30.0, 4, cfg) == (True, "offers")
-    assert opportunity(9.99, None, None, cfg) == (False, "offers")
-    assert opportunity(None, None, None, cfg) == (False, None)
+    """CALC-07: dwa niezależne wskaźniki (próg 10 %, RCN od 5 transakcji)."""
+    o = opportunity(12.0, None, None, cfg)
+    assert (o.offers, o.rcn, o.any, o.source) == (True, False, True, "offers")
+    o = opportunity(2.0, 12.0, 5, cfg)
+    assert (o.offers, o.rcn, o.source) == (False, True, "rcn")
+    assert opportunity(15.0, 11.0, 5, cfg).source == "offers+rcn"
+    assert opportunity(9.99, 30.0, 4, cfg).source is None  # za mała próba RCN
+    assert not opportunity(None, None, None, cfg).any
+    assert not opportunity(50.0, 50.0, 50, cfg, share=0.5).any  # udział — nigdy

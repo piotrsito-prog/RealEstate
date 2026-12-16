@@ -1,4 +1,6 @@
-"""rcn sample — próba RCN, nowe pola transakcji i dwa wskaźniki okazji (E2)
+"""rcn sample
+
+Próba RCN (property_rcn), nowe pola transakcji RCN, dwa wskaźniki okazji (E2).
 
 Revision ID: 0011
 Revises: 0010

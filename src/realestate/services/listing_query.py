@@ -49,13 +49,16 @@ SortKey = Literal[
     "id", "address", "district", "area_m2", "rooms", "price", "price_m2", "renovation_cost",
     "broker_cost", "pcc_cost", "final_price_m2", "total_investment", "annual_rent_net",
     "roi_pct", "cash_on_cash_pct", "discount_pct", "first_seen_at", "status",
+    "discount_rcn_pct",
 ]  # fmt: skip
 SORT_KEYS: tuple[str, ...] = SortKey.__args__  # type: ignore[attr-defined]
 
 DEFAULT_STATUSES = [PropertyStatus.NEW, PropertyStatus.WATCHED, PropertyStatus.CONTACT]
 
 
-LIST_FIELDS = ("districts", "markets", "heating", "statuses", "flags")  # pola wielokrotnego wyboru
+# pola wielokrotnego wyboru
+LIST_FIELDS = ("districts", "markets", "heating", "statuses", "flags", "opportunity_sources")
+OpportunitySource = Literal["offers", "rcn"]  # CALC-07: źródło okazji
 
 
 class Criteria(BaseModel):
@@ -81,6 +84,10 @@ class Criteria(BaseModel):
     roi_max: float | None = None
     discount_min: float | None = None
     discount_max: float | None = None
+    discount_rcn_min: float | None = None  # rabat vs RCN (CALC-07, RCN-03)
+    discount_rcn_max: float | None = None
+    # okazja z wybranego źródła (którekolwiek z listy)
+    opportunity_sources: list[OpportunitySource] = Field(default_factory=list)
     statuses: list[PropertyStatus] = Field(default_factory=lambda: list(DEFAULT_STATUSES))
     flags: list[Flag] = Field(default_factory=list)
     first_seen_from: date | None = None
@@ -140,8 +147,11 @@ class PropertyRow:
     monthly_rent: float | None = None
     roi_pct: float | None = None
     cash_on_cash_pct: float | None = None
-    discount_pct: float | None = None
+    discount_pct: float | None = None  # rabat vs oferty (CALC-06)
     discount_source: str | None = None
+    discount_rcn_pct: float | None = None  # rabat vs RCN (RCN-03)
+    rcn_sample_size: int | None = None
+    opportunity_sources: list[str] = field(default_factory=list)  # offers / rcn (CALC-07)
     rent_sample_size: int | None = None
     status: str = "new"
     notes: str | None = None
@@ -246,10 +256,15 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         row.roi_pct = a.roi_pct
         row.cash_on_cash_pct = a.cash_on_cash_pct
         row.rent_sample_size = a.rent_sample_size
-        if a.opportunity_source == "rcn":
-            row.discount_pct, row.discount_source = a.discount_vs_rcn_pct, "rcn"
-        elif a.discount_vs_offers_pct is not None:
+        if a.discount_vs_offers_pct is not None:
             row.discount_pct, row.discount_source = a.discount_vs_offers_pct, "offers"
+        row.discount_rcn_pct = a.discount_vs_rcn_pct
+        row.rcn_sample_size = a.rcn_sample_size
+        row.opportunity_sources = [
+            src
+            for src, on in (("offers", a.is_opportunity_offers), ("rcn", a.is_opportunity_rcn))
+            if on
+        ]
     flags = []
     if prop.first_seen_at and prop.first_seen_at >= now - timedelta(days=cfg.ui.new_badge_days):
         flags.append("new")  # DATA-06
@@ -347,6 +362,7 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
         (r.rooms, c.rooms_min, c.rooms_max),
         (r.roi_pct, c.roi_min, c.roi_max),
         (r.discount_pct, c.discount_min, c.discount_max),
+        (r.discount_rcn_pct, c.discount_rcn_min, c.discount_rcn_max),
     ]
     for v, lo, hi in checks:
         if lo is None and hi is None:
@@ -356,6 +372,8 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
     if c.statuses and r.status not in {s.value for s in c.statuses}:
         return False
     if any(f not in r.flags for f in c.flags):
+        return False
+    if c.opportunity_sources and not set(c.opportunity_sources) & set(r.opportunity_sources):
         return False
     seen = r.first_seen_at.date() if r.first_seen_at else None
     if c.first_seen_from and (seen is None or seen < c.first_seen_from):

@@ -98,3 +98,6 @@ button.btn-map:disabled { background:var(--surface2); color:var(--muted); border
 .small-link { font-size:12px; margin-left:.3em; }
 table.kv.edit td.current { min-width:9em; }
 .leaflet-tooltip.price-tip { padding:0 3px; font-size:11px; font-weight:600; color:#1f2328; }
+/* E2: mapa transakcji RCN (RCN-05) — lista transakcji budynku w dymku */
+.rcn-popup ul { margin:.3em 0; padding-left:1.1em; max-height:16em; overflow-y:auto; }
+.rcn-popup li { margin:.15em 0; font-size:12px; } .rcn-popup li button { font-size:11px; padding:0 .4em; }

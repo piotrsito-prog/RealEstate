@@ -39,8 +39,10 @@
     <tr><th>Przychód brutto</th><td>{{ a.annual_rent_gross|money }} zł/rok{{ f('annual_rent_gross') }}</td></tr>
     <tr><th>Przychód netto</th><td>{{ a.annual_rent_net|money }} zł/rok{{ f('annual_rent_net') }}</td></tr>
     <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}{{ f('roi_pct') }}</td></tr>
-    <tr><th>Rabat</th><td>{{ r.discount_pct|pct }}{% if r.discount_source %} vs {{ SOURCE_LABELS[r.discount_source] }}{% endif %}{{ f('discount_vs_offers_pct') if r.discount_source == 'offers' }}
-      · <a href="#comparables">próba {{ a.offers_sample_size or 0 }}</a>{% if a.is_opportunity %} — <strong>okazja</strong>{% endif %}</td></tr>
+    <tr><th>Rabat vs oferty</th><td>{{ r.discount_pct|pct }}{{ f('discount_vs_offers_pct') if r.discount_source == 'offers' }}
+      · <a href="#comparables">próba {{ a.offers_sample_size or 0 }}</a>{% if a.is_opportunity_offers %} — <strong>okazja</strong>{% endif %}</td></tr>
+    <tr><th>Rabat vs RCN</th><td>{{ a.discount_vs_rcn_pct|pct }}{{ f('discount_vs_rcn_pct') }}
+      · <a href="#rcn">transakcji {{ a.rcn_sample_size if a.rcn_sample_size is not none else '—' }}</a>{% if a.is_opportunity_rcn %} — <strong>okazja</strong>{% endif %}</td></tr>
   </table>
   <h3>Kredyt</h3>
   <table class="kv">
@@ -185,5 +187,6 @@
 <p class="muted">{{ d.llm.provider }} · {{ d.llm.model or '' }} · {{ d.llm.created_at|dt }} · {{ 'poprawny' if d.llm.valid else 'niepoprawny' }} · prób: {{ d.llm.attempts }}{% if d.llm.error %} · {{ d.llm.error }}{% endif %}</p>
 <pre class="raw">{{ d.llm.raw_json|tojson(indent=2) }}</pre>
 {% else %}<p class="muted">Brak.</p>{% endif %}
-<p class="muted">Porównanie z RCN — etap E2; kandydaci do scalenia — E3.1.</p>
+{% include "_rcn.html" %}
+<p class="muted">Kandydaci do scalenia — E3.1.</p>
 {% endblock %}

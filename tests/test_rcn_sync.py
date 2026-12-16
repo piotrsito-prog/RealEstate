@@ -270,3 +270,39 @@ def test_gpkg_errors(rcfg, tmp_path):
     bad.write_bytes(b"to nie sqlite" * 100)
     with pytest.raises(rcn.RcnError):
         list(read_records(bad))
+
+
+# --- CLI ------------------------------------------------------------------------------
+
+
+def test_cli_rcn_sync_file_records_job_and_recalcs(tmp_path):
+    """`rcn-sync --file`: przebieg w job_run, przeliczenie wszystkich (CALC-08)."""
+    from typer.testing import CliRunner
+
+    from realestate.cli import EXIT_CONFIG, app
+    from realestate.config import load_config
+    from realestate.db.models import JobKind, JobRun, JobState
+    from realestate.db.session import engine_for, session_factory
+
+    from .conftest import write_config
+
+    path = write_config(tmp_path, {"rcn.months": 600, "rcn.sync_months": 600})
+    gpkg = tmp_path / "rcn.gpkg"
+    build_gpkg(gpkg, [f for c in pages().values() for f in _raw_features(c)])
+    runner = CliRunner()
+    args = ["--config", str(path), "rcn-sync", "--file", str(gpkg), "--teryt", "1465",
+            "--no-geocode"]  # fmt: skip
+    r = runner.invoke(app, args)
+    assert r.exit_code == 0, r.output
+    assert "nowe 5" in r.output and "Przeliczone" in r.output
+    engine = engine_for(load_config(path))
+    with session_factory(engine)() as s:
+        run = s.scalars(select(JobRun)).one()
+        assert run.kind is JobKind.RCN_SYNC and run.state is JobState.SUCCEEDED
+        assert run.summary["rcn"]["added"] == 5 and "recalc" in run.summary
+        assert len(s.scalars(select(RcnTransaction)).all()) == 5
+    engine.dispose()
+    assert runner.invoke(app, ["--config", str(path), "rcn-sync", "--teryt", "14x"]).exit_code == (
+        EXIT_CONFIG)  # fmt: skip
+    missing = ["--config", str(path), "rcn-sync", "--file", str(tmp_path / "x.gpkg")]
+    assert runner.invoke(app, missing).exit_code == EXIT_CONFIG
