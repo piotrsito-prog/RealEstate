@@ -2,7 +2,7 @@
 type: spec
 title: Konfiguracja i wartości domyślne
 area: CFG
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Konfiguracja
@@ -52,11 +52,17 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `listing_inactive_after_days` | 7 | ogłoszenie sprzedaży niewidziane → nieaktywne |
 | `opportunity.discount_threshold_pct` | 10 | próg flagi „okazja” |
 | `opportunity.min_offer_samples` | 5 | min. ofert sprzedaży w dzielnicy (i rynku) do mediany ceny/m² (CALC-06) |
-| `rcn.radius_steps_m` | [500, 1000] | potem dzielnica |
-| `rcn.months` | 24 | okno transakcji |
-| `rcn.area_tolerance_pct` | 30 | |
-| `rcn.min_samples` | 5 | |
-| `rcn.teryt` | ["1465"] | powiaty (1465 = Warszawa) |
+| `rcn.teryt` | 1465 + 1405, 1408, 1412, 1414, 1417, 1418, 1421, 1432, 1434 | powiaty pobierane przez `rcn-sync` — Warszawa i ościenne (nazwy w `config.example.yaml`) |
+| `rcn.radius_steps_m` | [500, 1000, 2000] | kolejne promienie porównania (RCN-03), rosnące |
+| `rcn.months` | 24 | okno transakcji w porównaniu (data aktu) |
+| `rcn.sync_months` | 24 | okno aktów pobieranych przez `rcn-sync` (≥ `rcn.months`) |
+| `rcn.area_tolerance_pct` | 30 | metraż transakcji ± % |
+| `rcn.min_samples` | 5 | min. transakcji do rabatu vs RCN |
+| `rcn.transaction_types` | [wolnyRynek] | rodzaje transakcji (`TRAN_RODZAJ_TRANS`) w porównaniu |
+| `rcn.outlier_pct` | 1 | odstające ceny/m²: poza 1.–99. percentylem (powiat + rynek) |
+| `rcn.wfs_url` | `https://mapy.geoportal.gov.pl/wss/service/rcn` | usługa WFS RCN |
+| `rcn.page_size` | 1000 | rekordów na stronę WFS |
+| `rcn.max_geocode_per_run` | 300 | zapytania Nominatim o adresy transakcji bez punktu w przebiegu |
 | `scan.delay_s` | [2, 5] | losowe opóźnienie między zapytaniami |
 | `scan.fetch_phones` | true | pobieranie telefonów dla nowych ogłoszeń sprzedaży |
 | `scan.max_details_per_run` | 150 | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); do 2026-12-14 tymczasowo 10 |

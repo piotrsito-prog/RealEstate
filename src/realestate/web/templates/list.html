@@ -32,7 +32,7 @@
       <select name="heating" multiple size="4">
         {% for v, label in heating_labels.items() %}<option value="{{ v }}" {% if v in c.heating %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
-    {% for key, label in [("price", "Cena"), ("price_m2", "zł/m²"), ("area", "Metraż"), ("rooms", "Pokoje"), ("roi", "ROI %"), ("discount", "Rabat %")] %}
+    {% for key, label in [("price", "Cena"), ("price_m2", "zł/m²"), ("area", "Metraż"), ("rooms", "Pokoje"), ("roi", "ROI %"), ("discount", "Rabat vs oferty %"), ("discount_rcn", "Rabat vs RCN %")] %}
     <label>{{ label }}
       <span class="range">
         <input type="number" step="any" name="{{ key }}_min" value="{{ c[key ~ '_min'] if c[key ~ '_min'] is not none else '' }}" placeholder="od">
@@ -46,6 +46,10 @@
     <label>Flagi (wszystkie wymagane)
       <select name="flags" multiple size="4">
         {% for f in flags %}<option value="{{ f }}" {% if f in c.flags %}selected{% endif %}>{{ FLAG_LABELS[f] }}</option>{% endfor %}
+      </select></label>
+    <label>Okazja ze źródła
+      <select name="opportunity_sources" multiple size="2">
+        {% for v, label in SOURCE_LABELS.items() %}<option value="{{ v }}" {% if v in c.opportunity_sources %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
     <label>Pojawiła się
       <span class="range">
@@ -129,10 +133,11 @@
     <td class="n">{{ r.annual_rent_net|money }}</td>
     <td class="n strong">{{ r.roi_pct|pct }}</td>
     <td class="n">{{ r.cash_on_cash_pct|pct }}</td>
-    <td class="n">{{ r.discount_pct|pct }}{% if r.discount_source %}<br><small>{{ SOURCE_LABELS[r.discount_source] }}</small>{% endif %}</td>
+    <td class="n">{{ r.discount_pct|pct }}</td>
+    <td class="n">{{ r.discount_rcn_pct|pct }}{% if r.rcn_sample_size is not none and r.discount_rcn_pct is none %}<br><small title="za mało transakcji RCN">n={{ r.rcn_sample_size }}</small>{% endif %}</td>
     <td class="nowrap">{{ r.first_seen_at|dt }}</td>
     <td>{% with saved=false %}{% include "_status.html" %}{% endwith %}</td>
-    <td>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}{% if f == 'share' %} {{ r.share_pct|num(2) }} %{% endif %}</span> {% endfor %}</td>
+    <td>{% for f in r.flags %}<span class="flag flag-{{ f }}">{{ FLAG_LABELS[f] }}{% if f == 'share' %} {{ r.share_pct|num(2) }} %{% endif %}{% if f == 'opportunity' and r.opportunity_sources %}: {% for s in r.opportunity_sources %}{{ SOURCE_LABELS[s] }}{{ ' + ' if not loop.last }}{% endfor %}{% endif %}</span> {% endfor %}</td>
     <td><form method="post" action="/properties/{{ r.id }}/notes" hx-post="/properties/{{ r.id }}/notes"
               hx-trigger="change" hx-target="next .note-ok" class="inline">
           <input name="notes" value="{{ r.notes or '' }}" aria-label="Notatki">

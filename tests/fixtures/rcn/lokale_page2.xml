@@ -1,0 +1,109 @@
+<?xml version='1.0' encoding="UTF-8" ?>
+<!-- Nagranie WFS RCN 2026-12-16 (TERYT 1465, COUNT=3, STARTINDEX=3, SORTBY=gid). Zmiany: wyczyszczone DOK_TWORCA; usunięty trzeci rekord (numberReturned=2 — koniec stronicowania); pierwszy rekord bez GEOMETRIA (test geokodowania). -->
+<wfs:FeatureCollection
+   xmlns:ms="http://mapserver.gis.umn.edu/mapserver"
+   xmlns:gml="http://www.opengis.net/gml/3.2"
+   xmlns:wfs="http://www.opengis.net/wfs/2.0"
+   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+   xsi:schemaLocation="http://mapserver.gis.umn.edu/mapserver https://mapy.geoportal.gov.pl/wss/service/rcn?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;TYPENAME=ms:lokale&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B%20version%3D3.2 http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd"
+   timeStamp="2026-12-16T12:35:40" numberMatched="unknown" numberReturned="2"
+   previous="https://mapy.geoportal.gov.pl/wss/service/rcn?SERVICE=WFS&amp;REQUEST=GetFeature&amp;VERSION=2.0.0&amp;TYPENAMES=ms%3Alokale&amp;COUNT=3&amp;SORTBY=gid%20ASC&amp;FILTER=%3Cfes%3AFilter%20xmlns%3Afes%3D%22http%3A%2F%2Fwww.opengis.net%2Ffes%2F2.0%22%3E%3Cfes%3AAnd%3E%3Cfes%3APropertyIsEqualTo%3E%3Cfes%3AValueReference%3ETERYT%3C%2Ffes%3AValueReference%3E%3Cfes%3ALiteral%3E1465%3C%2Ffes%3ALiteral%3E%3C%2Ffes%3APropertyIsEqualTo%3E%3Cfes%3APropertyIsEqualTo%3E%3Cfes%3AValueReference%3ELOK_FUNKCJA%3C%2Ffes%3AValueReference%3E%3Cfes%3ALiteral%3Emieszkalna%3C%2Ffes%3ALiteral%3E%3C%2Ffes%3APropertyIsEqualTo%3E%3Cfes%3APropertyIsGreaterThanOrEqualTo%3E%3Cfes%3AValueReference%3EDOK_DATA%3C%2Ffes%3AValueReference%3E%3Cfes%3ALiteral%3E2024-12-16%3C%2Ffes%3ALiteral%3E%3C%2Ffes%3APropertyIsGreaterThanOrEqualTo%3E%3C%2Ffes%3AAnd%3E%3C%2Ffes%3AFilter%3E">
+      <wfs:boundedBy>
+      	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::2180">
+      		<gml:lowerCorner>480604.176728 637420.538317</gml:lowerCorner>
+      		<gml:upperCorner>484193.506868 641220.569610</gml:upperCorner>
+      	</gml:Envelope>
+      </wfs:boundedBy>
+    <wfs:member>
+      <ms:lokale gml:id="lokale.23328962">
+        <gml:boundedBy>
+        	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::2180">
+        		<gml:lowerCorner>484193.506868 641206.253722</gml:lowerCorner>
+        		<gml:upperCorner>484193.506868 641206.253722</gml:upperCorner>
+        	</gml:Envelope>
+        </gml:boundedBy>
+        <ms:gid>23328962</ms:gid>
+        <ms:SERWIS_RCN></ms:SERWIS_RCN>
+        <ms:TERYT>1465</ms:TERYT>
+        <ms:TRAN_PRZESTRZEN_NAZW>PL.PZGiK.5346.RCN</ms:TRAN_PRZESTRZEN_NAZW>
+        <ms:TRAN_LOKALNY_ID_IIP>618dc76c-8445-4b48-b19a-da62e72f2901</ms:TRAN_LOKALNY_ID_IIP>
+        <ms:TRAN_WERSJA_ID gml:id="lokale.23328962.TRAN_WERSJA_ID"><gml:timePosition>2025-02-28T11:36:04Z</gml:timePosition></ms:TRAN_WERSJA_ID>
+        <ms:TRAN_OZNACZENIE_TRANS>569261</ms:TRAN_OZNACZENIE_TRANS>
+        <ms:TRAN_RODZAJ_TRANS>wolnyRynek</ms:TRAN_RODZAJ_TRANS>
+        <ms:TRAN_RODZAJ_RYNKU>rynekPierwotny</ms:TRAN_RODZAJ_RYNKU>
+        <ms:TRAN_SPRZEDAJACY>osobaPrawna</ms:TRAN_SPRZEDAJACY>
+        <ms:TRAN_KUPUJACY>osobaFizyczna</ms:TRAN_KUPUJACY>
+        <ms:TRAN_CENA_BRUTTO>443000.03</ms:TRAN_CENA_BRUTTO>
+        <ms:TRAN_VAT></ms:TRAN_VAT>
+        <ms:DOK_OZNACZENIE>5325/2024</ms:DOK_OZNACZENIE>
+        <ms:DOK_DATA gml:id="lokale.23328962.DOK_DATA"><gml:timePosition>2024-12-16</gml:timePosition></ms:DOK_DATA>
+        <ms:DOK_TWORCA></ms:DOK_TWORCA>
+        <ms:NIER_RODZAJ>nieruchomoscLokalowa</ms:NIER_RODZAJ>
+        <ms:NIER_PRAWO>wlasnoscLokaluWrazZPrawemZwiazanym</ms:NIER_PRAWO>
+        <ms:NIER_UDZIAL>1/1</ms:NIER_UDZIAL>
+        <ms:NIER_POW_GRUNTU></ms:NIER_POW_GRUNTU>
+        <ms:NIER_OPIS></ms:NIER_OPIS>
+        <ms:NIER_CENA_BRUTTO>443000.03</ms:NIER_CENA_BRUTTO>
+        <ms:NIER_VAT></ms:NIER_VAT>
+        <ms:LOK_ID_LOKALU>146505_8.0715.1029_BUD.1_LOK</ms:LOK_ID_LOKALU>
+        <ms:LOK_FUNKCJA>mieszkalna</ms:LOK_FUNKCJA>
+        <ms:LOK_LICZBA_IZB>1</ms:LOK_LICZBA_IZB>
+        <ms:LOK_NR_KOND>1</ms:LOK_NR_KOND>
+        <ms:LOK_POW_UZYT>27.07</ms:LOK_POW_UZYT>
+        <ms:LOK_POW_PRZYN></ms:LOK_POW_PRZYN>
+        <ms:LOK_CENA_BRUTTO>443000.03</ms:LOK_CENA_BRUTTO>
+        <ms:LOK_VAT></ms:LOK_VAT>
+        <ms:LOK_INFO></ms:LOK_INFO>
+        <ms:LOK_ADRES>MSC:Warszawa;UL:ulica Dywizjonu AK „Jeleń”;NR_PORZ:5</ms:LOK_ADRES>
+      </ms:lokale>
+    </wfs:member>
+    <wfs:member>
+      <ms:lokale gml:id="lokale.23328965">
+        <gml:boundedBy>
+        	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::2180">
+        		<gml:lowerCorner>484063.561643 641220.569610</gml:lowerCorner>
+        		<gml:upperCorner>484063.561643 641220.569610</gml:upperCorner>
+        	</gml:Envelope>
+        </gml:boundedBy>
+        <ms:GEOMETRIA>
+          <gml:Point gml:id="lokale.23328965.1" srsName="urn:ogc:def:crs:EPSG::2180">
+            <gml:pos>484063.561643 641220.569610</gml:pos>
+          </gml:Point>
+        </ms:GEOMETRIA>
+        <ms:gid>23328965</ms:gid>
+        <ms:SERWIS_RCN></ms:SERWIS_RCN>
+        <ms:TERYT>1465</ms:TERYT>
+        <ms:TRAN_PRZESTRZEN_NAZW>PL.PZGiK.5346.RCN</ms:TRAN_PRZESTRZEN_NAZW>
+        <ms:TRAN_LOKALNY_ID_IIP>f1453bf4-715f-449b-8191-88b3003c3233</ms:TRAN_LOKALNY_ID_IIP>
+        <ms:TRAN_WERSJA_ID gml:id="lokale.23328965.TRAN_WERSJA_ID"><gml:timePosition>2025-02-28T14:22:23Z</gml:timePosition></ms:TRAN_WERSJA_ID>
+        <ms:TRAN_OZNACZENIE_TRANS>569350</ms:TRAN_OZNACZENIE_TRANS>
+        <ms:TRAN_RODZAJ_TRANS>wolnyRynek</ms:TRAN_RODZAJ_TRANS>
+        <ms:TRAN_RODZAJ_RYNKU>rynekPierwotny</ms:TRAN_RODZAJ_RYNKU>
+        <ms:TRAN_SPRZEDAJACY>osobaPrawna</ms:TRAN_SPRZEDAJACY>
+        <ms:TRAN_KUPUJACY>osobaFizyczna</ms:TRAN_KUPUJACY>
+        <ms:TRAN_CENA_BRUTTO>1365510</ms:TRAN_CENA_BRUTTO>
+        <ms:TRAN_VAT></ms:TRAN_VAT>
+        <ms:DOK_OZNACZENIE>10573/2024</ms:DOK_OZNACZENIE>
+        <ms:DOK_DATA gml:id="lokale.23328965.DOK_DATA"><gml:timePosition>2024-12-17</gml:timePosition></ms:DOK_DATA>
+        <ms:DOK_TWORCA></ms:DOK_TWORCA>
+        <ms:NIER_RODZAJ>nieruchomoscLokalowa</ms:NIER_RODZAJ>
+        <ms:NIER_PRAWO>wlasnoscLokaluWrazZPrawemZwiazanym</ms:NIER_PRAWO>
+        <ms:NIER_UDZIAL>1/1</ms:NIER_UDZIAL>
+        <ms:NIER_POW_GRUNTU></ms:NIER_POW_GRUNTU>
+        <ms:NIER_OPIS></ms:NIER_OPIS>
+        <ms:NIER_CENA_BRUTTO>1365510</ms:NIER_CENA_BRUTTO>
+        <ms:NIER_VAT></ms:NIER_VAT>
+        <ms:LOK_ID_LOKALU>146505_8.0715.1028_BUD.49_LOK</ms:LOK_ID_LOKALU>
+        <ms:LOK_FUNKCJA>mieszkalna</ms:LOK_FUNKCJA>
+        <ms:LOK_LICZBA_IZB>5</ms:LOK_LICZBA_IZB>
+        <ms:LOK_NR_KOND>5</ms:LOK_NR_KOND>
+        <ms:LOK_POW_UZYT>86.26</ms:LOK_POW_UZYT>
+        <ms:LOK_POW_PRZYN></ms:LOK_POW_PRZYN>
+        <ms:LOK_CENA_BRUTTO>1365510</ms:LOK_CENA_BRUTTO>
+        <ms:LOK_VAT></ms:LOK_VAT>
+        <ms:LOK_INFO></ms:LOK_INFO>
+        <ms:LOK_ADRES>MSC:Warszawa;UL:ulica Dywizjonu AK „Jeleń”;NR_PORZ:5B</ms:LOK_ADRES>
+      </ms:lokale>
+    </wfs:member>
+</wfs:FeatureCollection>
+

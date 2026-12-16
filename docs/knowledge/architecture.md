@@ -1,15 +1,15 @@
 ---
 type: concept
 title: Architektura
-updated: 2026-12-15
-status: E1.9 zrealizowany (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi) — pełny etap E1 (skan, geokodowanie, LLM, opłacalność, WWW, API, zadania w tle); dalej E2 (raport, RCN)
+updated: 2026-12-16
+status: E2 zrealizowany (RCN — synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby RCN) po pełnym etapie E1; dalej E3.1 (OLX, telefony, scalanie), E4 (raport)
 ---
 
 # Architektura
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E1.9)
+## Stan faktyczny (po E2)
 
 ```
 src/realestate/
@@ -29,7 +29,7 @@ src/realestate/
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
                       0005_analysis_breakdown.py, 0006_job_run_process.py,
                       0007_job_cancel.py, 0008_llm_queue.py, 0009_comparables_heating.py,
-                      0010_share_auction.py
+                      0010_share_auction.py, 0011_rcn_sample.py
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -44,6 +44,7 @@ src/realestate/
                       E1.8: heating, construction_status → renovation
   geo/                (E1.3)
     distance.py       haversine_m, bbox (filtr wstępny w SQL)
+    crs.py            (E2) puwg92_to_wgs84: EPSG:2180 → WGS84 (pyproj, always_xy)
     nominatim.py      Geocoder: budynek → ulica → dzielnica, wynik z dzielnicy ogłoszenia, odstęp ≥ 1 s,
                       geocode_cache (także puste wyniki), limit zapytań na przebieg
   llm/                (E1.4)
@@ -59,11 +60,15 @@ src/realestate/
                       analyze, rentals, rental-map, rentals/link, comparables), rentals (ignorowanie),
                       criteria (CRUD), jobs, meta
     actions.py        (E1.7) akcje wspólne stron i API: błędy usług → HTTP 404/409/422
+    api_rcn.py        (E2) /api/v1/properties/{id}/rcn (GET/POST, PATCH/DELETE …/{rcn_id}), rcn-map;
+                      akcje wspólne ze stronami RCN — osobny router (praca równoległa z E3.1)
+    pages_rcn.py      (E2) /properties/{id}/rcn/map, dodaj / wyklucz / usuń z próby (formularze)
     pages.py          /properties (lista, filtry, sortowanie, strony), status/notatki (htmx lub
                       formularz + przekierowanie), /criteria; E1.7: /properties/{id} (szczegóły,
                       edycja, przelicz, wymuś analizę, najem), /jobs (panel, przebieg, fragment htmx)
     deps.py, format.py  sesja na żądanie; formatowanie liczb (spacja nierozdzielająca, przecinek)
-    templates/, static/ base, list, _status, detail, jobs, job, _job, stats, _db_state, rental_map;
+    templates/, static/ base, list, _status, detail, jobs, job, _job, stats, _db_state, rental_map,
+                      (E2) _rcn.html (sekcja w detail.html), rcn_map.html + rcn-map.js;
                       app.css (ciemny motyw na zmiennych CSS), htmx.min.js 2.0.11,
                       leaflet/ (1.9.4); map-core.js (kafelki, okręgi, znacznik, punkty okolicy z
                       Overpass) + rental-map.js, sale-map.js, area-map.js (dane z #map-data,
@@ -99,9 +104,18 @@ src/realestate/
     matching.py       (E1.5) match_property: bbox w SQL + haversine, metraż/pokoje, precyzja
                       building/street; rent_sample
     recalc.py         (E1.5) recalc(ids|None): dopasowanie → mediana najmu → compute → rabat vs
-                      mediana ofert → okazja; zastępuje wiersz analysis. E1.8: offer_groups (dzielnica,
+                      mediana ofert → okazja; zastępuje wiersz analysis. E2: + próba RCN (rcn_match)
+                      → rabat vs RCN → dwa wskaźniki okazji (calc.Opportunity). E1.8: offer_groups (dzielnica,
                       rynek) + offer_sample (bez siebie, − usunięte, + ręczne) per nieruchomość
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
+    rcn.py            (E2) WfsClient (FES 2.0, SORTBY gid, STARTINDEX, ponowienia, opóźnienie), parse_page
+                      (GML), record_from_props (ID, adres, udział, rynek), assign_unit_prices, upsert
+                      (first_fetched_at/fetched_at), geocode_missing, sync, import_file, is_new
+    rcn_gpkg.py       (E2) GeoPackage: tabela z LOK_FUNKCJA, nagłówek GPKG + WKB (punkt), → RcnRecord
+    rcn_match.py      (E2) build_context (okno, percentyle powiat+rynek), candidates (bbox + haversine),
+                      fits, match_property: kroki promienia, property_rcn (auto/manual/excluded), mediana
+    rcn_admin.py      (E2) set_excluded / add / remove + section (dane sekcji RCN szczegółów i API)
+    rcn_map.py        (E2) transakcje w promieniu największego kroku ze stanem i powodem niedopasowania
     scan.py           scan(): profile sale → strony wyników → filtr lokalny → upsert → kolejka
                       szczegółów (limit); profile rent → rental (upsert) → lokalizacja ofert
                       (Nominatim, mapa strony oferty, dzielnica) → dezaktywacja niewidzianych
@@ -180,6 +194,13 @@ Zasady wprowadzone w E1.9:
 - **Mapy**: jeden rdzeń JS (`REMap`) i trzy strony; punkty okolicy z Overpass ładowane w przeglądarce tylko po włączeniu warstwy (na mapie okolicy — od razu). Odświeżenie tabeli bez przewijania strony (`keepScroll`).
 - Klasy CSS przycisków nie mogą kolidować z klasami kontenerów (`.map` → `.btn-map`) — wykryte na zrzucie ekranu, testy HTML tego nie widzą.
 
+Zasady wprowadzone w E2:
+- **RCN = osobna kategoria atrakcyjności** (CALC-07): `is_opportunity_offers` i `is_opportunity_rcn` liczone niezależnie, `is_opportunity` = którykolwiek, `opportunity_source` = `offers`/`rcn`/`offers+rcn`. Lista: kolumny „Rabat (oferty)” i „Rabat RCN”, filtr źródła okazji.
+- **Próba RCN zapisywana w całości** (`property_rcn`, wzór `property_rental`), w odróżnieniu od próby ofert (tylko zmiany ręczne): automatyczne powiązania zmieniają się przy przeliczeniu, wykluczone i ręczne zostają. Promień — pierwszy krok z `rcn.radius_steps_m`, przy którym próba po zmianach ręcznych ma `rcn.min_samples`.
+- **Lokalizacja transakcji = budynek** (punkt z RCN; bez punktu — Nominatim po `LOK_ADRES`); do próby automatycznej tylko precyzja `building`.
+- **Synchronizacja per powiat**: wszystkie strony powiatu → filtr → cena/m² (liczba lokali w transakcji) → upsert → commit; błąd powiatu nie zatrzymuje pozostałych. Po `rcn-sync` — `recalc` wszystkich (CALC-08). `rcn-sync` zatrzymywalny (checkpoint po stronie), bez wycofania.
+- **Pliki wspólne z równoległym E3.1** zmieniane w osobnych blokach: routery `api_rcn.py`/`pages_rcn.py` (test zgodności stron i API we własnym pliku testów), sekcja `_rcn.html` przez include, w `config.py` tylko `Rcn`.
+
 ## Docelowo — warstwy
 
 ```
@@ -203,7 +224,7 @@ Zasada (GEN-01): CLI, WWW i API wywołują te same funkcje usług. Integracje ze
 
 1. **scan** — profile sprzedaży → `listing`/`property` (nowe: `analysis_state = pending`), historia cen, aktywność; profile najmu → `rental`.
 2. **analyze** — dla oczekujących (limit 100): szczegóły ogłoszenia → LLM → geokodowanie.
-3. **match + recalc** — dopasowanie najmu → mediana najmu → inwestycja, ROI, kredyt → rabat (oferty/RCN) → okazja.
+3. **match + recalc** — dopasowanie najmu → mediana najmu → inwestycja, ROI, kredyt → rabat vs oferty i vs RCN → dwa wskaźniki okazji.
 4. **report** — okazje na górze, sekcje z plików kryteriów, błędy.
 
 `rcn-sync` działa niezależnie (co miesiąc), po nim `recalc --all`.

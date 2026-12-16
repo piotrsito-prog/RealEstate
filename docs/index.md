@@ -1,7 +1,7 @@
 ---
 type: index
 title: RealEstate — spis dokumentacji
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # RealEstate — dokumentacja
@@ -52,7 +52,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.8 | Mapa OSM, oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski (WEB-12, WEB-13, CALC-09, DATA-09) | **done** — [plan](plans/E1.8.md) |
 | E1.8.1 | Filtr rynku (pierwotny / wtórny) na liście (WEB-02) | **done** |
 | E1.9 | Mapy okolicy (Overpass) i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi (WEB-14, WEB-15, DATA-10, DATA-11) | **done** — [plan](plans/E1.9.md) |
-| E2 | Rejestr Cen Nieruchomości (RCN-01…04) | planned |
+| E2 | Rejestr Cen Nieruchomości: synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby (RCN-01…05, CALC-07) | **done** — [plan](plans/E2.md) |
 | E3.1 | OLX, telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | planned |
 | E3.2 | Refaktoryzacja pod łatwe dodawanie kolejnych portali | planned |
 | E3.3 | Portal Oferty.net | planned |
@@ -76,7 +76,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 - [tech-stack.md](knowledge/tech-stack.md) — wybrane technologie z uzasadnieniem
 - [otodom.md](knowledge/otodom.md), [olx.md](knowledge/olx.md) — portale (Otodom: zweryfikowane ścieżki JSON i parametry URL, sprzedaż i najem)
 - [nominatim.md](knowledge/nominatim.md) — geokodowanie OSM: zapytania, pułapki
-- [rcn.md](knowledge/rcn.md) — Rejestr Cen Nieruchomości
+- [rcn.md](knowledge/rcn.md) — Rejestr Cen Nieruchomości (WFS: filtr FES 2.0, pola, ID rekordu, TERYT powiatów)
 - [costs-and-taxes.md](knowledge/costs-and-taxes.md) — koszty zakupu i podatki
 - [claude-headless.md](knowledge/claude-headless.md) — Claude Code bez okna na serwerze
 - [dev-workflow.md](knowledge/dev-workflow.md) — sposób pracy

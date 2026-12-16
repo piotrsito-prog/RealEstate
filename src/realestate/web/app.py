@@ -76,6 +76,12 @@ def create_app(cfg: AppConfig, session_factory: sessionmaker | None = None) -> F
     app.include_router(api_router)
     app.include_router(pages_router)
 
+    from .api_rcn import router as api_rcn_router  # E2: RCN
+    from .pages_rcn import router as pages_rcn_router
+
+    app.include_router(api_rcn_router)
+    app.include_router(pages_rcn_router)
+
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
         return RedirectResponse("/properties", status_code=307)

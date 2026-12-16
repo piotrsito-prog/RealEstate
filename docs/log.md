@@ -7,6 +7,15 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — E2 Rejestr Cen Nieruchomości (done)
+- Zrealizowano plan [E2](plans/E2.md) na gałęzi `e2-rcn` (równolegle z E3.1, osobny worktree i kopia bazy).
+- Decyzje użytkownika: kroki promienia 500 → 1000 → 2000 m; RCN jako osobny wskaźnik okazji (CALC-07: dwa wskaźniki, okazja = którykolwiek); sekcja transakcji RCN jak oferty najmu + mapa próby (nowe RCN-05); lokalizacja transakcji = budynek (punkt RCN, zapasowo Nominatim po `LOK_ADRES`); Warszawa + 9 powiatów ościennych w `rcn.teryt`; import z pliku tylko GeoPackage.
+- Ustalenia (sprostowanie wiki): `CQL_FILTER` jest ignorowany przez serwer — filtr FES 2.0 działa, także po `DOK_DATA` (pobieramy tylko okno `rcn.sync_months`); `SORTBY=gid` działa, ale bez linku `next`; tylko GML. Źródło: [rcn-wfs-2026-12-16.md](sources/rcn-wfs-2026-12-16.md).
+- Zmienione wymagania: RCN-01…04, nowe RCN-05, CALC-07, CALC-08, WEB-01/02/04/07, CLI-01, `config.md` (sekcja `rcn`), `data-model.md` (`property_rcn`, nowe pola).
+- Migracja `0011_rcn_sample` (`down_revision = 0010`), sprawdzona na kopii prawdziwej bazy (dotychczasowe okazje → `is_opportunity_offers`).
+- Nowa zależność: pyproj 3.8.0. Wiki: `architecture.md`, `tech-stack.md`, `rcn.md`.
+- Pierwsza pełna synchronizacja (kopia bazy): 66 244 transakcje z 10 powiatów w 9 min 19 s (82 zapytania WFS); wykryto i poprawiono niepełne strony w środku stronicowania (koniec wg `RESULTTYPE=hits`). 433 testy (3 znane niestabilne `test_analyze_*`).
+
 ## 2026-12-16 — zmiana planu etapów (decyzja użytkownika)
 - E2 = tylko RCN. Raport e-mail (REP-01…03) i prywatność (GEN-03) → nowy E4.
 - E3 rozbity: E3.1 OLX, telefony, kandydaci do scalenia; E3.2 refaktoryzacja pod łatwe dodawanie portali; E3.3 Oferty.net; E3.4 Nieruchomosci-online.pl; E3.5 Adresowo.pl; E3.6 Morizon; E3.7 Gratka.pl; E3.8 Domiporta.pl; E3.9 RynekPierwotny.pl.

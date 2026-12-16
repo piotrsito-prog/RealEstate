@@ -72,11 +72,27 @@ opportunity:
   min_offer_samples: 5      # min. ofert sprzedaży w dzielnicy do mediany ceny/m²
 
 rcn:
-  teryt: ["1465"]
-  radius_steps_m: [500, 1000]
-  months: 24
-  area_tolerance_pct: 30
-  min_samples: 5
+  teryt:                    # powiaty pobierane przez rcn-sync (kod TERYT powiatu)
+    - "1465"                # m.st. Warszawa
+    - "1405"                # grodziski
+    - "1408"                # legionowski
+    - "1412"                # miński
+    - "1414"                # nowodworski
+    - "1417"                # otwocki
+    - "1418"                # piaseczyński
+    - "1421"                # pruszkowski
+    - "1432"                # warszawski zachodni
+    - "1434"                # wołomiński
+  radius_steps_m: [500, 1000, 2000]   # promień porównania — kolejne kroki, gdy za mało transakcji
+  months: 24                # okno transakcji w porównaniu (data aktu)
+  sync_months: 24           # okno aktów pobieranych przez rcn-sync (>= months)
+  area_tolerance_pct: 30    # metraż transakcji +/- % metrażu nieruchomości
+  min_samples: 5            # min. transakcji do mediany i rabatu RCN
+  transaction_types: [wolnyRynek]   # TRAN_RODZAJ_TRANS (bez sprzedaży z bonifikatą, przetargów...)
+  outlier_pct: 1            # pomijane ceny/m² poza 1.-99. percentylem (powiat + rynek)
+  wfs_url: https://mapy.geoportal.gov.pl/wss/service/rcn
+  page_size: 1000           # rekordów na stronę WFS
+  max_geocode_per_run: 300  # transakcje bez punktu: zapytania Nominatim o adres w przebiegu
 
 scan:
   delay_s: [2, 5]

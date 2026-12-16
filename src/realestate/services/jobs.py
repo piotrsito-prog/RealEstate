@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 
 CHAINED = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RECALC}
 MAX_LOG_CHARS = 200_000
-BACKGROUND_KINDS = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RECALC, JobKind.RUN}
+BACKGROUND_KINDS = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RECALC, JobKind.RUN, JobKind.RCN_SYNC}
 
 
 class JobBusy(RuntimeError):
@@ -302,7 +302,7 @@ def launch_background(
 MODE_STOP = "stop"
 MODE_ROLLBACK = "rollback"
 ROLLBACK_KINDS = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RUN}
-CANCELLABLE_KINDS = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RECALC, JobKind.RUN}
+CANCELLABLE_KINDS = {JobKind.SCAN, JobKind.ANALYZE, JobKind.RECALC, JobKind.RUN, JobKind.RCN_SYNC}
 
 
 class JobCancelled(BaseException):

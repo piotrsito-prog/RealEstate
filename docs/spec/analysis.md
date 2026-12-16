@@ -2,7 +2,7 @@
 type: spec
 title: Analiza opłacalności, kredyt, okazje
 area: CALC
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Analiza opłacalności
@@ -93,10 +93,14 @@ Także z mapy (WEB-15).
 - Etap: E1.8, E1.9 (mapa) · Status: done (2026-12-15; dodanie oferty z tej samej grupy tylko przywraca ją do próby — bez wpisu ręcznego)
 
 ### CALC-07 — Flaga „okazja”
-`is_opportunity = rabat ≥ opportunity.discount_threshold_pct (10 %)` (nigdy dla udziału — DATA-10), gdzie rabat to `discount_vs_rcn`, jeśli próbka RCN ≥ `rcn.min_samples`, w przeciwnym razie `discount_vs_offers` (RCN-04). UI pokazuje, z którego źródła pochodzi flaga.
-- Akceptacja: testy obu gałęzi.
-- Etap: E1.5 (oferty), E2 (RCN) · Status: in-progress (gałąź ofert i logika RCN: E1.5; dane RCN: E2)
+Dwa niezależne wskaźniki atrakcyjności (decyzja użytkownika 2026-12-16 — RCN to osobna kategoria, a nie zamiennik ofert):
+- `is_opportunity_offers = discount_vs_offers ≥ opportunity.discount_threshold_pct (10 %)` (CALC-06),
+- `is_opportunity_rcn = discount_vs_rcn ≥ opportunity.discount_threshold_pct`, gdy próba RCN ≥ `rcn.min_samples` (RCN-03).
+
+`is_opportunity = is_opportunity_offers OR is_opportunity_rcn`; `opportunity_source` = `offers`, `rcn` albo `offers+rcn`. Nigdy dla udziału (DATA-10). Lista i szczegóły pokazują, z którego źródła pochodzi flaga (WEB-01).
+- Akceptacja: testy — okazja tylko z ofert, tylko z RCN, z obu, z żadnego; udział nigdy.
+- Etap: E1.5 (oferty), E2 (RCN, dwa wskaźniki) · Status: done (2026-12-16; `opportunity_source` = `offers`/`rcn`/`offers+rcn`)
 
 ### CALC-08 — Przeliczanie
-Analiza jest przeliczana (jedna bieżąca analiza na nieruchomość — przeliczenie zastępuje poprzednią): po analizie LLM, po zmianie ceny, po zmianie dopasowań najmu, po edycji danych, po synchronizacji RCN, na żądanie (pojedyncza nieruchomość lub wszystkie) z UI/CLI. Zmiana konfiguracji kosztów wymaga przeliczenia wszystkich (`recalc --all`).
-- Etap: E1.5 · Status: in-progress (po analizie LLM, zmianie ceny, zmianie ofert najmu, na żądanie: E1.5; po edycji i zmianach najmu z WWW: E1.7; po RCN: E2)
+Analiza jest przeliczana (jedna bieżąca analiza na nieruchomość — przeliczenie zastępuje poprzednią): po analizie LLM, po zmianie ceny, po zmianie dopasowań najmu, po edycji danych, po synchronizacji RCN (wszystkie), na żądanie (pojedyncza nieruchomość lub wszystkie) z UI/CLI. Zmiana konfiguracji kosztów wymaga przeliczenia wszystkich (`recalc --all`).
+- Etap: E1.5 · Status: done (po analizie LLM, zmianie ceny, zmianie ofert najmu, na żądanie: E1.5; po edycji i zmianach najmu z WWW: E1.7; po RCN: E2)

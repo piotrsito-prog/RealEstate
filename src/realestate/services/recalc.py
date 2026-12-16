@@ -1,7 +1,8 @@
-"""Przeliczanie analizy opłacalności (CALC-06, CALC-08, RENT-03, RENT-04, DATA-03).
+"""Przeliczanie analizy opłacalności (CALC-06..08, RENT-03, RENT-04, RCN-03, DATA-03).
 
 Dla każdej nieruchomości: dopasowanie ofert najmu → mediana najmu → `compute` → rabat
-względem mediany ceny/m² aktywnych ofert w dzielnicy → flaga okazji. Wynik zastępuje
+względem mediany ceny/m² aktywnych ofert w dzielnicy i względem mediany transakcji RCN
+w okolicy → dwa wskaźniki okazji (CALC-07). Wynik zastępuje
 poprzedni wiersz `analysis` (jedna bieżąca analiza na nieruchomość; wejścia w `inputs`).
 Przeliczane są nieruchomości przeanalizowane przez LLM (`done`/`failed`); `pending` czekają.
 """
@@ -27,6 +28,8 @@ from . import calc
 from .jobs import checkpoint
 from .matching import match_property, rent_sample
 from .properties import current_price, effective_value, has_location
+from .rcn_match import RcnContext, build_context
+from .rcn_match import match_property as match_rcn
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +45,10 @@ class RecalcResult:
     opportunities: int = 0
     links_added: int = 0
     links_removed: int = 0
+    rcn_links_added: int = 0
+    rcn_links_removed: int = 0
+    opportunities_offers: int = 0
+    opportunities_rcn: int = 0
     errors: list[str] = field(default_factory=list)
 
 
@@ -132,10 +139,14 @@ def recalc_property(
     now: datetime,
     groups: OfferGroups,
     res: RecalcResult,
+    rcn_ctx: RcnContext | None = None,
 ) -> Analysis | None:
     stats = match_property(session, cfg, prop, now)
     res.links_added += stats.added
     res.links_removed += stats.removed
+    rcn = match_rcn(session, cfg, rcn_ctx or build_context(session, cfg, now.date()), prop)
+    res.rcn_links_added += rcn.added
+    res.rcn_links_removed += rcn.removed
 
     sample = rent_sample(session, cfg, prop, now)
     rent_median = calc.median(sample)
@@ -160,9 +171,10 @@ def recalc_property(
     if len(offers) >= cfg.opportunity.min_offer_samples:
         med = (calc.median(offers.values()), len(offers))
     disc_offers = calc.discount_pct(price_m2, med[0]) if med else None
-    is_opp, source = calc.opportunity(disc_offers, None, None, cfg)
-    if inputs.share < 1:
-        is_opp = False  # udział — tańszy z natury, nie okazja (CALC-07)
+    rcn_ok = rcn.sample_size is not None and rcn.sample_size >= cfg.rcn.min_samples
+    disc_rcn = calc.discount_pct(price_m2, rcn.median_m2) if rcn_ok else None
+    # udział — tańszy z natury, nie okazja (CALC-07, DATA-10)
+    opp = calc.opportunity(disc_offers, disc_rcn, rcn.sample_size, cfg, share=inputs.share)
 
     a = Analysis(
         property_id=prop.id,
@@ -174,6 +186,9 @@ def recalc_property(
             "rent_override": override_rent,
             "offers_median_m2": med[0] if med else None,
             "offers_sample": sorted(offers),  # CALC-09: ID nieruchomości w próbie rabatu
+            "rcn_median_m2": rcn.median_m2,
+            "rcn_radius_m": rcn.radius_m,
+            "rcn_sample": rcn.sample_ids,  # RCN-03/04: ID transakcji próby
             "assumptions": assumptions,
             "config": {
                 "costs": cfg.costs.model_dump(),
@@ -181,6 +196,9 @@ def recalc_property(
                 "loan": cfg.loan.model_dump(),
                 "rental_match": cfg.rental_match.model_dump(),
                 "opportunity": cfg.opportunity.model_dump(),
+                "rcn": cfg.rcn.model_dump(
+                    include={"months", "radius_steps_m", "area_tolerance_pct", "min_samples"}
+                ),
             },
         },
         price=inputs.price,
@@ -203,15 +221,21 @@ def recalc_property(
         low_data=len(sample) < cfg.rental_match.min_samples,
         discount_vs_offers_pct=disc_offers,
         offers_sample_size=len(offers),
-        discount_vs_rcn_pct=None,  # RCN — E2
-        rcn_sample_size=None,
-        is_opportunity=is_opp,
-        opportunity_source=source,
+        discount_vs_rcn_pct=disc_rcn,
+        rcn_sample_size=rcn.sample_size,
+        rcn_median_m2=rcn.median_m2,
+        rcn_radius_m=rcn.radius_m,
+        is_opportunity_offers=opp.offers,
+        is_opportunity_rcn=opp.rcn,
+        is_opportunity=opp.any,
+        opportunity_source=opp.source,
         has_assumptions=bool(assumptions),
     )
     session.add(a)
     res.computed += 1
-    res.opportunities += is_opp
+    res.opportunities += opp.any
+    res.opportunities_offers += opp.offers
+    res.opportunities_rcn += opp.rcn
     return a
 
 
@@ -238,9 +262,10 @@ def recalc(
             return res
         q = q.where(Property.id.in_(ids))
     groups = offer_groups(session)
+    rcn_ctx = build_context(session, cfg, now.date())
     for prop in session.scalars(q.order_by(Property.id)).all():
         try:
-            recalc_property(session, cfg, prop, now, groups, res)
+            recalc_property(session, cfg, prop, now, groups, res, rcn_ctx)
         except Exception as e:  # jedna nieruchomość nie zatrzymuje przebiegu
             session.rollback()
             res.errors.append(f"nieruchomość {prop.id}: {e}")

@@ -18,6 +18,7 @@ from .edit import FIELD_TYPES, input_value, source_value
 from .explain import formulas
 from .listing_query import PropertyRow, load_rows
 from .properties import effective_value, has_override
+from .rcn_admin import section as rcn_section
 
 FIELD_LABELS = {
     "title": "Tytuł", "street": "Ulica", "building_no": "Numer budynku", "district": "Dzielnica",
@@ -60,6 +61,7 @@ class PropertyDetail:
     rentals: list[dict[str, Any]] = field(default_factory=list)
     comparables: list[ComparableRow] = field(default_factory=list)
     formulas: dict[str, str] = field(default_factory=dict)  # WEB-13
+    rcn: dict[str, Any] = field(default_factory=dict)  # RCN-04: sekcja transakcji RCN
 
     def as_dict(self) -> dict[str, Any]:
         a = self.analysis
@@ -85,6 +87,7 @@ class PropertyDetail:
             "listings": self.listings,
             "rentals": self.rentals,
             "comparables": [c.as_dict() for c in self.comparables],
+            "rcn": self.rcn,
             "llm": None
             if self.llm is None
             else {
@@ -155,4 +158,5 @@ def property_detail(
     return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
                           listings=listings, rentals=rentals,
                           comparables=sample_rows(session, prop, a),
-                          formulas=formulas(a))  # fmt: skip
+                          formulas=formulas(a),
+                          rcn=rcn_section(session, cfg, prop, a))  # fmt: skip

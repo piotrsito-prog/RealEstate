@@ -17,7 +17,7 @@ updated: 2026-12-15
 | WWW + API | FastAPI + szablony Jinja2 | jedno źródło dla WWW i REST, automatyczny OpenAPI pod Androida | SPA (React) — więcej pracy dla jednej osoby |
 | Geokodowanie | Nominatim (OSM) | darmowe, wymagane w planie | Google Geocoding — płatne |
 | Geo-obliczenia | pyproj (EPSG:2180 → WGS84), haversine | RCN w układzie PL-1992 | PostGIS — przerost formy przy SQLite |
-| RCN | WFS `mapy.geoportal.gov.pl/wss/service/rcn`; zapas: GeoPackage/GeoParquet | oficjalne, darmowe od 13.02.2026 | scraping portali Warszawy |
+| RCN | WFS `mapy.geoportal.gov.pl/wss/service/rcn` (GML 3.2, filtr FES 2.0, ElementTree); zapas: GeoPackage (sqlite3 + własny parser WKB) | oficjalne, darmowe od 13.02.2026 | scraping portali Warszawy; GeoParquet — wymagałby pyarrow (~100 MB), te same dane |
 | LLM | `claude -p` (domyślnie), Anthropic API, Google Gemini — za interfejsem | subskrypcja Claude bez kosztów za token; zapasowi dostawcy | jeden dostawca na sztywno |
 | Konfiguracja | YAML (`config.yaml`) + `.env`, walidacja pydantic | czytelna dla człowieka, walidacja typów | TOML/JSON — równoważne, YAML wygodniejszy dla list profili |
 | E-mail | SMTP Gmail + hasło aplikacji | proste, bez OAuth | Gmail API — więcej konfiguracji |
@@ -42,6 +42,7 @@ updated: 2026-12-15
 | ruff | 0.17.7 |
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
+| pyproj (E2) | 3.8.0 |
 
 E1.8: **Leaflet 1.9.4** (BSD-2-Clause) w `web/static/leaflet/` (z rejestru npm, SHA-1 `23fae724…` zgodny z rejestrem; bez mapy źródeł) — bez CDN, jak htmx. Kafelki mapy ładuje przeglądarka z internetu: **ÖPNVKarte** (`tile.memomaps.de`, CC-BY-SA, linie i przystanki komunikacji miejskiej) i **OpenStreetMap** (`tile.openstreetmap.org`, zasady użycia kafelków OSMF — mały ruch, atrybucja) — [decyzja 0009](../decisions/0009-kafelki-mapy-z-internetu.md). Serwer aplikacji nie łączy się z serwerami kafelków. Mapa rysuje znaczniki na canvasie (`preferCanvas`; ~700 ofert w 4 km na Woli).
 
@@ -56,5 +57,7 @@ E1.5 bez nowych zależności (obliczenia: `statistics.median`, własna rata annu
 E1.4 bez nowych zależności: `claude -p` przez `subprocess` (Claude Code CLI 2.1.346, model `haiku`).
 
 E1.3 bez nowych zależności: Nominatim przez httpx (`MockTransport` w testach), odległości — własny haversine.
+
+E2: **pyproj 3.8.0** (PROJ w kole, MIT) — przeliczenie EPSG:2180 → WGS84 punktów RCN (`geo/crs.py`, `always_xy=True`). GML WFS parsowany biblioteką standardową (`xml.etree`), GeoPackage przez `sqlite3` + `struct` (nagłówek GPKG, WKB) — bez GDAL/fiona/pyarrow.
 
 FastAPI i pyproj dochodzą w krokach, które ich używają (E1.6, E2).

@@ -129,12 +129,40 @@ class Opportunity(_Strict):
     min_offer_samples: PosInt = 5  # min. ofert w dzielnicy do rabatu vs oferty (CALC-06)
 
 
+# Warszawa + powiaty ościenne (zweryfikowane rekordami ms:lokale 2026-12-16, knowledge/rcn.md)
+DEFAULT_RCN_TERYT = ("1465", "1405", "1408", "1412", "1414", "1417", "1418", "1421", "1432", "1434")
+
+
 class Rcn(_Strict):
-    teryt: list[str] = Field(default_factory=lambda: ["1465"])
-    radius_steps_m: list[PosInt] = Field(default_factory=lambda: [500, 1000])
-    months: PosInt = 24
+    """Rejestr Cen Nieruchomości (RCN-01..05)."""
+
+    # powiaty (TERYT): Warszawa + ościenne — nazwy w config.example.yaml
+    teryt: list[Annotated[str, Field(pattern=r"^\d{4}$")]] = Field(
+        default_factory=lambda: list(DEFAULT_RCN_TERYT), min_length=1
+    )
+    radius_steps_m: list[PosInt] = Field(default_factory=lambda: [500, 1000, 2000], min_length=1)
+    months: PosInt = 24  # okno transakcji w porównaniu (RCN-03)
+    sync_months: PosInt = 24  # okno aktów pobieranych przez rcn-sync (RCN-01)
     area_tolerance_pct: Pct = 30
     min_samples: PosInt = 5
+    transaction_types: list[str] = Field(default_factory=lambda: ["wolnyRynek"])
+    outlier_pct: Annotated[float, Field(ge=0, lt=50)] = 1  # odstające: poza 1.–99. percentylem
+    wfs_url: str = "https://mapy.geoportal.gov.pl/wss/service/rcn"
+    page_size: Annotated[int, Field(gt=0, le=5000)] = 1000
+    max_geocode_per_run: Annotated[int, Field(ge=0)] = 300  # LOK_ADRES bez punktu → Nominatim
+
+    @field_validator("radius_steps_m")
+    @classmethod
+    def _ascending(cls, v: list[int]) -> list[int]:
+        if v != sorted(set(v)):
+            raise ValueError("radius_steps_m: kroki rosnące, bez powtórzeń")
+        return v
+
+    @model_validator(mode="after")
+    def _sync_window(self) -> Self:
+        if self.sync_months < self.months:
+            raise ValueError("sync_months < months — porównanie nie miałoby danych")
+        return self
 
 
 DEFAULT_USER_AGENT = (

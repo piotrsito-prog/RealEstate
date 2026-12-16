@@ -1,0 +1,50 @@
+{# Sekcja transakcji RCN na szczegółach (RCN-04, RCN-05) — dołączana w detail.html. #}
+{% set rc = d.rcn %}
+{% set in_sample = rc.transactions|rejectattr('excluded')|list %}
+<h2 id="rcn">Transakcje RCN ({{ in_sample|length }}){% if rc.median_m2 %} — mediana {{ rc.median_m2|money }} zł/m²{% endif %}
+  {{ map_button("/properties/" ~ r.id ~ "/rcn/map", "Edytuj próbę z mapy", loc) }}</h2>
+<p>
+  {% if rc.sample_size is none %}Brak porównania — nieruchomość nie ma lokalizacji (uzupełnij adres lub współrzędne).
+  {% else %}
+  Rabat vs RCN: <strong>{{ rc.discount_pct|pct }}</strong>{% if rc.is_opportunity %} — <strong>okazja</strong>{% endif %}
+  · próba {{ rc.sample_size }} transakcji{% if rc.radius_m %} w promieniu {{ rc.radius_m|money }} m{% endif %}
+  {% if rc.sample_size < rc.min_samples %}<span class="flag">za mało transakcji (min. {{ rc.min_samples }}) — bez rabatu</span>{% endif %}
+  {% if rc.new_count %}· nowe z ostatniej synchronizacji: {{ rc.new_count }}{% endif %}
+  {% endif %}
+</p>
+<p class="muted">Próba automatyczna: transakcje wolnorynkowe lokali mieszkalnych (całe lokale, bez udziałów) z ostatnich
+  {{ rc.months }} miesięcy, ten sam rynek, metraż ±{{ rc.area_tolerance_pct|num(0) }} %, bez cen odstających; promień
+  {% for s in rc.radius_steps_m %}{{ s|money }}{{ ' → ' if not loop.last }}{% endfor %} m, aż próba ma {{ rc.min_samples }} transakcji.
+  RCN ma opóźnienie kilku miesięcy (akty wczytywane wsadowo). Ostatnia synchronizacja: {{ rc.last_sync_at|ts }}.</p>
+<form method="post" action="/properties/{{ r.id }}/rcn" class="criteria">
+  <input name="rcn_ids" placeholder="ID transakcji RCN (z mapy lub tabeli)" required size="60" aria-label="ID transakcji RCN">
+  <button>Dodaj do próby</button>
+</form>
+<table class="list">
+  <thead><tr><th>Data aktu</th><th>Adres</th><th>Rynek</th><th>m²</th><th>Cena</th><th>zł/m²</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
+  <tbody>
+  {% for x in rc.transactions %}
+  <tr class="{{ 'excluded' if x.excluded else '' }}">
+    <td class="nowrap">{{ x.deed_date or '—' }}{% if x.is_new %} <span class="flag flag-new">nowa</span>{% endif %}</td>
+    <td>{{ x.address }}<br><small class="muted" title="ID transakcji RCN">{{ x.rcn_id }}</small></td>
+    <td>{{ market_labels.get(x.market, '—') }}</td>
+    <td class="n">{{ x.area_m2|num }}</td>
+    <td class="n">{{ x.price|money }}</td>
+    <td class="n">{{ x.unit_price_m2|money }}</td>
+    <td class="n">{{ (x.distance_m|money ~ ' m') if x.distance_m is not none else '—' }}</td>
+    <td>{{ {'auto': 'auto', 'manual': 'ręczna', 'excluded': 'wykluczona'}[x.state] }}</td>
+    <td>
+      <form method="post" action="/properties/{{ r.id }}/rcn/{{ x.rcn_id|urlencode }}/exclude" class="inline">
+        <input type="hidden" name="excluded" value="{{ 'false' if x.excluded else 'true' }}">
+        <button>{{ 'Przywróć' if x.excluded else 'Wyklucz' }}</button></form>
+      {% if x.manual and not x.auto %}
+      <form method="post" action="/properties/{{ r.id }}/rcn/{{ x.rcn_id|urlencode }}/remove" class="inline">
+        <button title="Cofnij dodanie ręczne">Cofnij dodanie</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9">Brak transakcji RCN w próbie{% if not rc.last_sync_at %} — baza RCN pusta (uruchom synchronizację RCN w panelu zadań){% endif %}.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

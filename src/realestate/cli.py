@@ -455,7 +455,9 @@ def _recalc_step(session, cfg: AppConfig, ids=None, *, any_state: bool = False):
     res = do_recalc(session, cfg, ids, any_state=any_state)
     typer.echo(
         f"Przeliczone: {res.computed} (bez ceny/metrażu: {res.skipped}), "
-        f"okazje: {res.opportunities}, dopasowania najmu: +{res.links_added}/-{res.links_removed}"
+        f"okazje: {res.opportunities} (oferty {res.opportunities_offers}, "
+        f"RCN {res.opportunities_rcn}), dopasowania najmu: +{res.links_added}/-{res.links_removed}"
+        f", próba RCN: +{res.rcn_links_added}/-{res.rcn_links_removed}"
     )
     _print_errors(res.errors)
     return res
@@ -641,10 +643,77 @@ def recalc(
 
 @app.command("rcn-sync")
 def rcn_sync(
-    file: Annotated[Path | None, typer.Option(help="Import z pliku GeoPackage/GeoParquet.")] = None,
+    file: Annotated[
+        Path | None, typer.Option(help="Import z pliku GeoPackage (paczka z geoportalu).")
+    ] = None,
+    teryt: Annotated[
+        list[str] | None, typer.Option(help="Tylko te powiaty (TERYT), domyślnie rcn.teryt.")
+    ] = None,
+    geocode: Annotated[
+        bool, typer.Option(help="Geokodowanie adresów transakcji bez punktu (Nominatim).")
+    ] = True,
 ) -> None:
-    """Synchronizacja Rejestru Cen Nieruchomości."""
-    _not_implemented("rcn-sync", "E2")
+    """Synchronizacja Rejestru Cen Nieruchomości (WFS lub plik) i przeliczenie wszystkich."""
+    cfg = _load()
+    from realestate.services import rcn as rcn_svc
+
+    if file is not None and not file.is_file():
+        typer.echo(f"Brak pliku: {file}", err=True)
+        raise typer.Exit(EXIT_CONFIG)
+    unknown = [t for t in teryt or [] if not (t.isdigit() and len(t) == 4)]
+    if unknown:
+        typer.echo(f"Niepoprawny kod TERYT powiatu: {', '.join(unknown)}", err=True)
+        raise typer.Exit(EXIT_CONFIG)
+    engine = None
+    res = rec = None
+    try:
+        engine, factory = _session(cfg)
+        args = ["rcn-sync"] + (["--file", str(file)] if file else [])
+        args += [x for t in teryt or [] for x in ("--teryt", t)]
+        args += [] if geocode else ["--no-geocode"]
+        with _job(cfg, factory, "rcn-sync", args) as t, factory() as session:
+            geocoder = None
+            if geocode:
+                gcfg = cfg.geocode.model_copy(
+                    update={"max_requests_per_run": cfg.rcn.max_geocode_per_run}
+                )
+                from realestate.geo import Geocoder
+
+                geocoder = Geocoder(gcfg)
+            client = None
+            try:
+                if file is not None:
+                    res = rcn_svc.import_file(session, cfg, file, geocoder=geocoder, teryt=teryt)
+                else:
+                    client = rcn_svc.WfsClient(cfg)
+                    res = rcn_svc.sync(session, cfg, client, geocoder=geocoder, teryt=teryt,
+                                       progress=lambda v: t.progress(0.8 * v))  # fmt: skip
+            finally:
+                _close(client, geocoder)
+            t.add("rcn", res)
+            typer.echo(
+                f"RCN ({res.source}): powiaty {', '.join(res.teryt)}; rekordy {res.fetched} "
+                f"(nowe {res.added}, zaktualizowane {res.updated}, pominięte {res.skipped}); "
+                f"bez ceny/m2 {res.without_price_m2}, bez punktu {res.without_location} "
+                f"(zlokalizowane adresem {res.geocoded}, nieznalezione {res.geocode_not_found}, "
+                f"zapytania Nominatim {res.geocode_requests}); zapytania WFS {res.requests}"
+            )
+            _print_errors(res.errors)
+            t.progress(0.85)
+            rec = _recalc_step(session, cfg, None)  # CALC-08: po synchronizacji RCN — wszystkie
+            t.add("recalc", rec)
+    except rcn_svc.RcnError as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(EXIT_ERROR) from e
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if res is None or res.errors or (rec is not None and rec.errors):
+        raise typer.Exit(EXIT_ERROR)
 
 
 @app.command()

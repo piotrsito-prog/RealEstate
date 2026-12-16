@@ -14,6 +14,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -168,6 +169,9 @@ class Property(Base):
         back_populates="property",
         cascade="all, delete-orphan",
         foreign_keys="PropertyComparable.property_id",
+    )
+    rcn_links: Mapped[list[PropertyRcn]] = relationship(
+        back_populates="property", cascade="all, delete-orphan"
     )
 
 
@@ -355,32 +359,55 @@ class Analysis(Base):
     offers_sample_size: Mapped[int | None] = mapped_column(Integer)
     discount_vs_rcn_pct: Mapped[float | None] = mapped_column(Float)
     rcn_sample_size: Mapped[int | None] = mapped_column(Integer)
+    # RCN-03: mediana ceny/m² transakcji próby i użyty promień
+    rcn_median_m2: Mapped[float | None] = mapped_column(Float)
+    rcn_radius_m: Mapped[int | None] = mapped_column(Integer)
+    # CALC-07: dwa niezależne wskaźniki; is_opportunity = którykolwiek
+    is_opportunity_offers: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_opportunity_rcn: Mapped[bool] = mapped_column(Boolean, default=False)
     is_opportunity: Mapped[bool] = mapped_column(Boolean, default=False)
-    opportunity_source: Mapped[str | None] = mapped_column(String(20))
+    opportunity_source: Mapped[str | None] = mapped_column(String(20))  # offers / rcn / offers+rcn
     has_assumptions: Mapped[bool] = mapped_column(Boolean, default=False)
 
     property: Mapped[Property] = relationship(back_populates="analyses")
 
 
 class RcnTransaction(Base):
-    """Transakcja z Rejestru Cen Nieruchomości (RCN-01/02)."""
+    """Transakcja lokalu mieszkalnego z Rejestru Cen Nieruchomości (RCN-01/02).
+
+    `id` = `<nr przestrzeni nazw>:<TRAN_LOKALNY_ID_IIP>:<LOK_ID_LOKALU>` (knowledge/rcn.md).
+    `price_gross` — cena transakcji, `unit_price_gross` — cena lokalu (gdy podana),
+    `unit_price_m2` — cena/m² lokalu do porównania (RCN-03; NULL = nieustalona).
+    """
 
     __tablename__ = "rcn_transaction"
+    __table_args__ = (Index("ix_rcn_transaction_lat_lon", "lat", "lon"),)
 
     id: Mapped[str] = mapped_column(String(100), primary_key=True)
     teryt: Mapped[str] = mapped_column(String(10), index=True)
     deed_date: Mapped[date | None] = mapped_column(Date, index=True)
     price_gross: Mapped[float | None] = mapped_column(Float)
     unit_price_gross: Mapped[float | None] = mapped_column(Float)
+    unit_price_m2: Mapped[float | None] = mapped_column(Float)
     area_m2: Mapped[float | None] = mapped_column(Float)
     rooms: Mapped[int | None] = mapped_column(Integer)
     floor: Mapped[int | None] = mapped_column(Integer)
     market: Mapped[Market | None] = mapped_column(_enum(Market, "rcn_market"))
+    transaction_type: Mapped[str | None] = mapped_column(String(40))  # TRAN_RODZAJ_TRANS
     share: Mapped[float | None] = mapped_column(Float)
+    address_raw: Mapped[str | None] = mapped_column(String(300))  # LOK_ADRES
+    city: Mapped[str | None] = mapped_column(String(100))
     street: Mapped[str | None] = mapped_column(String(200))
     building_no: Mapped[str | None] = mapped_column(String(20))
     lat: Mapped[float | None] = mapped_column(Float)
     lon: Mapped[float | None] = mapped_column(Float)
+    # building = punkt z RCN albo adres z numerem z Nominatim; street = tylko ulica
+    geo_precision: Mapped[GeoPrecision | None] = mapped_column(
+        _enum(GeoPrecision, "rcn_geo_precision")
+    )
+    # NULL = rekord bez punktu jeszcze niegeokodowany (kolejka geokodowania RCN-01)
+    geocoded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    version_id: Mapped[str | None] = mapped_column(String(40))  # TRAN_WERSJA_ID
     fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     first_fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
@@ -445,3 +472,25 @@ class ReportSent(Base):
     criteria_files: Mapped[list[str]] = mapped_column(JSON, default=list)
     recipients: Mapped[list[str]] = mapped_column(JSON, default=list)
     success: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class PropertyRcn(Base):
+    """Próba transakcji RCN nieruchomości (RCN-03/04/05) — wzór `PropertyRental`.
+
+    `auto` — w próbie automatycznej; `manual` — dodana ręcznie; `excluded` — wykluczona.
+    Wykluczone i ręczne przetrwają przeliczenia.
+    """
+
+    __tablename__ = "property_rcn"
+
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), primary_key=True)
+    rcn_id: Mapped[str] = mapped_column(
+        ForeignKey("rcn_transaction.id"), primary_key=True, index=True
+    )
+    distance_m: Mapped[float | None] = mapped_column(Float)
+    auto: Mapped[bool] = mapped_column(Boolean, default=True)
+    excluded: Mapped[bool] = mapped_column(Boolean, default=False)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    property: Mapped[Property] = relationship(back_populates="rcn_links")
+    transaction: Mapped[RcnTransaction] = relationship()

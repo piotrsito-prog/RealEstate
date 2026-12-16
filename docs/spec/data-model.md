@@ -2,7 +2,7 @@
 type: spec
 title: Model danych
 area: DATA
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Model danych
@@ -22,8 +22,9 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | `rental` | id, portal, portal_id, url, title, published_at, first_seen_at, last_seen_at, active, rent, admin_fee, heating_fee, area_m2, rooms, street, building_no, district, city, is_business, lat, lon, geo_precision, geocoded_at (NULL = kolejka lokalizacji), needs_map (lokalizacja z mapy strony oferty), map_radius_m, ignored (global) |
 | `property_rental` | property_id, rental_id, distance_m, auto (bool), excluded (bool), manual (bool) — relacja wiele-do-wielu |
 | `property_comparable` | property_id, other_property_id, manual (bool), excluded (bool), created_at — ręczne zmiany próby rabatu (CALC-09) |
-| `analysis` | property_id, computed_at, inputs (JSON), price, price_m2, monthly_rent, renovation_cost, broker_cost, pcc_cost, notary_cost, furnishing_cost, total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, offers_sample_size, discount_vs_rcn_pct, rcn_sample_size, is_opportunity, opportunity_source, has_assumptions — jedna bieżąca na nieruchomość |
-| `rcn_transaction` | id (RCN), teryt, deed_date, price_gross, unit_price_gross, area_m2, rooms, floor, market, street, building_no, lat, lon, fetched_at (data pobrania), first_fetched_at |
+| `analysis` | property_id, computed_at, inputs (JSON), price, price_m2, monthly_rent, renovation_cost, broker_cost, pcc_cost, notary_cost, furnishing_cost, total_investment, annual_rent_gross, annual_rent_net, roi_pct, loan_*, cash_on_cash_pct, rent_sample_size, low_data (bool), discount_vs_offers_pct, offers_sample_size, discount_vs_rcn_pct, rcn_sample_size, rcn_median_m2, rcn_radius_m, is_opportunity_offers, is_opportunity_rcn, is_opportunity (= którykolwiek), opportunity_source (offers/rcn/offers+rcn), has_assumptions — jedna bieżąca na nieruchomość |
+| `rcn_transaction` | id (`<przestrzeń nazw>:<ID transakcji>:<ID lokalu>`), teryt, deed_date, price_gross (transakcji), unit_price_gross (lokalu), unit_price_m2 (do porównania), area_m2, rooms, floor, market, transaction_type, share, address_raw (`LOK_ADRES`), city, street, building_no, lat, lon, geo_precision, geocoded_at, version_id, fetched_at (data pobrania), first_fetched_at |
+| `property_rcn` | property_id, rcn_id, distance_m, auto (bool), excluded (bool), manual (bool) — próba transakcji RCN (RCN-03/04) |
 | `llm_result` | property_id, provider, model, created_at, raw_json, valid (bool), attempts, error |
 | `geocode_cache` | query, lat, lon, precision, created_at |
 | `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[], pid, args[], summary (JSON), cancel_requested_at, cancel_mode (stop/rollback); stan: running/succeeded/failed/cancelled |

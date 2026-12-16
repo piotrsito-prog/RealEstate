@@ -34,7 +34,8 @@ COLUMNS = [  # (klucz sortowania, nagłówek)
     ("renovation_cost", "Remont"), ("broker_cost", "Pośrednik"), ("pcc_cost", "PCC"),
     ("final_price_m2", "Końcowa zł/m²"), ("total_investment", "Inwestycja"),
     ("annual_rent_net", "Najem netto/rok"), ("roi_pct", "ROI"), ("cash_on_cash_pct", "CoC"),
-    ("discount_pct", "Rabat"), ("first_seen_at", "Od"), ("status", "Status"),
+    ("discount_pct", "Rabat (oferty)"), ("discount_rcn_pct", "Rabat RCN"),
+    ("first_seen_at", "Od"), ("status", "Status"),
 ]  # fmt: skip
 
 

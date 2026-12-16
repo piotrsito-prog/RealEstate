@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_maps.html" import map_button %}
+{% set p = m.property %}
+{% set a = m.analysis or {} %}
+{% block title %}Próba RCN — {{ p.address }} — RealEstate{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/leaflet/leaflet.css">
+<script src="/static/leaflet/leaflet.js" defer></script>
+<script src="/static/map-core.js" defer></script>
+<script src="/static/rcn-map.js" defer></script>{% endblock %}
+{% block content %}
+<p><a href="/properties/{{ p.id }}#rcn">‹ szczegóły nieruchomości</a>
+  {{ map_button("/properties/" ~ p.id ~ "/comparables/map", "Próba rabatu (oferty) na mapie") }}
+  {{ map_button("/properties/" ~ p.id ~ "/map", "Okolica") }}</p>
+<h1>Transakcje RCN z mapy: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+<p id="map-summary">
+  {{ p.area_m2|num }} m² · cena <strong data-k="price_m2">{{ a.price_m2|money }}</strong> zł/m² ·
+  mediana transakcji <strong data-k="rcn_median_m2">{{ a.rcn_median_m2|money }}</strong> zł/m²
+  z <span data-k="rcn_sample_size">{{ a.rcn_sample_size if a.rcn_sample_size is not none else '—' }}</span> transakcji
+  (promień <span data-k="rcn_radius_m">{{ a.rcn_radius_m|money }}</span> m) ·
+  rabat vs RCN <strong data-k="discount_vs_rcn_pct">{{ a.discount_vs_rcn_pct|pct }}</strong>
+</p>
+<p class="legend">
+  <span class="dot st-compared"></span> w próbie (<span data-c="sample">{{ m.counts.sample }}</span>)
+  <span class="dot st-excluded"></span> wykluczone (<span data-c="excluded">{{ m.counts.excluded }}</span>)
+  <span class="dot st-fits"></span> pasują, poza próbą (<span data-c="fits">{{ m.counts.fits }}</span>)
+  <span class="dot st-other"></span> nie pasują (<span data-c="other">{{ m.counts.other }}</span>)
+  · okręgi {% for r in m.rings_m %}{{ r|money }}{{ ', ' if not loop.last }}{% endfor %} m i {{ m.max_radius_m|money }} m (maks.)
+  <label class="inline"><input type="checkbox" id="only-fits" checked> tylko pasujące do kryteriów</label>
+</p>
+<div id="map" class="map" aria-label="Mapa transakcji RCN"></div>
+<p class="muted">Punkt = budynek (kilka transakcji w jednym budynku — lista w dymku). Transakcje z ostatnich {{ m.months }} miesięcy
+  z ustaloną ceną/m²; RCN ma opóźnienie kilku miesięcy. Dodanie transakcji spoza kryteriów liczy się jako ręczne.
+  Sklepy, usługi i przystanki — w panelu warstw (prawy górny róg).</p>
+<p class="muted" id="poi-status"></p>
+<script type="application/json" id="map-data">{{ m|tojson }}</script>
+
+<form id="link-form" method="post" action="/properties/{{ p.id }}/rcn">
+  <input type="hidden" name="back" value="map">
+  <button type="submit">Dodaj zaznaczone do próby</button>
+  <span class="muted" id="table-note"></span>
+</form>
+<table class="list" id="rcn-table">
+  <thead><tr><th></th><th>Data aktu</th><th>Adres</th><th>Rynek</th><th>m²</th><th>Cena</th><th>zł/m²</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
+  <tbody>
+  {% for x in (m.transactions|rejectattr('state', 'eq', 'other')|list)[:300] %}
+  <tr data-id="{{ x.rcn_id }}" class="st-row-{{ 'compared' if x.state == 'sample' else x.state }}">
+    <td>{% if x.state != 'sample' %}<input type="checkbox" name="rcn_ids" value="{{ x.rcn_id }}" form="link-form" aria-label="Zaznacz transakcję">{% endif %}</td>
+    <td class="nowrap">{{ x.deed_date }}{% if x.is_new %} <span class="flag flag-new">nowa</span>{% endif %}</td>
+    <td>{{ x.address }}</td>
+    <td>{{ MARKET_LABELS.get(x.market, '—') }}</td>
+    <td class="n">{{ x.area_m2|num }}</td>
+    <td class="n">{{ x.price|money }}</td>
+    <td class="n">{{ x.unit_price_m2|money }}</td>
+    <td class="n">{{ x.distance_m|money }} m</td>
+    <td>{{ RCN_STATE_LABELS[x.state] }}{% if x.manual %} · ręczna{% endif %}</td>
+    <td>
+      {% if x.state == 'sample' %}
+      <form method="post" action="/properties/{{ p.id }}/rcn/{{ x.rcn_id|urlencode }}/remove" class="inline"><input type="hidden" name="back" value="map"><button>Usuń z próby</button></form>
+      {% elif x.state == 'excluded' %}
+      <form method="post" action="/properties/{{ p.id }}/rcn/{{ x.rcn_id|urlencode }}/exclude" class="inline"><input type="hidden" name="back" value="map"><input type="hidden" name="excluded" value="false"><button>Przywróć</button></form>
+      {% else %}
+      <form method="post" action="/properties/{{ p.id }}/rcn" class="inline"><input type="hidden" name="back" value="map"><input type="hidden" name="rcn_ids" value="{{ x.rcn_id }}"><button>Dodaj</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="10">Brak transakcji RCN pasujących do kryteriów w promieniu {{ m.max_radius_m|money }} m.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
