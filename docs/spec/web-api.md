@@ -140,4 +140,6 @@ W sekcji kosztów na szczegółach pola edycji kwot remontu i umeblowania z wart
 
 ### WEB-19 — Dostęp z sieci lokalnej do testów
 `serve --lan` (lub `web.host: lan`) nasłuchuje na adresie IP interfejsu LAN i wypisuje adresy do otwarcia z innych urządzeń; ostrzeżenie przy profilu sieci „Publiczna”. Filtr adresów klientów `web.allowed_networks` (domyślnie loopback i sieci prywatne) — inne dostają 403 (decyzja 0004). Skrypty Windows do reguły zapory tylko w profilu prywatnym i lokalnej podsieci (decyzja 0008).
-- Etap: E1.15 · Status: planned
+- Klient, którego adres nie jest adresem IP (gniazdo uniksowe, klient testowy), jest przepuszczany — uvicorn przy TCP zawsze podaje IP. Adresy IPv4 zapisane jako IPv6 (`::ffff:a.b.c.d`) sprawdzane jako IPv4.
+- Wybór adresu LAN: adres lokalny trasy do sieci prywatnej (gniazdo UDP bez wysyłania) i adresy nazwy hosta; pomijane loopback, link-local, 100.64.0.0/10 (VPN typu Tailscale); preferowane 192.168.x. Zły wybór (VPN) — `--host` jawnie.
+- Etap: E1.15 · Status: done

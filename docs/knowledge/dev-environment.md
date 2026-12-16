@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Środowisko deweloperskie — pułapki i ustalenia
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Środowisko deweloperskie (Windows 11)
@@ -20,3 +20,19 @@ Ustalenia z realizacji E1.1.
 - **Harmonogram zadań**: `New-ScheduledTaskTrigger` nie ma wyzwalacza miesięcznego; klasa CIM `MSFT_TaskMonthlyTrigger` ma pola `DaysOfMonth`/`MonthOfYear` typu UInt16 (nieintuicyjne) — dla zadań miesięcznych używamy `schtasks.exe /SC MONTHLY`.
 - **Końce linii**: `.gitattributes` wymusza LF (pod serwer Linux), `.ps1` — CRLF. `core.autocrlf=true` na tej maszynie.
 - **README.md** był w UTF-16 (utworzony przekierowaniem `>` w PowerShell) — przekonwertowany na UTF-8. Narzędzie Write zachowuje istniejące kodowanie pliku, więc przy takich plikach konwertować przez `iconv`.
+
+## Dostęp z sieci lokalnej (E1.15, 2026-12-16)
+
+Stan laptopa (2026-12-16): sieć „IPSHOME 2”, interfejs „Ethernet 3”, adres 192.168.8.130, profil **Public**; zasady grupy nie wyłączają lokalnych reguł zapory (`(Get-NetFirewallProfile -PolicyStore ActiveStore -Name Private).AllowLocalFirewallRules` = `True`).
+
+Krok po kroku (PowerShell jako administrator):
+1. `Get-NetConnectionProfile` — jeśli sieć domowa ma `NetworkCategory : Public`: `Set-NetConnectionProfile -InterfaceAlias "Ethernet 3" -NetworkCategory Private`.
+2. `powershell -ExecutionPolicy Bypass -File scripts\windows\allow-lan.ps1 [-Port 8000]` — reguła „RealEstate LAN”: TCP, `LocalSubnet`, tylko profil Prywatna.
+3. Bez uprawnień administratora: `uv run realestate serve --lan` — wypisze `http://<IP>:8000/`; ostrzeże, jeśli profil nadal Publiczna.
+4. Diagnostyka z innego komputera z Windows: `Test-NetConnection -ComputerName <IP> -Port 8000`. Z telefonu: adres w przeglądarce. Odpowiedź 403 = klient spoza `web.allowed_networks` (np. przez VPN).
+5. Sprzątanie: `scripts\windows\remove-lan.ps1`; profil sieci z powrotem: `-NetworkCategory Public`.
+
+Pułapki:
+- Komputer firmowy: zasady grupy mogą wyłączyć lokalne reguły zapory (`AllowLocalFirewallRules = False`) — wtedy reguła nie działa i nie należy jej obchodzić; skrypt to wypisuje.
+- VPN firmowy — `serve --lan` może wybrać adres VPN; wtedy `serve --host <IP LAN>`.
+- Proces serwera uruchomiony przez Claude Code w piaskownicy (`Start-Process` z sandboxa) nie dał się zatrzymać (`Access is denied` także dla `taskkill /F`) — serwer do testów uruchamiać samodzielnie w terminalu albo testować przez `TestClient`.

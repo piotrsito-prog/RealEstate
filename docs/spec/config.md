@@ -94,8 +94,9 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `ui.new_badge_days` | 3 | plakietka „nowa” |
 | `ui.price_drop_days` | 14 | flaga „obniżka” na liście: ostatnia zmiana ceny to spadek nie starszy niż N dni |
 | `ui.page_size` | 50 | pozycji na stronie listy |
-| `web.host` | `127.0.0.1` | adres nasłuchu `serve`; `0.0.0.0` = dostęp z LAN (decyzja 0008) |
+| `web.host` | `127.0.0.1` | adres nasłuchu `serve`; `lan` = adres IP interfejsu sieci lokalnej, `0.0.0.0` = wszystkie interfejsy (decyzja 0008, WEB-19) |
 | `web.port` | 8000 | port `serve` |
+| `web.allowed_networks` | `127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, ::1/128, fe80::/10` | sieci klientów dopuszczonych do strony i API; inni dostają 403 (WEB-19) |
 | `report.top_n` | 10 | top N na sekcję |
 | `report.recipients` | [] | odbiorcy raportu |
 | `report.criteria_files` | [] | pliki kryteriów = sekcje raportu |

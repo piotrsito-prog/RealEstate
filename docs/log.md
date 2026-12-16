@@ -7,6 +7,12 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — E1.15 dostęp z sieci lokalnej (done)
+- `serve --lan` / `web.host: lan`: nasłuch na adresie IPv4 interfejsu LAN, wypisanie adresu, ostrzeżenie przy profilu Windows „Publiczna” (WEB-19).
+- Filtr klientów `web.allowed_networks` (middleware ASGI, 403 poza listą); `scripts/windows/allow-lan.ps1` / `remove-lan.ps1` — reguła zapory tylko Prywatna + LocalSubnet. Dopisek w decyzji 0008, `config.md`, `dev-environment.md` (instrukcja, diagnostyka, GPO).
+- Laptop: profil sieci nadal Public — przed testem z telefonu potrzebne kroki 1–2 z `dev-environment.md` (administrator). GPO nie blokuje reguł lokalnych.
+- Poprawione 3 „niestabilne” testy `test_analyze_*` w `test_cli.py`: oferta testowa miała stałą datę, a CLI bierze domyślne okno 24 h od bieżącego czasu.
+
 ## 2026-12-16 — plany E1.10–E1.15
 - Zgłoszenia użytkownika: automatyczne scalanie pewnych duplikatów (oferent/agent także z LLM), poprawianie lokalizacji na mapie, potencjał podziału z rzutu (45–80 m²), przychód z najmu po podziale (> 45 m²) z edycją próby, edycja kosztu remontu i umeblowania, dostęp z LAN do testów.
 - Decyzje: scalanie automatyczne bez potwierdzenia (z rozdzieleniem); koszt adaptacji z konfiguracji i osobny ROI podziału (okazja bez zmian); analiza rzutu — checkbox domyślnie zaznaczony w analizie zbiorczej, opcja CLI, checkbox domyślnie niezaznaczony na ekranie oferty.

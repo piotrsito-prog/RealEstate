@@ -802,19 +802,39 @@ def run() -> None:
 def serve(
     host: Annotated[str | None, typer.Option(help="Adres nasłuchu (domyślnie web.host).")] = None,
     port: Annotated[int | None, typer.Option(help="Port (domyślnie web.port).")] = None,
+    lan: Annotated[
+        bool, typer.Option("--lan", help="Nasłuch na adresie IP sieci lokalnej (WEB-19).")
+    ] = False,
 ) -> None:
     """Strona WWW i REST API (/api/v1, dokumentacja /docs)."""
     cfg = _load()
     import uvicorn
 
-    from realestate.web import create_app
+    from realestate.web import create_app, netfilter
 
     h, p = host or cfg.web.host, port or cfg.web.port
+    lan_mode = lan or h == "lan"
+    if lan_mode:
+        h = host if host and host != "lan" else netfilter.lan_address()
+        if not h:
+            typer.echo("Nie znaleziono adresu sieci lokalnej - podaj --host jawnie.", err=True)
+            raise typer.Exit(EXIT_CONFIG)
     try:
         app_ = create_app(cfg)
     except Exception as e:
         _fail(e)
-    typer.echo(f"Strona: http://{h}:{p}/  (Ctrl+C - koniec)")
+    if lan_mode or h in ("0.0.0.0", "::"):
+        shown = h if lan_mode else (netfilter.lan_address() or h)
+        typer.echo(f"Strona w sieci lokalnej: http://{shown}:{p}/  (Ctrl+C - koniec)")
+        typer.echo(f"Dozwolone sieci klientów: {', '.join(cfg.web.allowed_networks)}")
+        if netfilter.windows_network_is_public():
+            typer.echo(
+                "UWAGA: profil sieci Windows to 'Publiczna' - zapora zablokuje inne urządzenia. "
+                "Zob. scripts/windows/allow-lan.ps1 i docs/knowledge/dev-environment.md.",
+                err=True,
+            )
+    else:
+        typer.echo(f"Strona: http://{h}:{p}/  (Ctrl+C - koniec)")
     uvicorn.run(app_, host=h, port=p, log_level="warning")
 
 

@@ -135,8 +135,10 @@ def _analyze_setup(tmp_path, monkeypatch, provider):
     cfg = load_config(path)
     engine = engine_for(cfg)
     db_admin.upgrade(cfg.db_url)
+    from realestate.db import utcnow
+
     with session_factory(engine)() as s:
-        add_property(s, 1)
+        add_property(s, 1, seen=utcnow())  # okno domyślne CLI: 24 h od bieżącego czasu
         s.commit()
     engine.dispose()
     monkeypatch.setattr(cli, "make_llm_providers", lambda cfg: [provider])

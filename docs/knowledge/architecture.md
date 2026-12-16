@@ -60,7 +60,9 @@ src/realestate/
     registry.py       make_providers(cfg): główny + zapasowy; anthropic_api/google → „E5”
   web/                (E1.6) — tylko interfejs
     app.py            create_app(cfg, session_factory=None): FastAPI, Jinja2, /static (htmx, CSS,
-                      Leaflet 1.9.4, map.js)
+                      Leaflet 1.9.4, map.js); middleware NetworkFilter
+    netfilter.py      (E1.15) filtr adresów klientów (web.allowed_networks → 403), wybór adresu LAN
+                      dla serve --lan, wykrycie profilu sieci Windows „Publiczna”
     api_merge.py      (E3.1) /api/v1: merge-candidates (lista, find, merge, dismiss, reopen),
                       properties/{id}/merge-candidates, properties/{id}/split, listings/{id}/phone
     pages_merge.py    (E3.1) fragment /properties/{id}/merge (htmx) i formularze tych akcji
@@ -219,6 +221,9 @@ Zasady wprowadzone w E3.1:
 - **Telefony**: z opisu (bez zapytań), z portalu tylko przez `fetch_phone` przy `scan.fetch_phones` (decyzja 0010 — Otodom/OLX nie), ręcznie (`phone_source = manual`, skan nie nadpisuje).
 - **Scalanie zawsze ręczne** (decyzja 0006): skan tylko zapisuje kandydatów; scalenie przenosi ogłoszenia (pochodzenie w `listing.origin_property_id` — bez klucza obcego, by złączenia `property`–`listing` zostały jednoznaczne), źródłowa (`merged_into_id`) znika z listy i z prób rabatu (nieaktywna). Rozdzielenie = para „nie duplikat”.
 - **Praca równoległa** z E2: osobne routery (`api_merge.py`, `pages_merge.py`) i szablony (`_merge.html`, `_merge_body.html`, `_phone.html`); test „każda akcja strony ma endpoint” dla routera scalania osobno.
+
+Zasady wprowadzone w E1.15 (WEB-19):
+- **Dwie warstwy dostępu z LAN**: adres nasłuchu (`127.0.0.1` domyślnie, `--lan` = jeden adres interfejsu LAN) i filtr adresu klienta w aplikacji (czysty middleware ASGI, działa przy każdym adresie nasłuchu, także w kontenerze). Zapora Windows tylko w profilu Prywatna (skrypt dla administratora).
 
 ## Docelowo — warstwy
 
