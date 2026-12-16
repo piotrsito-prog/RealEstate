@@ -1,6 +1,8 @@
 """Dopasowanie ofert najmu do nieruchomości (RENT-03, GEO-02).
 
-Oferty w promieniu `rental_match.radius_m`, metraż ±`area_tolerance_pct`, pokoje
+Oferty w promieniu stopniowanym (`rental_match.radius_steps_m`, na końcu `radius_m`): bierzemy
+najmniejszy krok, w którym jest co najmniej `step_min_samples` pasujących, niewykluczonych
+ofert — dalsze nie wchodzą do próby, gdy bliżej jest ich dość. Metraż ±`area_tolerance_pct`, pokoje
 ±`rooms_tolerance`, liczące się do średniej (RENT-02), nieignorowane, z lokalizacją
 `building`/`street` (decyzja 0007). Powiązania `auto`, które przestały pasować, są usuwane;
 wykluczone (`excluded`) i ręczne (`manual`) zostają (RENT-05).
@@ -30,6 +32,12 @@ class MatchStats:
     added: int = 0
     removed: int = 0
     kept: int = 0
+    radius_m: int | None = None  # użyty krok promienia (None — brak lokalizacji)
+
+
+def radius_steps(cfg: AppConfig) -> list[int]:
+    m = cfg.rental_match
+    return [*sorted({s for s in m.radius_steps_m if s < m.radius_m}), m.radius_m]
 
 
 def candidates(
@@ -65,13 +73,22 @@ def match_property(session: Session, cfg: AppConfig, prop: Property, now: dateti
     stats = MatchStats()
     lat, lon = effective_value(prop, "lat"), effective_value(prop, "lon")
     matched: dict[int, float] = {}
+    existing = {link.rental_id: link for link in prop.rental_links}
     if lat is not None and lon is not None:  # GEO-02: bez lokalizacji — bez dopasowań
         area = effective_value(prop, "area_m2")
         rooms = effective_value(prop, "rooms")
-        for r, d in candidates(session, cfg, float(lat), float(lon), now):
-            if fits(cfg, area, rooms, r):
-                matched[r.id] = d
-    existing = {link.rental_id: link for link in prop.rental_links}
+        fitting = {
+            r.id: d
+            for r, d in candidates(session, cfg, float(lat), float(lon), now)
+            if fits(cfg, area, rooms, r)
+        }
+        excluded = {rid for rid, link in existing.items() if link.excluded}
+        need = cfg.rental_match.step_min_samples
+        for step in radius_steps(cfg):
+            stats.radius_m = step
+            matched = {rid: d for rid, d in fitting.items() if d <= step}
+            if sum(1 for rid in matched if rid not in excluded) >= need:
+                break
     for rid, d in matched.items():
         link = existing.get(rid)
         if link is None:

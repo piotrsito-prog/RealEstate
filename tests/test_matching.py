@@ -119,3 +119,54 @@ def test_override_coordinates_used(session, cfg):
     set_override(session, p, "lon", LON)
     match_property(session, cfg, p, NOW)
     assert linked(p) == {"1"}
+
+
+def test_radius_steps_stop_when_enough_close(session, cfg):
+    """RENT-03: dość ofert w bliższym kroku — dalsze nie wchodzą do próby."""
+    cfg.rental_match.radius_steps_m = [500]
+    cfg.rental_match.step_min_samples = 3
+    p = make_prop(session)
+    for i in range(3):
+        make_rental(session, i, dist=200 + i * 50)
+    make_rental(session, 10, dist=900)
+    s = match_property(session, cfg, p, NOW)
+    assert linked(p) == {"0", "1", "2"} and s.radius_m == 500
+
+
+def test_radius_steps_expand_when_too_few(session, cfg):
+    cfg.rental_match.radius_steps_m = [500]
+    cfg.rental_match.step_min_samples = 3
+    p = make_prop(session)
+    make_rental(session, 1, dist=300)
+    make_rental(session, 2, dist=800)
+    s = match_property(session, cfg, p, NOW)
+    assert linked(p) == {"1", "2"} and s.radius_m == 1000
+
+
+def test_radius_steps_excluded_do_not_count(session, cfg):
+    """Wykluczona oferta nie liczy się do progu kroku; zostaje jako wykluczona."""
+    cfg.rental_match.radius_steps_m = [500]
+    cfg.rental_match.step_min_samples = 2
+    p = make_prop(session)
+    make_rental(session, 1, dist=200)
+    make_rental(session, 2, dist=300)
+    make_rental(session, 3, dist=800)
+    match_property(session, cfg, p, NOW)
+    assert linked(p) == {"1", "2"}
+    next(x for x in p.rental_links if x.rental.portal_id == "2").excluded = True
+    s = match_property(session, cfg, p, NOW)
+    assert linked(p) == {"1", "2", "3"} and s.radius_m == 1000
+
+
+def test_radius_steps_shrink_drops_far_auto(session, cfg):
+    """Po zagęszczeniu bliskich ofert dalsze automatyczne powiązania znikają."""
+    cfg.rental_match.radius_steps_m = [500]
+    cfg.rental_match.step_min_samples = 2
+    p = make_prop(session)
+    make_rental(session, 1, dist=200)
+    make_rental(session, 3, dist=800)
+    match_property(session, cfg, p, NOW)
+    assert linked(p) == {"1", "3"}
+    make_rental(session, 2, dist=300)
+    s = match_property(session, cfg, p, NOW)
+    assert linked(p) == {"1", "2"} and s.removed == 1

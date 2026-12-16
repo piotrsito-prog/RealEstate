@@ -55,7 +55,9 @@ loan:
   years: 25
 
 rental_match:
-  radius_m: 1000
+  radius_m: 1000             # promień maksymalny (ostatni krok)
+  radius_steps_m: [500]      # mniejsze kroki: najmniejszy z >= step_min_samples ofert wygrywa
+  step_min_samples: 10
   area_tolerance_pct: 20
   rooms_tolerance: 1
   min_samples: 3

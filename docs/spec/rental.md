@@ -27,6 +27,8 @@ Oferta widziana w ostatnim skanie: aktywna. Niewidziana przez `rental.inactive_a
 
 ### RENT-03 — Dopasowanie do nieruchomości
 Dla nieruchomości z ustalonymi współrzędnymi system wiąże (`property_rental`, `auto = true`) oferty najmu spełniające: odległość ≤ `radius_m` (1000), metraż ±`area_tolerance_pct` (20 %), liczba pokoi ±`rooms_tolerance` (1), lokalizacja z precyzją `building` lub `street`, nieignorowane globalnie, liczące się do średniej (RENT-02). Dopasowania są odświeżane po każdym skanie najmu i po zmianie danych nieruchomości.
+**Promień stopniowany** (2026-12-16, zgłoszenie użytkownika na przykładzie otodom 68740809 — 114 ofert w 1000 m, z czego 47 w 500 m): kroki `rental_match.radius_steps_m` (domyślnie 500 m), na końcu `radius_m`; brany jest najmniejszy krok, w którym jest co najmniej `rental_match.step_min_samples` (10) pasujących, niewykluczonych ofert — dalsze nie wchodzą do próby. Ręcznie dodane i wykluczone zostają. Użyty promień widać przy medianie najmu i na mapie ofert najmu.
+- Akceptacja (kroki): test — 3 oferty w 500 m przy progu 3 → oferta z 900 m nie jest dopasowana; 1 oferta w 500 m → krok 1000 m; wykluczona nie liczy się do progu.
 - Akceptacja: test z syntetycznymi współrzędnymi — oferta 900 m dalej jest dopasowana, 1100 m nie.
 - Etap: E1.5 · Status: done (2026-12-14; nieznany metraż oferty — nie pasuje, nieznane pokoje — nie odrzucają; odświeżanie przy każdym `recalc`)
 
