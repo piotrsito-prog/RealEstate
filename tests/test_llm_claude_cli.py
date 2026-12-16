@@ -186,5 +186,5 @@ def test_make_providers(cfg):
     cfg.llm.fallback_provider = "anthropic_api"
     main, fallback = make_providers(cfg)
     assert main.name == "claude_cli" and fallback.name == "anthropic_api"
-    with pytest.raises(ProviderUnavailable, match="E4"):
+    with pytest.raises(ProviderUnavailable, match="E5"):
         fallback.extract("x", {})

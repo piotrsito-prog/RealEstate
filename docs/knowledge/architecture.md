@@ -51,7 +51,7 @@ src/realestate/
                       (walidacja + 1 ponowienie), wyjątki ProviderAuthError/Unavailable/InvalidResponse
     prompt.py         instrukcja systemowa, tekst = znane dane + tytuł + opis (≤ 12 000 znaków)
     claude_cli.py     claude -p --json-schema (stdin, bez narzędzi), token_expiry_warning
-    registry.py       make_providers(cfg): główny + zapasowy; anthropic_api/google → „E4”
+    registry.py       make_providers(cfg): główny + zapasowy; anthropic_api/google → „E5”
   web/                (E1.6) — tylko interfejs
     app.py            create_app(cfg, session_factory=None): FastAPI, Jinja2, /static (htmx, CSS,
                       Leaflet 1.9.4, map.js)
@@ -147,7 +147,7 @@ Zasady wprowadzone w E1.5:
 Zasady wprowadzone w E1.6:
 - **Lista filtrowana w Pythonie** na wierszach z wartości efektywnych (nadpisania), proste warunki (aktywność, status) w SQL.
 - **Strony i API wołają te same usługi**; test pilnuje, że każda trasa strony ma odpowiednik w `/api/v1`. Strony działają bez JS (formularze + przekierowanie 303), htmx podmienia fragmenty.
-- **Kryteria** = model `Criteria` (pydantic) — parametry adresu listy, parametry API (`Query()` z modelem) i zawartość plików YAML (raport E2).
+- **Kryteria** = model `Criteria` (pydantic) — parametry adresu listy, parametry API (`Query()` z modelem) i zawartość plików YAML (raport E4).
 - `serve` domyślnie na `127.0.0.1` (decyzja 0008); migracje przy starcie.
 
 Zasady wprowadzone w E1.7:

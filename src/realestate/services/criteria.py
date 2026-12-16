@@ -95,7 +95,7 @@ def load(cfg: AppConfig, name: str) -> Criteria:
 
 
 def load_file(path: Path) -> Criteria:
-    """Plik kryteriów spoza katalogu (np. `report --criteria PLIK`, E2)."""
+    """Plik kryteriów spoza katalogu (np. `report --criteria PLIK`, E4)."""
     return from_file_data(_read(path))
 
 

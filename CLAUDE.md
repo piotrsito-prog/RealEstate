@@ -8,7 +8,7 @@ RealEstate — aplikacja (Python) cyklicznie skanująca portale z ofertami sprze
 
 ## Status
 
-Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe), **E1.8** (mapa OSM i oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski), **E1.9** (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi). Następny krok: **E2** (raport e-mail, RCN). Stan etapów: [docs/index.md](docs/index.md).
+Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan najmu, geokodowanie Nominatim), **E1.4** (analiza LLM `claude -p`), **E1.5** (dopasowanie najmu, ROI, kredyt, okazje), **E1.6** (WWW: lista, filtry, kryteria, statusy; `/api/v1`), **E1.7** (szczegóły, edycja, najem, zadania w tle z blokadami), **E1.7.1** (zatrzymanie i wycofanie zadań), **E1.7.2** (statystyki bazy, ciemny motyw), **E1.7.3** (analiza LLM tylko dla wybranych ofert: kolejka, okno czasowe), **E1.8** (mapa OSM i oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski), **E1.9** (mapy okolicy i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi). Następny krok: **E2** (Rejestr Cen Nieruchomości). Stan etapów: [docs/index.md](docs/index.md).
 
 ## Dokumentacja — czytaj przed pracą
 
@@ -20,7 +20,7 @@ Zrobione: **E1.1** (szkielet), **E1.2** (skan sprzedaży Otodom), **E1.3** (skan
 
 ## Sposób pracy (szczegóły: docs/knowledge/dev-workflow.md)
 
-1. Każdy krok (E1.1 … E5) na osobnej gałęzi, np. `e1.2-otodom-sale`.
+1. Każdy krok (E1.1 … E6) na osobnej gałęzi, np. `e1.2-otodom-sale`.
 2. Plan kroku w trybie planowania → zapisz jako `docs/plans/E?.?.md` wg `docs/plans/_template.md`.
 3. Implementacja z testami; testy bez sieci (fixtures w `tests/fixtures/`).
 4. Commity małe, z ID wymagań w opisie.
@@ -56,7 +56,7 @@ uv run realestate analyze [--since "RRRR-MM-DD GG:MM" | --since-hours N | --queu
                                           # analiza LLM: kolejka + okno czasowe (domyślnie 24 h), od najnowszych
 uv run realestate analyze --property ID [--force]   # jedna nieruchomość
 uv run realestate recalc [--property ID | --all]      # dopasowanie najmu, ROI, okazje
-uv run realestate run                     # scan → analyze → recalc (raport: E2)
+uv run realestate run                     # scan → analyze → recalc (raport: E4)
 uv run realestate serve [--host H --port P]   # strona http://127.0.0.1:8000, API /api/v1, /docs
 uv run realestate --trigger cron run      # wyzwalacz w historii przebiegów (cli/cron/web)
 uv run python scripts/capture_fixture.py URL NAZWA   # nowa fixture Otodom

@@ -10,7 +10,7 @@ updated: 2026-12-14
 ### REP-01 — Wysyłka
 Raport HTML wysyłany przez SMTP Gmail (`smtp.gmail.com:587`, STARTTLS) z hasłem aplikacji z `.env`. Odbiorcy w `report.recipients`. Udana wysyłka zapisuje `report_sent`. `--dry-run` zapisuje HTML do pliku bez wysyłki.
 - Akceptacja: test z podstawionym serwerem SMTP.
-- Etap: E2 · Status: planned
+- Etap: E4 · Status: planned
 
 ### REP-02 — Układ raportu
 Kolejność sekcji:
@@ -22,8 +22,8 @@ Kolejność sekcji:
 
 Każda pozycja: adres jako link do ogłoszenia, metraż, cena, inwestycja, ROI, rabat, flagi; link do szczegółów na lokalnej stronie WWW. Bez danych kontaktowych (GEN-03). Odrzucone pominięte.
 - Akceptacja: test renderowania na danych przykładowych — kolejność sekcji jak wyżej.
-- Etap: E2 · Status: planned
+- Etap: E4 · Status: planned
 
 ### REP-03 — Brak treści
 Gdy nie ma nowych pozycji ani błędów, raport jest wysyłany z krótką informacją „brak nowości” (konfigurowalne: `report.send_empty`, domyślnie `true`).
-- Etap: E2 · Status: planned
+- Etap: E4 · Status: planned

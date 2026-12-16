@@ -8,7 +8,7 @@
   <form method="post" action="/jobs" class="inline"><input type="hidden" name="kind" value="{{ kind }}">
     <button {% if current %}disabled title="trwa zadanie"{% endif %}>{{ label }}</button></form>
   {% endfor %}
-  <button disabled title="etap E2">RCN</button><button disabled title="etap E2">Raport</button>
+  <button disabled title="etap E2">RCN</button><button disabled title="etap E4">Raport</button>
 </div>
 <form method="post" action="/jobs" class="analyze-form">
   <input type="hidden" name="kind" value="analyze">

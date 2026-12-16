@@ -653,12 +653,12 @@ def report(
     dry_run: Annotated[bool, typer.Option(help="Zapisz HTML zamiast wysyłać.")] = False,
 ) -> None:
     """Raport e-mail."""
-    _not_implemented("report", "E2")
+    _not_implemented("report", "E4")
 
 
 @app.command()
 def run() -> None:
-    """Całość: scan, analyze, recalc --all (raport — E2). Kroki wykonują się mimo błędów."""
+    """Całość: scan, analyze, recalc --all (raport — E4). Kroki wykonują się mimo błędów."""
     cfg = _load()
     ok = True
     engine = None
@@ -684,7 +684,7 @@ def run() -> None:
                     t.add(title, res)
                     ok = ok and not res.errors
                 t.progress((i + 1) / (len(steps) + 1))
-            typer.echo("== report == pominięty — etap E2")
+            typer.echo("== report == pominięty — etap E4")
     except typer.Exit:
         raise
     except Exception as e:

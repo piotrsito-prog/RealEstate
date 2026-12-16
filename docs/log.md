@@ -7,6 +7,12 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — zmiana planu etapów (decyzja użytkownika)
+- E2 = tylko RCN. Raport e-mail (REP-01…03) i prywatność (GEN-03) → nowy E4.
+- E3 rozbity: E3.1 OLX, telefony, kandydaci do scalenia; E3.2 refaktoryzacja pod łatwe dodawanie portali; E3.3 Oferty.net; E3.4 Nieruchomosci-online.pl; E3.5 Adresowo.pl; E3.6 Morizon; E3.7 Gratka.pl; E3.8 Domiporta.pl.
+- Dawny E4 (Docker, Claude z tokenem, dostawcy `anthropic_api`/`google`, cron) → E5; dawny E5 (kredyt, API pod Androida) → E6.
+- Zaktualizowano `docs/index.md`, etapy w `docs/spec/`, strony wiedzy, decyzję 0008, CLAUDE.md oraz komunikaty w kodzie; plany E1.x zostały bez zmian (zapis stanu z chwili planowania).
+
 ## 2026-12-16 — poprawka: pozycja zastępcza w wynikach Otodom
 - Zgłoszenie: ogłoszenie 9000062407 — adres z innej oferty, bardzo długa historia cen.
 - Przyczyna: od 2026-12-15 Otodom dodaje na każdej stronie wyników pozycję z `id` 9000xxxxxx (wspólnym dla wszystkich stron), datą 1999-02-29 i `slug` innego ogłoszenia za każdym razem; parser brał `id` jako `portal_id`, więc różne oferty trafiały do jednego rekordu (także w najmie).

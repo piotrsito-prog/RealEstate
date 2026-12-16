@@ -185,5 +185,5 @@
 <p class="muted">{{ d.llm.provider }} · {{ d.llm.model or '' }} · {{ d.llm.created_at|dt }} · {{ 'poprawny' if d.llm.valid else 'niepoprawny' }} · prób: {{ d.llm.attempts }}{% if d.llm.error %} · {{ d.llm.error }}{% endif %}</p>
 <pre class="raw">{{ d.llm.raw_json|tojson(indent=2) }}</pre>
 {% else %}<p class="muted">Brak.</p>{% endif %}
-<p class="muted">Porównanie z RCN — etap E2; kandydaci do scalenia — E3.</p>
+<p class="muted">Porównanie z RCN — etap E2; kandydaci do scalenia — E3.1.</p>
 {% endblock %}

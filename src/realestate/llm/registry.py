@@ -11,14 +11,14 @@ IMPLEMENTED = {"claude_cli"}
 
 
 class NotImplementedProvider:
-    """Dostawca przewidziany w konfiguracji, ale jeszcze niezaimplementowany (E4)."""
+    """Dostawca przewidziany w konfiguracji, ale jeszcze niezaimplementowany (E5)."""
 
     def __init__(self, name: str):
         self.name = name
         self.model: str | None = None
 
     def extract(self, listing_text, known_fields):
-        raise ProviderUnavailable(f"dostawca {self.name} niezaimplementowany — etap E4")
+        raise ProviderUnavailable(f"dostawca {self.name} niezaimplementowany — etap E5")
 
 
 def make_provider(name: str, cfg: AppConfig, secrets: Secrets | None = None) -> LlmProvider:

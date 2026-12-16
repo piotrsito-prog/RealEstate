@@ -7,12 +7,12 @@ updated: 2026-12-15
 
 # Skanowanie portali
 
-Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3), kolejne (Gratka, Morizon, Nieruchomosci-online, Domiporta) później jako wtyczki. Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md).
+Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wtyczki po refaktoryzacji pod łatwe dodawanie portali (E3.2): Oferty.net (E3.3), Nieruchomosci-online.pl (E3.4), Adresowo.pl (E3.5), Morizon (E3.6), Gratka.pl (E3.7), Domiporta.pl (E3.8). Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md).
 
 ### SCAN-01 — Interfejs wtyczki portalu
 Każdy portal to wtyczka o wspólnym interfejsie (`realestate.portals.base.Portal`): `search_urls(profile) -> list[str]`, `page_url(url, page)`, `parse_search(html) -> SearchPage[ListingSummary]`, `parse_detail(html) -> ListingDetail` oraz `page_marker` (znacznik strony z danymi). Wtyczka nie pobiera stron sama — robi to wspólny `Fetcher` (opóźnienia, ponowienia, blokady, Playwright), więc parsowanie testujemy na zapisanych stronach. Pobieranie telefonu (`fetch_phone`) dojdzie w E3 (SCAN-06). Dodanie portalu nie wymaga zmian poza wtyczką i rejestracją (`register()`).
 - Akceptacja: wtyczka testowa (fake) przechodzi przez tę samą usługę skanu co Otodom.
-- Etap: E1.2 · Status: done (2026-12-14; `fetch_phone` — E3)
+- Etap: E1.2 · Status: done (2026-12-14; `fetch_phone` — E3.1)
 
 ### SCAN-02 — Wyszukiwanie wg profilu
 Skaner pobiera strony wyników dla każdego włączonego profilu, do `max_pages`, z kryteriami: cena całkowita, cena/m², metraż, liczba pokoi, data wystawienia (maks. wiek), obszar (miasto, dzielnice). Kryteria, których portal nie obsługuje w zapytaniu, są stosowane jako filtr po pobraniu.
@@ -39,7 +39,7 @@ Dla danych zebranych wcześniej: `db refresh-details` uzupełnia puste ogrzewani
 ### SCAN-06 — Telefony
 Dla **nowych ogłoszeń sprzedaży**, które przeszły kryteria profilu, skaner pobiera numer telefonu (osobne zapytanie „pokaż numer”), z opóźnieniem jak inne zapytania. Wyłącznik `scan.fetch_phones`. Dla ofert najmu telefony nie są pobierane. Telefon można też wpisać ręcznie.
 - Akceptacja: przy `fetch_phones: false` nie jest wykonywane żadne zapytanie o telefon.
-- Etap: E3 · Status: planned
+- Etap: E3.1 · Status: planned
 
 ### SCAN-07 — Uprzejmość i odporność
 Losowe opóźnienie `scan.delay_s` między zapytaniami do portalu; limit stron na profil; ponowienie przy błędzie przejściowym (maks. 3, z rosnącym odstępem). Najpierw zwykłe zapytanie HTTP; Playwright tylko gdy zwykłe zapytanie zostanie zablokowane lub strona wymaga JS.
@@ -54,9 +54,9 @@ W trybie Playwright skaner automatycznie akceptuje baner zgody na cookies, jeśl
 ### SCAN-09 — Cloudflare i CAPTCHA
 Playwright używa **trwałego profilu przeglądarki** (zapamiętane ciasteczka). Wyzwanie Cloudflare przechodzone samoczynnie przez przeglądarkę jest akceptowalne. Gdy pojawi się CAPTCHA lub wyzwanie wymagające interakcji, skan danego portalu jest przerywany, a błąd trafia do historii przebiegu i do raportu. Komenda `browser-login` otwiera widoczną przeglądarkę z tym samym profilem, aby użytkownik raz przeszedł test ręcznie. **System nie rozwiązuje CAPTCHA automatycznie i nie używa technik ukrywania automatu** ([decyzja 0005](../decisions/0005-zasady-scrapingu.md)).
 - Akceptacja: wykrycie strony CAPTCHA (zapisany HTML) przerywa skan portalu z błędem `blocked`, pozostałe portale/kroki działają dalej.
-- Etap: E1.2 · Status: done (2026-12-14; zapis błędu do historii przebiegu — JOB, E1.6; do raportu — E2. Zablokowany portal nie dezaktywuje swoich ogłoszeń. Okno `browser-login` do sprawdzenia ręcznie przez użytkownika)
+- Etap: E1.2 · Status: done (2026-12-14; zapis błędu do historii przebiegu — JOB, E1.6; do raportu — E4. Zablokowany portal nie dezaktywuje swoich ogłoszeń. Okno `browser-login` do sprawdzenia ręcznie przez użytkownika)
 
 ### SCAN-10 — OLX
 Wtyczka OLX (sprzedaż; najem opcjonalnie) wg SCAN-01..09. Ogłoszenia OLX przekierowujące do Otodom są rozpoznawane i łączone z istniejącym ogłoszeniem Otodom (nie tworzą nowej nieruchomości).
 - Akceptacja: test na zapisanych stronach OLX, w tym ogłoszenie przekierowujące do Otodom.
-- Etap: E3 · Status: planned
+- Etap: E3.1 · Status: planned

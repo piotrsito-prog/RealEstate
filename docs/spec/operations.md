@@ -8,13 +8,13 @@ updated: 2026-12-14
 # Eksploatacja
 
 ### OPS-01 — Harmonogram
-Program wykonuje jednorazowe przebiegi; cykliczność zapewnia system: Harmonogram zadań Windows (testy) lub cron na serwerze (E4). Domyślnie: `run` raz dziennie, `rcn-sync` raz w miesiącu, `backup` raz dziennie. Przykładowe wpisy harmonogramu są w repo.
-- Etap: E1.1 (Windows), E4 (cron) · Status: in-progress (Windows: scripts/windows/register-tasks.ps1; cron: E4)
+Program wykonuje jednorazowe przebiegi; cykliczność zapewnia system: Harmonogram zadań Windows (testy) lub cron na serwerze (E5). Domyślnie: `run` raz dziennie, `rcn-sync` raz w miesiącu, `backup` raz dziennie. Przykładowe wpisy harmonogramu są w repo.
+- Etap: E1.1 (Windows), E5 (cron) · Status: in-progress (Windows: scripts/windows/register-tasks.ps1; cron: E5)
 
 ### OPS-02 — Docker Compose
 Wdrożenie na serwer Linux w sieci lokalnej przez Docker Compose: kontener aplikacji (`serve`) i harmonogram (cron w kontenerze lub osobny serwis), wolumeny na bazę, kopie, profil przeglądarki i konfigurację. Obraz zawiera Playwright z przeglądarką i Claude Code CLI. Uwierzytelnienie Claude przez `CLAUDE_CODE_OAUTH_TOKEN` (z `claude setup-token`); `ANTHROPIC_API_KEY` nie może być ustawione w kontenerze, jeśli dostawcą jest `claude_cli` (ma pierwszeństwo).
 - Akceptacja: `docker compose up` na czystym serwerze uruchamia stronę; `docker compose run app run` wykonuje pełny przebieg.
-- Etap: E4 · Status: planned
+- Etap: E5 · Status: planned
 
 ### OPS-03 — Kopie zapasowe
 Codzienna kopia bazy SQLite (spójna — przez API kopii SQLite, nie kopiowanie pliku w trakcie zapisu) do `backup.dir`, rotacja 14 dziennych i 6 miesięcznych. Nieudana kopia → ostrzeżenie w raporcie.

@@ -52,10 +52,18 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.8 | Mapa OSM, oferty najmu z mapy, wzory, próba rabatu, ogrzewanie, stan deweloperski (WEB-12, WEB-13, CALC-09, DATA-09) | **done** — [plan](plans/E1.8.md) |
 | E1.8.1 | Filtr rynku (pierwotny / wtórny) na liście (WEB-02) | **done** |
 | E1.9 | Mapy okolicy (Overpass) i próby rabatu, udział, licytacja, edycja z wartościami bieżącymi (WEB-14, WEB-15, DATA-10, DATA-11) | **done** — [plan](plans/E1.9.md) |
-| E2 | Raport e-mail, Rejestr Cen Nieruchomości | planned |
-| E3 | OLX, telefony, kandydaci do scalenia | planned |
-| E4 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
-| E5 | Rozbudowa logiki kredytowej, kompletne API pod Androida | planned |
+| E2 | Rejestr Cen Nieruchomości (RCN-01…04) | planned |
+| E3.1 | OLX, telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | planned |
+| E3.2 | Refaktoryzacja pod łatwe dodawanie kolejnych portali | planned |
+| E3.3 | Portal Oferty.net | planned |
+| E3.4 | Portal Nieruchomosci-online.pl | planned |
+| E3.5 | Portal Adresowo.pl | planned |
+| E3.6 | Portal Morizon | planned |
+| E3.7 | Portal Gratka.pl | planned |
+| E3.8 | Portal Domiporta.pl | planned |
+| E4 | Raport e-mail, prywatność danych (REP-01…03, GEN-03) | planned |
+| E5 | Wdrożenie Docker na serwer Linux, Claude z tokenem | planned |
+| E6 | Rozbudowa logiki kredytowej, kompletne API pod Androida | planned |
 
 ## Do zmiany (przypomnienia)
 

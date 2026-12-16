@@ -21,7 +21,7 @@ Narzędzie dla jednego użytkownika (inwestora prywatnego), które:
 
 ## Poza zakresem
 
-- Aplikacja Android (wymagamy tylko kompletnego API — E5).
+- Aplikacja Android (wymagamy tylko kompletnego API — E6).
 - Wielu użytkowników, konta, logowanie (patrz [decyzja 0004](../decisions/0004-lan-bez-logowania.md)).
 - Automatyczne rozwiązywanie CAPTCHA i ukrywanie automatu przed zabezpieczeniami portali (patrz [decyzja 0005](../decisions/0005-zasady-scrapingu.md)).
 - Publikowanie lub udostępnianie zebranych danych osobom trzecim.
@@ -68,9 +68,9 @@ Cała logika biznesowa jest w warstwie usług, z której korzystają CLI, strona
 ### GEN-02 — Niezależność od systemu operacyjnego
 Aplikacja działa na Windows 11 (rozwój, testy) i Linux (serwer). Ścieżki, harmonogram i sekrety nie zależą od systemu.
 - Akceptacja: testy przechodzą na Windows i w kontenerze Linux.
-- Etap: E1.1 (Windows), E4 (Linux) · Status: in-progress (Windows: E1.1; Linux: E4)
+- Etap: E1.1 (Windows), E5 (Linux) · Status: in-progress (Windows: E1.1; Linux: E5)
 
 ### GEN-03 — Prywatność danych
 Dane osobowe (imiona agentów, telefony) są przechowywane wyłącznie lokalnie, na użytek własny. Raport e-mail nie zawiera telefonów.
 - Akceptacja: szablon raportu nie zawiera pól kontaktowych.
-- Etap: E2 · Status: planned
+- Etap: E4 · Status: planned

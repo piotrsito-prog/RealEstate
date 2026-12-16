@@ -8,7 +8,7 @@ updated: 2026-12-15
 
 Ustalenia z realizacji E1.1.
 
-- **Narzędzia**: Python 3.14.7, uv 0.12.23. Docker nie jest zainstalowany lokalnie (potrzebny dopiero w E4).
+- **Narzędzia**: Python 3.14.7, uv 0.12.23. Docker nie jest zainstalowany lokalnie (potrzebny dopiero w E5).
 - **Zmienne środowiska użytkownika**: w systemie ustawiona jest zmienna `GOOGLE_API_KEY`. `Secrets` (pydantic-settings) czyta środowisko **przed** `.env`, więc aplikacja ją widzi. Testy sekretów muszą czyścić zmienne (`monkeypatch.delenv` dla wszystkich pól `Secrets`).
 - **Kodowanie w konsoli**: w PowerShell polskie znaki z CLI wyświetlają się poprawnie; w Git Bash (potok) pojawiają się krzaki — to tylko wyświetlanie, nie błąd aplikacji.
 - **Zawieszone przebiegi pytest** (2026-12-14/15): kilka razy `uv run pytest` wisiał bez końca (także samo zbieranie testów). Przyczyna: katalog `%TEMP%\pytest-of-<użytkownik>\pytest-current` (punkt reparse tworzony przez pytest) został zablokowany po przerwanym przebiegu — „Access is denied” przy usuwaniu, także `rmdir`; dodatkowo `.pytest_cache` zgłasza `WinError 183`. Obejście do czasu restartu Windows: `python -m pytest -p no:cacheprovider --basetemp=<nowy katalog>` (unikalny przy każdym uruchomieniu) i `-o faulthandler_timeout=60` (zrzut stosu wiszącego testu). `timeout` z Git Bash nie zabija procesu Pythona uruchomionego przez `uv run` — wiszący przebieg trzeba zatrzymać osobno.

@@ -47,7 +47,7 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 - `target{…}` — te same dane w innej postaci (`Floor_no: ["floor_2"]`, `Extras_types`, `Rent`).
 - `location.coordinates{latitude,longitude}`, `location.address.street`, `location.reverseGeocoding` jak w wynikach.
 - `agency{name,address,…}`, `owner`, `contactDetails{name,type,hasPhoneNumber,phones:[]}`.
-- **Telefon nie jest w danych strony** (`phones: []`, `hasPhoneNumber: true`) — „pokaż numer” to osobne zapytanie (E3, SCAN-06).
+- **Telefon nie jest w danych strony** (`phones: []`, `hasPhoneNumber: true`) — „pokaż numer” to osobne zapytanie (E3.1, SCAN-06).
 - Pełna strona ogłoszenia ≈ 0,5 MB; snapshot `ad` (JSON) zapisywany do `paths.snapshot_dir`.
 
 ## Najem (zweryfikowane 2026-12-14, E1.3)
@@ -61,7 +61,7 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 
 ## Do ustalenia
 
-- Endpoint „pokaż numer” (E3).
+- Endpoint „pokaż numer” (E3.1).
 - Wygląd strony wyzwania/CAPTCHA Otodom (jeszcze nie wystąpiła).
 - Ogłoszenie prywatne (pola `owner`/`contactDetails` przy `advertiserType: private`).
 - Czy pozycje z ID `9000…` w wynikach najmu to zawsze kopie (deduplikacja ofert najmu).
