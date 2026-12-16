@@ -180,6 +180,21 @@ def _fmt(v: float) -> str:
 # --- wtyczka --------------------------------------------------------------------
 
 
+# Pozycja zastępcza w wynikach (od 2026-12-15): `id` z puli 9000xxxxxx wspólny dla
+# wszystkich stron, `dateCreated` 1999-02-29, a `slug` za każdym razem wskazuje inne
+# ogłoszenie. Prawdziwe ogłoszenie i tak występuje w zwykłych wynikach (SCAN-04).
+PLACEHOLDER_MIN_ID = 9_000_000_000
+
+
+def _is_placeholder(i: dict[str, Any]) -> bool:
+    try:
+        if int(i["id"]) >= PLACEHOLDER_MIN_ID:
+            return True
+    except TypeError, ValueError:
+        return True
+    return str(i.get("dateCreated") or "").startswith("1999-")
+
+
 class OtodomPortal:
     name = "otodom"
     page_marker = "__NEXT_DATA__"
@@ -236,7 +251,11 @@ class OtodomPortal:
         if not sa:
             return SearchPage(items=[], current_page=1, total_pages=0)
         pag = sa.get("pagination") or {}
-        items = [self._summary(i) for i in sa.get("items") or [] if i.get("id") and i.get("slug")]
+        items = [
+            self._summary(i)
+            for i in sa.get("items") or []
+            if i.get("id") and i.get("slug") and not _is_placeholder(i)
+        ]
         return SearchPage(
             items=items,
             current_page=int(pag.get("currentPage") or 1),

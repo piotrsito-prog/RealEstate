@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -13,6 +14,7 @@ from realestate.portals.otodom import (
     ParseError,
     floor_from,
     html_to_text,
+    next_data,
     rooms_from,
 )
 
@@ -136,6 +138,19 @@ def test_parse_search_fixture():
     assert s.published_at == datetime(2026, 12, 14, 14, 28, 28)
     assert s.market is None  # bez developmentId nie wiadomo
     assert all(i.city == "Warszawa" for i in page.items)
+
+
+def test_parse_search_skips_placeholder():
+    """Pozycja zastępcza Otodom (id 9000xxxxxx, data 1999) nie jest ogłoszeniem — SCAN-04."""
+    html = (FIX / "search_mokotow.html").read_text(encoding="utf-8")
+    real = [i.portal_id for i in P.parse_search(html).items]
+    data = next_data(html)
+    items = data["props"]["pageProps"]["data"]["searchAds"]["items"]
+    fake = dict(items[0], id=9000062410, slug="inne-ogloszenie-ID4EqnU")
+    old_date = dict(items[1], id=68000001, slug="stara-ID4Eaaa", dateCreated="1999-02-29 00:00:01")
+    items[:0] = [fake, old_date]
+    doc = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps(data) + "</script>"
+    assert [i.portal_id for i in P.parse_search(doc).items] == real
 
 
 def test_parse_detail_fixture():

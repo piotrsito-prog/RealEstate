@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — poprawka: pozycja zastępcza w wynikach Otodom
+- Zgłoszenie: ogłoszenie 9000062407 — adres z innej oferty, bardzo długa historia cen.
+- Przyczyna: od 2026-12-15 Otodom dodaje na każdej stronie wyników pozycję z `id` 9000xxxxxx (wspólnym dla wszystkich stron), datą 1999-02-29 i `slug` innego ogłoszenia za każdym razem; parser brał `id` jako `portal_id`, więc różne oferty trafiały do jednego rekordu (także w najmie).
+- Parser pomija takie pozycje (SCAN-04); z bazy usunięto 3 nieruchomości i 3 oferty najmu z tymi ID (prawdziwe ogłoszenia były już w bazie osobno), ręczne oferty najmu przeniesiono do właściwej nieruchomości.
+
 ## 2026-12-15 — E1.9 mapy okolicy i próby rabatu, udział, licytacja, edycja (done)
 - Zgłoszenie użytkownika (9 punktów):
   1. próba rabatu z mapy;
