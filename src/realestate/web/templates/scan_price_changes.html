@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Zmiany cen — RealEstate{% endblock %}
+{% block content %}
+{% set s = d.stat %}
+<h1>Zmiany cen — {{ s.portal }} ({{ TX_LABELS[s.transaction] }}), skan {{ s.scan_at|ts }} UTC</h1>
+<p><a href="/stats/scans">&larr; Statystyki skanów</a>{% if s.run_id %} · <a href="/jobs/{{ s.run_id }}">przebieg #{{ s.run_id }}</a>{% endif %} · <a href="/api/v1/stats/scans/{{ s.id }}/price-changes">JSON</a></p>
+{% if not d.supported %}
+<p class="muted">Najem nie ma historii czynszów — dostępna jest tylko liczba zmian ({{ s.price_changes }}).</p>
+{% else %}
+<table class="list">
+  <thead><tr><th>Nieruchomość</th><th>Dzielnica</th><th>Portal</th><th>Cena przed</th><th>Cena po</th><th>Różnica zł</th><th>Różnica %</th><th>zł/m² po</th></tr></thead>
+  <tbody>
+  {% for x in d.changes %}
+  <tr>
+    <td><a href="/properties/{{ x.property_id }}">{{ x.title or ('#' ~ x.property_id) }}</a> <a href="{{ x.url }}" target="_blank" rel="noopener" class="muted">ogłoszenie</a></td>
+    <td>{{ x.district or '—' }}</td><td>{{ x.portal }}</td>
+    <td class="n">{{ x.before|money }}</td><td class="n">{{ x.after|money }}</td>
+    <td class="n">{{ x.diff|money }}</td><td class="n">{{ x.diff_pct|pct }}</td><td class="n">{{ x.price_m2_after|money }}</td>
+  </tr>
+  {% else %}<tr><td colspan="8">Brak zmian cen w tym skanie.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<p class="muted">Zmiany zapisane w historii cen ze znacznikiem czasu skanu, dla całego portalu (przy kilku profilach z tym samym portalem lista jest wspólna).</p>
+{% endif %}
+{% endblock %}

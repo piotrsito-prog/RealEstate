@@ -2,6 +2,7 @@
 {% block title %}Statystyki — RealEstate{% endblock %}
 {% block content %}
 <h1>Statystyki bazy</h1>
+<p><a href="/stats/scans">Statystyki skanów</a> — portale, strony, nowe i znane ogłoszenia, wnioski.</p>
 {% with db=s.db %}{% include "_db_state.html" %}{% endwith %}
 
 <section class="tiles">
@@ -51,6 +52,7 @@
 </section>
 
 <h2>Ostatnie przebiegi</h2>
+<p class="muted">Skany per portal: <a href="/stats/scans">Statystyki skanów</a>.</p>
 <table class="list">
   <thead><tr><th>Zadanie</th><th>Ostatni</th><th>Start (UTC)</th><th>Koniec</th><th>Stan</th><th>Błędy</th><th>Ostatni udany</th></tr></thead>
   <tbody>

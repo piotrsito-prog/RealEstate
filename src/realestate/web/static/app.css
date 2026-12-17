@@ -102,3 +102,9 @@ table.kv.edit td.current { min-width:9em; }
 /* E2: mapa transakcji RCN (RCN-05) — lista transakcji budynku w dymku */
 .rcn-popup ul { margin:.3em 0; padding-left:1.1em; max-height:16em; overflow-y:auto; }
 .rcn-popup li { margin:.15em 0; font-size:12px; } .rcn-popup li button { font-size:11px; padding:0 .4em; }
+/* E1.16: statystyki skanów (WEB-20) */
+.flag-warn { background:#5a1e02; color:#ffb07a; } .flag-info { background:#0c2d6b; color:#a5c8ff; }
+.insights { list-style:none; padding:0; } .insight { margin:.4rem 0; padding:.3rem .5rem; border-left:3px solid var(--line); }
+.insight-warning { border-left-color:var(--warn); } .insight-info { border-left-color:#1f6feb; }
+table.scan-stats tr.run-row td { background:var(--surface); font-weight:600; }
+form.filters label { margin-right:.8rem; } ul.legend li { margin:.2rem 0; }
