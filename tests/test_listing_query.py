@@ -238,3 +238,39 @@ def test_share_and_auction_flags_and_filters(session, cfg):
     assert set(rows(share="partial")) == {half.id}
     assert set(rows(auction=True)) == {auc.id}
     assert set(rows(auction=False)) == {whole.id, half.id}
+
+
+def _key(r, k, o):
+    """Klucz porównania jednego poziomu: puste na końcu, kierunek przez negację."""
+    v = getattr(r, k)
+    if v is None:
+        return (1, 0)
+    if isinstance(v, str):
+        v = v.casefold()
+        return (0, v) if o == "asc" else (0, tuple(-ord(ch) for ch in v))
+    return (0, v if o == "asc" else -v)
+
+
+def test_sort_multilevel(session, cfg, data):
+    """WEB-02: drugi i trzeci poziom rozstrzygają remisy poprzedniego."""
+    rows = load_rows(session, cfg, NOW)
+    levels = [("district", "asc"), ("price_m2", "desc"), ("price", "asc")]
+    out = sort_rows(rows, *levels[0], then=levels[1:])
+    keys = [tuple(_key(r, k, o) for k, o in levels) for r in out]
+    assert keys == sorted(keys)
+    # remisy na pierwszym poziomie są i drugi poziom je porządkuje
+    assert len({r.district for r in out}) < len(out)
+
+
+def test_sort_levels_from_criteria(session, cfg, data):
+    c = Criteria(sort="district", order="asc", sort2="price", order2="desc", active=None)
+    out = query(session, cfg, c, now=NOW).rows
+    keys = [(_key(r, "district", "asc"), _key(r, "price", "desc")) for r in out]
+    assert keys == sorted(keys)
+    assert c.then_sort() == [("price", "desc")]
+
+
+def test_sort_repeated_key_ignored(session, cfg, data):
+    rows = load_rows(session, cfg, NOW)
+    a = sort_rows(rows, "price", "asc", then=[("price", "desc"), ("", "asc")])
+    assert [r.id for r in a] == [r.id for r in sort_rows(rows, "price", "asc")]
