@@ -789,6 +789,40 @@ def _pending(session: Session, portal: str) -> int:
     return session.scalar(select(func.count()).select_from(_queue(portal).subquery())) or 0
 
 
+def fetch_property_details(
+    session: Session, cfg: AppConfig, prop: Property, fetcher: PageFetcher,
+    now: datetime | None = None,
+) -> list[str]:  # fmt: skip
+    """SCAN-05, LLM-03: szczegóły aktywnych ogłoszeń nieruchomości bez nich — na żądanie,
+    przed analizą jednej nieruchomości (skan pobiera je z limitem `max_details_per_run`).
+    Zwraca błędy pobierania."""
+    now = now or utcnow()
+    errors: list[str] = []
+    todo = [x for x in prop.listings if x.active and x.details_fetched_at is None]
+    for lst in todo:
+        portal = get_portal(lst.portal)
+        if portal is None:
+            continue
+        try:
+            html = fetcher.get(lst.url, portal=portal.name, expect=detail_marker(portal))
+            detail = portal.parse_detail(html)
+        except NotFound:
+            log.info("ogłoszenie usunięte: %s", lst.url)
+            lst.details_fetched_at = now
+            lst.active = False
+            session.commit()
+            continue
+        except (PortalBlocked, FetchError, ParseError) as e:
+            errors.append(f"szczegóły {lst.url}: {e}")
+            log.error("szczegóły %s: %s", lst.url, e)
+            continue
+        apply_detail(lst, detail, now, cfg.snapshot_dir)
+        if cfg.scan.phones_from_description:
+            set_phone_from_description(lst)
+        session.commit()
+    return errors
+
+
 def _fetch_details(
     session: Session,
     cfg: AppConfig,

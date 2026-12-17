@@ -458,6 +458,28 @@ def _floorplan_step(session, cfg: AppConfig, ids=None, *, force: bool = False):
     return res
 
 
+def _details_before_analyze(session, cfg: AppConfig, property_id: int | None,
+                            force: bool) -> list[str]:  # fmt: skip
+    """LLM-03: analiza jednej nieruchomości, której ogłoszenia nie mają jeszcze szczegółów
+    (opisu) — pobranie strony ogłoszenia (sieć), zamiast czekać na kolejny skan."""
+    from realestate.db.models import AnalysisState, Property
+    from realestate.services.scan import fetch_property_details
+
+    if property_id is None:
+        return []
+    prop = session.get(Property, property_id)
+    if prop is None or (prop.analysis_state is not AnalysisState.PENDING and not force):
+        return []  # błąd zgłosi analiza
+    if any(x.description for x in prop.listings):
+        return []
+    typer.echo("Pobieranie szczegółów ogłoszenia (brak opisu)...")
+    fetcher = make_fetcher(cfg)
+    try:
+        return fetch_property_details(session, cfg, prop, fetcher)
+    finally:
+        _close(fetcher)
+
+
 def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force: bool = False,
                   selection=None, floorplan: bool | None = None):  # fmt: skip
     from realestate.llm.claude_cli import token_expiry_warning
@@ -474,10 +496,12 @@ def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force
             selection = _selection(cfg)
         if property_id is None:
             typer.echo(f"Zakres: {_describe(selection)}")
+        fetch_errors = _details_before_analyze(session, cfg, property_id, force)
         res = do_analyze(session, cfg, providers, geocoder, property_id=property_id, force=force,
                          selection=selection)  # fmt: skip
     finally:
         _close(geocoder)
+    res.errors = fetch_errors + res.errors
     typer.echo(
         f"Przeanalizowane: {res.analyzed}\n"
         f"W kolejce LLM pozostało: {res.queued}\n"

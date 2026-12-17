@@ -7,6 +7,9 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — poprawka: analiza jednej oferty bez szczegółów
+- LLM-03: `analyze --property ID` (także przycisk w UI) dla oferty, której ogłoszenia nie mają jeszcze pobranych szczegółów, pobiera najpierw ich strony (`services.scan.fetch_property_details`) zamiast kończyć błędem „brak opisu ogłoszenia (szczegóły w skanie)”. Zgłoszenie: Otodom 68744282 — skan pobiera szczegóły z limitem `scan.max_details_per_run`, świeże oferty czekały na kolejny skan.
+
 ## 2026-12-17 — E3.2 Adresowo.pl (done)
 - Krok 0 (14 zapytań, [e32-check](sources/e32-check-2026-12-17.md)): listy dzielnic mieszczą się w limicie 21 stron (Mokotów 306, Wola 234, Ochota 111), miasto nie (3228); strona poza zakresem zwraca stronę 1 (canonical bez `_l`); **strona ogłoszenia ma dokładny metraż**; najem: „+ opłaty”, „Kaucja”, JSON-LD z ceną 0; telefon za reCAPTCHA — nie pobieramy.
 - SCAN-12: wtyczka `portals/adresowo.py` (selectolax/lexbor — nowa zależność), `portals/warsaw_areas.py` (osiedla MSI → dzielnica); sprzedaż wg list dzielnic (bez dzielnic — 18 list), najem z listy miasta, filtr lokalny wszystkich kryteriów, szczegóły z nagłówka i JSON-LD, najem bez otwierania stron (bez ulicy — dzielnica).
