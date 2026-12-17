@@ -7,6 +7,9 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — sortowanie wielopoziomowe listy (WEB-02)
+- Lista ofert: drugi i trzeci poziom sortowania (`sort2`/`order2`, `sort3`/`order3`) — formularz „Sortuj po / następnie po”, znacznik poziomu w nagłówku (▲2, ▼3), parametry adresu i API, pliki kryteriów (pola opcjonalne, tylko gdy ustawione). Klik w nagłówek zmienia pierwszy poziom; powtórzony klucz na niższym poziomie jest pomijany. Remisy na końcu rozstrzyga ID rosnąco (wcześniej przy malejącym — ID malejąco).
+
 ## 2026-12-17 — E1.13 przychód po podziale (done)
 - RENT-06: próba najmu ok. połowy metrażu (pokoje dowolne, kroki promienia) dla mieszkań > 45 m², w osobnej tabeli `property_rental_split` (odejście od planu: zamiast `variant` w kluczu `property_rental` — bez przebudowy tabeli). Wykluczanie, dodawanie po linku i z mapy (`?variant=split`) niezależne od próby całego mieszkania.
 - CALC-12: przychód 2 × mediana, adaptacja z `split.adaptation_cost` (domyślnie 40 000 zł — propozycja z planu, do potwierdzenia) lub nadpisania, ROI podziału; okazja bez zmian. Wzory w WEB-13.

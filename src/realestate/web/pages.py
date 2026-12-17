@@ -41,6 +41,8 @@ COLUMNS = [  # (klucz sortowania, nagłówek)
     ("discount_pct", "Rabat (oferty)"), ("discount_rcn_pct", "Rabat RCN"),
     ("first_seen_at", "Od"), ("status", "Status"),
 ]  # fmt: skip
+# wybór poziomów sortowania w formularzu (WEB-02): kolumny listy + klucze bez kolumny
+SORT_OPTIONS = [*COLUMNS, ("district", "Dzielnica"), ("rooms", "Pokoje"), ("id", "ID")]
 
 
 ASSUMPTION_LABELS = {
@@ -99,7 +101,8 @@ def list_page(
         error, page = str(e), lq.Page(rows=[], total=0, page=1, page_size=cfg.ui.page_size)
     flash = unquote(request.cookies.get(FLASH, ""))
     resp = _render(request, "list.html", {
-        "c": criteria, "page": page, "columns": COLUMNS, "error": error,
+        "c": criteria, "page": page, "columns": COLUMNS, "sort_options": SORT_OPTIONS,
+        "error": error,
         "profiles": [p.name for p in cfg.search_profiles],
         "districts": lq.districts(session), "statuses": [s.value for s in PropertyStatus],
         "flags": lq.FLAGS, "heating_labels": HEATING_LABELS,

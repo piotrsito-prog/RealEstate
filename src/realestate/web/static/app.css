@@ -37,6 +37,7 @@ table.list th, table.list td { border-bottom:1px solid var(--line); padding:.3re
 table.list th { text-align:left; white-space:nowrap; position:sticky; top:0; background:var(--bg); }
 table.list th a { color:var(--fg); text-decoration:none; }
 th.sorted.desc a::after { content:" ▼"; } th.sorted.asc a::after { content:" ▲"; }
+th.sorted.desc[data-level] a::after { content:" ▼" attr(data-level); opacity:.7; } th.sorted.asc[data-level] a::after { content:" ▲" attr(data-level); opacity:.7; }
 td.n { text-align:right; white-space:nowrap; } td.strong { font-weight:600; }
 tr.opportunity { background:var(--hl); }
 .flag { display:inline-block; font-size:11px; border-radius:3px; padding:0 .3rem; margin:1px 0; background:var(--surface2); color:var(--fg); }

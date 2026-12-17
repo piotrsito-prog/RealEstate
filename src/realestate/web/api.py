@@ -54,6 +54,10 @@ class CriteriaBody(BaseModel):
     filters: dict[str, Any] = {}
     sort: str | None = None
     order: str | None = None
+    sort2: str | None = None
+    order2: str | None = None
+    sort3: str | None = None
+    order3: str | None = None
 
 
 def row_of(session: Session, cfg: AppConfig, property_id: int) -> lq.PropertyRow:

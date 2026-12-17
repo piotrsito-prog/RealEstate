@@ -7,6 +7,7 @@ i sortowanie odbywa się w Pythonie na wartościach efektywnych (nadpisania ręc
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
@@ -102,6 +103,11 @@ class Criteria(BaseModel):
     active: bool | None = True
     sort: SortKey = "roi_pct"
     order: Literal["asc", "desc"] = "desc"
+    # drugi i trzeci poziom sortowania (WEB-02): przy równych wartościach poprzedniego poziomu
+    sort2: SortKey | None = None
+    order2: Literal["asc", "desc"] = "asc"
+    sort3: SortKey | None = None
+    order3: Literal["asc", "desc"] = "asc"
     page: int = Field(default=1, ge=1)
     page_size: int | None = Field(default=None, ge=1, le=500)
 
@@ -119,6 +125,10 @@ class Criteria(BaseModel):
     @classmethod
     def _statuses_default(cls, v: list[PropertyStatus]) -> list[PropertyStatus]:
         return v or list(DEFAULT_STATUSES)
+
+    def then_sort(self) -> list[tuple[str, str]]:
+        """Dalsze poziomy sortowania (bez pustych) — `[(klucz, kierunek), ...]`."""
+        return [(k, o) for k, o in ((self.sort2, self.order2), (self.sort3, self.order3)) if k]
 
     def view_dict(self) -> dict[str, Any]:
         """Kryteria bez stronicowania (do zapisu w pliku / „ostatnie kryteria”)."""
@@ -419,17 +429,31 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
     return c.active is None or r.active == c.active
 
 
-def sort_rows(rows: list[PropertyRow], key: str, order: str) -> list[PropertyRow]:
-    """Sortowanie po kolumnie; wartości puste zawsze na końcu."""
-    present = [r for r in rows if getattr(r, key) is not None]
-    missing = [r for r in rows if getattr(r, key) is None]
+def sort_rows(
+    rows: list[PropertyRow], key: str, order: str, then: Iterable[tuple[str, str]] = ()
+) -> list[PropertyRow]:
+    """Sortowanie po kolumnie i dalszych poziomach `then` (WEB-02).
 
-    def k(r: PropertyRow):
-        v = getattr(r, key)
-        return (fold(v) if isinstance(v, str) else v, r.id)
+    Wartości puste na każdym poziomie na końcu (w obrębie równych wartości poziomu wyższego);
+    powtórzony klucz pomijany; na końcu rozstrzyga ID rosnąco. Sortowania stabilne od poziomu
+    najniższego do najwyższego.
+    """
+    levels = [(key, order)]
+    for k, o in then:
+        if k and all(k != lk for lk, _ in levels):
+            levels.append((k, o))
+    out = sorted(rows, key=lambda r: r.id)
+    for k, o in reversed(levels):
+        present = [r for r in out if getattr(r, k) is not None]
+        missing = [r for r in out if getattr(r, k) is None]
 
-    present.sort(key=k, reverse=order == "desc")
-    return present + sorted(missing, key=lambda r: r.id)
+        def val(r: PropertyRow, k: str = k) -> Any:
+            v = getattr(r, k)
+            return fold(v) if isinstance(v, str) else v
+
+        present.sort(key=val, reverse=o == "desc")
+        out = present + missing
+    return out
 
 
 class UnknownProfileName(ValueError):
@@ -445,7 +469,7 @@ def query(session: Session, cfg: AppConfig, c: Criteria, now: datetime | None = 
             raise UnknownProfileName(f"Nieznany profil: {c.profile}")
     rows = load_rows(session, cfg, now, active=c.active, statuses=c.statuses)
     rows = [r for r in rows if matches(c, r, profile)]
-    rows = sort_rows(rows, c.sort, c.order)
+    rows = sort_rows(rows, c.sort, c.order, c.then_sort())
     size = c.page_size or cfg.ui.page_size
     start = (c.page - 1) * size
     return Page(rows=rows[start : start + size], total=len(rows), page=c.page, page_size=size)

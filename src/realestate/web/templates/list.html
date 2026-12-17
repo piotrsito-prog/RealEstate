@@ -66,8 +66,20 @@
         <option value="false" {% if c.active == false %}selected{% endif %}>nieaktywne</option>
         <option value="" {% if c.active is none %}selected{% endif %}>wszystkie</option>
       </select></label>
-    <input type="hidden" name="sort" value="{{ c.sort }}">
-    <input type="hidden" name="order" value="{{ c.order }}">
+    {% for lvl, label in [("", "Sortuj po"), ("2", "następnie po"), ("3", "następnie po")] %}
+    {% set cur = c["sort" ~ lvl] %}
+    <label>{{ label }}
+      <span class="range">
+        <select name="sort{{ lvl }}">
+          {% if lvl %}<option value="" {% if not cur %}selected{% endif %}>— brak —</option>{% endif %}
+          {% for key, text in sort_options %}<option value="{{ key }}" {% if cur == key %}selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+        <select name="order{{ lvl }}" aria-label="kierunek">
+          <option value="asc" {% if c["order" ~ lvl] == 'asc' %}selected{% endif %}>rosnąco</option>
+          <option value="desc" {% if c["order" ~ lvl] == 'desc' %}selected{% endif %}>malejąco</option>
+        </select>
+      </span></label>
+    {% endfor %}
     <div class="actions">
       <button type="submit">Filtruj</button>
       <a href="/properties?active=true">Wyczyść</a>
@@ -115,7 +127,8 @@
     <th><input type="checkbox" aria-label="Zaznacz wszystkie na stronie"
          onclick="document.querySelectorAll('input.pick').forEach(x => x.checked = this.checked)"></th>
     {% for key, label in columns %}
-    <th class="{{ 'sorted ' ~ c.order if c.sort == key else '' }}">
+    {% set lvl = '' if c.sort == key else ('2' if c.sort2 == key else ('3' if c.sort3 == key else none)) %}
+    <th class="{{ 'sorted ' ~ c['order' ~ lvl] if lvl is not none else '' }}" {% if lvl %}data-level="{{ lvl }}" title="{{ lvl }}. poziom sortowania"{% endif %}>
       <a href="/properties?{{ criteria_query(c, sort=key, order=('asc' if c.sort == key and c.order == 'desc' else 'desc'), page=1) }}">{{ label }}</a></th>
     {% endfor %}
     <th>Flagi</th><th>Notatki</th>

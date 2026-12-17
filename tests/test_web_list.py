@@ -223,3 +223,32 @@ def test_market_filter_in_form_and_api(client):
 def test_share_auction_filters_in_form(client):
     html = client.get("/properties?share=partial&auction=true&statuses=new").text
     assert '<option value="partial" selected>' in html and '<option value="true" selected>' in html
+
+
+def test_sort_levels_form_and_headers(client):
+    """WEB-02: wybór 2. i 3. poziomu w formularzu i znacznik poziomu w nagłówku."""
+    r = client.get(
+        "/properties",
+        params={"sort": "status", "order": "asc", "sort2": "price", "order2": "desc", "sort3": ""},
+    )
+    assert r.status_code == 200
+    html = r.text
+    assert 'name="sort2"' in html and 'name="sort3"' in html
+    assert '<option value="price" selected>' in html
+    assert 'class="sorted desc" data-level="2"' in html
+    # klik w nagłówek zmienia pierwszy poziom, dalsze zostają
+    assert "sort=area_m2&amp;sort2=price&amp;order2=desc" in html
+
+
+def test_sort_levels_api_and_criteria_file(client):
+    api = client.get(
+        "/api/v1/properties",
+        params={"sort": "district", "order": "asc", "sort2": "price", "order2": "desc"},
+    ).json()
+    keys = [(x["district"] or "~", -(x["price"] or 0)) for x in api["items"]]
+    assert keys == sorted(keys)
+    assert client.get("/api/v1/properties", params={"sort2": "nope"}).status_code == 422
+    body = {"filters": {}, "sort": "status", "order": "asc", "sort2": "price", "order2": "desc"}
+    assert client.put("/api/v1/criteria/multi", json=body).status_code == 200
+    saved = client.get("/api/v1/criteria/multi").json()
+    assert (saved["sort2"], saved["order2"]) == ("price", "desc") and "sort3" not in saved

@@ -1,7 +1,8 @@
 """Zapisane kryteria widoku w plikach YAML (WEB-02; te same pliki — sekcje raportu, REP-02).
 
 Plik `<criteria_dir>/<nazwa>.yaml`: `name`, `filters` (kryteria bez sortowania i stron),
-`sort`, `order`. Ostatnio użyte kryteria — `<criteria_dir>/.last.yaml`.
+`sort`, `order` i opcjonalnie `sort2`/`order2`, `sort3`/`order3` (dalsze poziomy).
+Ostatnio użyte kryteria — `<criteria_dir>/.last.yaml`.
 """
 
 from __future__ import annotations
@@ -34,23 +35,32 @@ def safe_name(name: str) -> str:
     return slug
 
 
+# sortowanie poza `filters` w pliku; poziomy 2 i 3 tylko gdy ustawione (WEB-02)
+SORT_FIELDS = ("sort", "order", "sort2", "order2", "sort3", "order3")
+
+
 def _path(cfg: AppConfig, name: str) -> Path:
     return cfg.criteria_dir / f"{safe_name(name)}.yaml"
 
 
 def to_file_data(name: str, c: Criteria) -> dict[str, Any]:
     d = c.view_dict()
-    sort, order = d.pop("sort"), d.pop("order")
+    sorting = {k: d.pop(k) for k in SORT_FIELDS}
     defaults = Criteria().view_dict()
     filters = {k: v for k, v in d.items() if v != defaults.get(k)}
-    return {"name": name, "filters": filters, "sort": sort, "order": order}
+    out: dict[str, Any] = {"name": name, "filters": filters}
+    out.update({k: v for k, v in sorting.items() if k in ("sort", "order") or v is not None})
+    for level in ("2", "3"):  # kierunek dalszego poziomu tylko z jego kluczem
+        if out.get("sort" + level) is None:
+            out.pop("order" + level, None)
+    return out
 
 
 def from_file_data(data: dict[str, Any]) -> Criteria:
     if not isinstance(data, dict):
         raise CriteriaError("plik kryteriów: oczekiwano mapy")
     filters = dict(data.get("filters") or {})
-    for key in ("sort", "order"):
+    for key in SORT_FIELDS:
         if data.get(key) is not None:
             filters[key] = data[key]
     try:
