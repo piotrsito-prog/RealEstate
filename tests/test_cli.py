@@ -165,6 +165,36 @@ def test_analyze_command(tmp_path, monkeypatch):
     assert r.exit_code == EXIT_CONFIG
 
 
+def test_analyze_property_fetches_missing_details(tmp_path, monkeypatch):
+    """LLM-03: analiza jednej nieruchomości bez opisu pobiera najpierw stronę ogłoszenia."""
+    from realestate import cli
+    from realestate.config import load_config
+    from realestate.db.models import Listing
+    from realestate.db.session import engine_for, session_factory
+
+    from .test_analyze import FACTS, add_property
+    from .test_llm_claude_cli import FakeProvider
+    from .test_scan_service import FakeFetcher
+
+    path = _analyze_setup(tmp_path, monkeypatch, FakeProvider(FACTS))
+    engine = engine_for(load_config(path))
+    with session_factory(engine)() as s:
+        p = add_property(s, 2, description=None)
+        p.listings[0].url = "https://www.otodom.pl/pl/oferta/m3-ID2"
+        s.commit()
+        pid = p.id
+    fake = FakeFetcher()
+    monkeypatch.setattr(cli, "make_fetcher", lambda cfg: fake)
+    r = runner.invoke(app, ["--config", str(path), "analyze", "--property", str(pid)])
+    assert r.exit_code == 0, r.output
+    assert "Przeanalizowane: 1" in r.output
+    assert fake.detail_calls() == ["https://www.otodom.pl/pl/oferta/m3-ID2"]
+    with session_factory(engine)() as s:
+        lst = s.query(Listing).filter_by(property_id=pid).one()
+        assert lst.description and lst.details_fetched_at is not None
+    engine.dispose()
+
+
 def test_analyze_provider_down_exit_1(tmp_path, monkeypatch):
     from realestate.llm import ProviderAuthError
 

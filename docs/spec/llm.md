@@ -39,8 +39,8 @@ Do LLM trafiają też znane dane z portalu: ogrzewanie oraz (przed pierwszą ana
 - Etap: E1.4, E1.8 (`heating`, reguła rynku pierwotnego), E1.9 (`share_pct`, `auction`) · Status: done (2026-12-15)
 
 ### LLM-03 — Kolejka i limit
-Analizowane są nieruchomości wybrane wg LLM-06 (kolejka, okno czasowe), aktywne, z pobranym opisem ogłoszenia (bez opisu czekają na szczegóły ze skanu), **od najnowszych** (do 2026-12-15: najstarsze pierwsze), maks. `llm.max_per_run` (100) na przebieg; reszta czeka na następny przebieg. Ponowną analizę można wymusić z UI/CLI dla pojedynczej nieruchomości.
-- Akceptacja: przy 150 oczekujących przebieg analizuje 100, 50 pozostaje w kolejce.
+Analizowane są nieruchomości wybrane wg LLM-06 (kolejka, okno czasowe), aktywne, z pobranym opisem ogłoszenia (bez opisu czekają na szczegóły ze skanu), **od najnowszych** (do 2026-12-15: najstarsze pierwsze), maks. `llm.max_per_run` (100) na przebieg; reszta czeka na następny przebieg. Ponowną analizę można wymusić z UI/CLI dla pojedynczej nieruchomości. Analiza pojedynczej nieruchomości, której aktywne ogłoszenia nie mają jeszcze szczegółów (opisu), najpierw pobiera ich strony (sieć) — nie czeka na skan z limitem `scan.max_details_per_run` (zgłoszenie 2026-12-17: błąd „brak opisu ogłoszenia” dla świeżej oferty Otodom).
+- Akceptacja: przy 150 oczekujących przebieg analizuje 100, 50 pozostaje w kolejce; `analyze --property ID` dla oferty bez szczegółów pobiera stronę ogłoszenia i analizuje.
 - Etap: E1.4 · Status: done (2026-12-14; CLI `analyze --property ID [--force]`; z UI — przycisk „wymuś analizę LLM”, E1.7)
 
 ### LLM-06 — Wybór ofert do analizy
