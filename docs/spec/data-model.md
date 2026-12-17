@@ -101,5 +101,9 @@ Tabela `property_rental_split` (jak `property_rental`: `distance_m`, `auto`, `ex
 - Etap: E1.13 · Status: done (2026-12-17)
 
 ### DATA-14 — Klucz źródła ogłoszenia
-`listing.source_ref` — portal i identyfikator oferty źródłowej, gdy portal agreguje oferty innych (Oferty.net: `NET-gratka-…`). Ten sam `source_ref` u dwóch ogłoszeń = to samo ogłoszenie (scalenie automatyczne); kopia, której oryginał jest w bazie, dołącza się do jego nieruchomości (jak SCAN-10).
-- Etap: E3.3 · Status: planned ([plan](../plans/E3.3.md))
+`listing.source_ref` (String 100, indeks; migracja 0018) — klucz oferty źródłowej, gdy portal agreguje oferty innych: `gratka:<id>` (ogłoszenia prywatne z Gratki na Oferty.net), `domy:<konto biura>:<numer CRM>` (eksport biura przez domy.pl — konto z adresu miniatury), `domy:f-<id>` (lokale deweloperów). Sam numer CRM (`NET-102`) nie jest kluczem — biura mają te same krótkie numery.
+- Skan (SCAN-10): nowe ogłoszenie z kluczem dołącza do nieruchomości najstarszego ogłoszenia z tym samym kluczem (ten sam portal → D2 „ponowne wystawienie”, inny → S1) albo do oryginału na portalu źródłowym (`gratka:<id>` → ogłoszenie `gratka` o tym ID, po E3.5); bez dopasowania jest zapisywane jako zwykłe (inaczej niż kopie OLX).
+- Scalanie automatyczne (DATA-12): nieruchomości, których ogłoszenia mają ten sam `source_ref`, są scalane do najstarszej bez porównywania danych (powód „ten sam kod źródła oferty: …”); pary odrzucone lub rozdzielone zostają osobno.
+- Najem: klucz nie jest zapisywany (oferty najmu nie są scalane).
+- Akceptacja: testy skanu (ponowny eksport, kopia z oryginałem, bez oryginału) i scalania; migracja na kopii prawdziwej bazy.
+- Etap: E3.3 · Status: done (2026-12-17)

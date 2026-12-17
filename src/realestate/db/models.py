@@ -230,6 +230,9 @@ class Listing(Base):
     phone_source: Mapped[str | None] = mapped_column(String(20))
     is_business: Mapped[bool | None] = mapped_column(Boolean)
     raw_snapshot_ref: Mapped[str | None] = mapped_column(String(500))
+    # klucz źródła oferty (DATA-14): `gratka:<id>`, `domy:<konto biura>:<numer CRM>` — ten sam
+    # klucz u dwóch ogłoszeń = ta sama oferta (kopia lub ponowny eksport)
+    source_ref: Mapped[str | None] = mapped_column(String(100), index=True)
     description: Mapped[str | None] = mapped_column(Text)
     # NULL = szczegóły ogłoszenia jeszcze niepobrane (kolejka SCAN-05)
     details_fetched_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)

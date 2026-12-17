@@ -7,6 +7,15 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — E3.3 Oferty.net (done)
+- Krok 0 (22 zapytania, [e33-recon](sources/e33-recon-2026-12-17.md)): filtr dzielnic `text_queue[]` (lista), wyróżnione tylko na stronie 1, 19 ofert/stronę, `ps[owner][]` łączone przez OR; kod `NET-gratka-…` tylko u ofert prywatnych, biura — numery CRM (niejednoznaczne), konto biura w adresie miniatury (domy.pl, base64); „dodano” = import do Oferty.net; współrzędne wg `data-prc` (0 dokładne, −1 Gratka, 3 dzielnica); telefon oferenta w HTML; deweloperzy 38 % (inwestycja 30+ lokali jednego dnia) → decyzja użytkownika: `exclude_owner`.
+- SCAN-13: wtyczka `portals/oferty_net.py` (sprzedaż i najem, filtry w adresie, okno 1/7/30/90/180/360, dzielnice listą, sortowanie wg daty, szczegóły ze strony, czas Warszawy → UTC), fixtures `tests/fixtures/oferty_net/` (`capture_fixture.py --portal oferty_net`).
+- SCAN-02: wczesny koniec listy `SearchPage.sorted_by_date` (strona ze zwykłymi pozycjami sprzed okna jest ostatnią; wyróżnione nie kończą; bez `page_limit_hit`) — Otodom nie korzysta (sortowanie po dacie podbicia); `exclude_owner` (CFG-02) w adresie i lokalnie.
+- DATA-14 / SCAN-10: `listing.source_ref` (migracja 0018, sprawdzona na kopii prawdziwej bazy) — `gratka:` / `domy:<konto>:<numer>` / `domy:f-`; przy skanie dołączenie do ogłoszenia z tym samym kluczem (D2/S1), bez dopasowania — zwykłe ogłoszenie; scalanie automatyczne po kluczu ([decyzja 0014](decisions/0014-klucz-zrodla-oferty.md)).
+- Telefon oferenta ze strony ogłoszenia (`phone_source = portal`, dopisek w decyzji 0010); `agent_name` biura/dewelopera.
+- Odejścia od planu: zob. [plan E3.3](plans/E3.3.md#odejścia-od-planu-wykonanie).
+- Skan na kopii bazy ([e33-check](sources/e33-check-2026-12-17.md)): sprzedaż 5 z 17 stron (wczesny koniec przy oknie 2 dni), 34 nowe, 2 scalone automatycznie z Otodom (agent z karty oferenta), telefony 12/12; najem 18 nowych. Wpis skanu #37 w prawdziwej bazie ma stan `running`, ale jego proces nie działa.
+
 ## 2026-12-17 — poprawka: analiza jednej oferty bez szczegółów
 - LLM-03: `analyze --property ID` (także przycisk w UI) dla oferty, której ogłoszenia nie mają jeszcze pobranych szczegółów, pobiera najpierw ich strony (`services.scan.fetch_property_details`) zamiast kończyć błędem „brak opisu ogłoszenia (szczegóły w skanie)”. Zgłoszenie: Otodom 68744282 — skan pobiera szczegóły z limitem `scan.max_details_per_run`, świeże oferty czekały na kolejny skan.
 

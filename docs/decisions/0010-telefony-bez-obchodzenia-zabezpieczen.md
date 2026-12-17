@@ -18,3 +18,5 @@ status: accepted
 3. Interfejs wtyczki zachowuje opcjonalne `fetch_phone` z wyłącznikiem `scan.fetch_phones` — portal udostępniający numer bez zabezpieczeń (np. kolejne z E3.3–E3.9) może z niego skorzystać bez zmian w usłudze skanu.
 
 **Konsekwencje.** Kandydaci do scalenia (DATA-07) opierają się głównie na biurze/agencie i telefonach z opisów; mniej par dla ogłoszeń prywatnych bez numeru w treści. Ręczne „pokaż numer” na stronie portalu pozostaje dla użytkownika jedną czynnością.
+
+**Uzupełnienie 2026-12-17 (E3.3).** Oferty.net ma numer oferenta wprost w HTML strony ogłoszenia (ukryty tylko stylem, bez zapytania i bez CAPTCHA). Wtyczka bierze go ze strony, którą i tak pobiera (`ListingDetail.phone`, `phone_source = portal`; pierwszy numer, wpis ręczny wygrywa). Nie wymaga to `fetch_phone` ani dodatkowych zapytań, więc nie zależy od `scan.fetch_phones`.

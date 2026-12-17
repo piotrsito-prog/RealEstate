@@ -12,7 +12,11 @@ strony, liczniki N F D S K W P (bilans N = F + D + S + K + W), parametry okna i 
 
 Portal, którego wyniki zawierają pełne dane ogłoszenia (OLX: `ListingSummary.detail`), nie
 trafia do kolejki szczegółów. Kopie ogłoszeń z innego portalu (`external_url`, SCAN-10) nie
-tworzą nieruchomości.
+tworzą nieruchomości. Ogłoszenie z kluczem źródła (`source_ref`, DATA-14) dołącza do ogłoszenia
+z tym samym kluczem albo do oryginału na portalu źródłowym; bez nich jest zapisywane zwykle.
+
+Portal sortujący wyniki wg daty (`SearchPage.sorted_by_date`, SCAN-02): strona, na której
+wszystkie zwykłe (niewyróżnione) pozycje są starsze niż okno profilu, jest ostatnią.
 """
 
 from __future__ import annotations
@@ -45,13 +49,14 @@ from realestate.db.models import (
 )
 from realestate.fetch import FetchError, NotFound, PortalBlocked
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
-from realestate.portals import ListingDetail, ListingSummary, Portal, get_portal
+from realestate.portals import ListingDetail, ListingSummary, Portal, SearchPage, get_portal
 from realestate.portals.base import (
     ParseError,
     detail_marker,
     extract_phone,
     fold,
     normalize_phone,
+    parse_search_at,
     supports_phone,
 )
 from realestate.services.id_dates import IdDateScale, scale_for
@@ -228,6 +233,8 @@ def matches(profile: SearchProfile, s: ListingSummary, now: datetime) -> bool:
         return False
     if s.city is not None and fold(s.city) != fold(profile.city):
         return False
+    if s.seller is not None and s.seller in profile.exclude_owner:
+        return False
     if not profile.districts or s.district is None:
         return True
     return fold(s.district) in {fold(d) for d in profile.districts}
@@ -292,6 +299,7 @@ def upsert_summary(
             active=True,
             agency_name=s.agency_name,
             is_business=s.is_business,
+            source_ref=s.source_ref,
         )
         _set_price(lst, s.price, now)
         session.add(lst)
@@ -303,6 +311,7 @@ def upsert_summary(
     lst.active = True
     lst.url = s.url
     lst.title = s.title or lst.title
+    lst.source_ref = s.source_ref or lst.source_ref
     lst.property.last_seen_at = now
     lst.property.active = True
     changed = _set_price(lst, s.price, now)
@@ -354,6 +363,9 @@ def apply_detail(lst: Listing, d: ListingDetail, now: datetime, snapshot_dir: Pa
     lst.description = d.description or lst.description
     lst.agency_name = d.agency_name or lst.agency_name
     lst.agent_name = d.agent_name or lst.agent_name
+    if d.phone and lst.phone_source != "manual":
+        # numer wprost w stronie ogłoszenia (Oferty.net) — wpis ręczny wygrywa (decyzja 0010)
+        lst.phone, lst.phone_source = normalize_phone(d.phone) or d.phone, "portal"
     if d.is_business is not None:
         lst.is_business = d.is_business
     _apply_detail_date(lst, d)
@@ -524,7 +536,7 @@ def _scan(
                 continue
             st.started_at = utcnow()
             t0, n_err = time.monotonic(), len(res.errors)
-            ok = _scan_profile(session, prof, portal, fetcher, res, store, st)
+            ok = _scan_profile(session, prof, portal, fetcher, res, store, st, now)
             st.search_s += time.monotonic() - t0
             st.errors += res.errors[n_err:]
             st.finished_at = utcnow()
@@ -647,9 +659,11 @@ def _scan_profile(
     res: ScanResult,
     store: Callable[[list[ListingSummary]], None],
     st: PortalStat | None = None,
+    now: datetime | None = None,
 ) -> bool:
     """Strony wyników profilu. True — co najmniej jedna strona pobrana poprawnie."""
     st = st or PortalStat(prof.name, portal.name, prof.transaction)
+    now = now or utcnow()
     any_ok = False
     try:
         urls = portal.search_urls(prof)
@@ -663,7 +677,7 @@ def _scan_profile(
             url = portal.page_url(base, page)
             try:
                 html = fetcher.get(url, portal=portal.name, expect=portal.page_marker)
-                sp = portal.parse_search(html)
+                sp = parse_search_at(portal, html, now)
             except PortalBlocked as e:
                 res.blocked_portals.add(portal.name)
                 res.errors.append(f"{prof.name}: {e}")
@@ -692,9 +706,25 @@ def _scan_profile(
             checkpoint()  # JOB-03
             if not sp.items or sp.current_page >= sp.total_pages:
                 break
+            if _beyond_window(sp, prof, now):
+                # SCAN-02: kolejne strony tylko starsze — koniec bez `page_limit_hit`
+                log.info("strona %s: zwykłe pozycje poza oknem %s dni — koniec listy", url,
+                         prof.max_age_days)  # fmt: skip
+                break
         else:
             st.page_limit_hit = True  # `max_pages` stron, a portal ma kolejne
     return any_ok
+
+
+def _beyond_window(sp: SearchPage, prof: SearchProfile, now: datetime) -> bool:
+    """Lista wg daty: wszystkie zwykłe (niewyróżnione) pozycje strony starsze niż okno."""
+    if not sp.sorted_by_date or prof.max_age_days is None:
+        return False
+    regular = [x for x in sp.items if not x.promoted]
+    cutoff = now - timedelta(days=prof.max_age_days)
+    return bool(regular) and all(
+        x.published_at is not None and x.published_at < cutoff for x in regular
+    )
 
 
 def _estimate_dates(items: list[ListingSummary], scale: IdDateScale | None, now: datetime) -> None:
@@ -728,6 +758,7 @@ def _store_page(
             continue
         st.accepted(s.published_at)
         attach_to = None
+        repost = False
         if s.external_url:
             original = find_original(session, s.external_url)
             if original is None:
@@ -735,9 +766,18 @@ def _store_page(
                 st.copies_skipped += 1
                 continue
             attach_to = original.property
+        elif s.source_ref:
+            # DATA-14: ta sama oferta pod innym ID (ponowny eksport) lub kopia z portalu źródła;
+            # bez dopasowania — zwykłe ogłoszenie (SCAN-10)
+            original = find_by_source_ref(session, s.source_ref, portal, s.portal_id)
+            if original is not None:
+                attach_to = original.property
+                repost = original.portal == portal
         lst, is_new, price_changed = upsert_summary(session, portal, s, now, attach_to)
         session.flush()
-        if is_new and attach_to is not None:
+        if is_new and repost:
+            st.reposted += 1  # D2
+        elif is_new and attach_to is not None:
             st.cross_linked += 1  # S1
         elif is_new:
             st.added(lst.id, s.published_at)  # W (D2/S2 — po scaleniu)
@@ -775,6 +815,20 @@ def find_original(session: Session, url: str) -> Listing | None:
     q = select(Listing).where(Listing.portal == "otodom", Listing.url.like(f"%-{key}"))
     # LIKE w SQLite nie rozróżnia wielkości liter, a klucz tak — porównanie dokładne
     return next((x for x in session.scalars(q) if x.url.rstrip("/").endswith(f"-{key}")), None)
+
+
+def find_by_source_ref(session: Session, ref: str, portal: str, portal_id: str) -> Listing | None:
+    """DATA-14: najstarsze inne ogłoszenie z tym samym kluczem źródła; inaczej oryginał na
+    portalu źródłowym (`gratka:<id>` → ogłoszenie `gratka` o ID `<id>`, gdy portal jest w bazie)."""
+    other = ~and_(Listing.portal == portal, Listing.portal_id == portal_id)
+    q = select(Listing).where(Listing.source_ref == ref, other)
+    hit = session.scalars(q.order_by(Listing.first_seen_at, Listing.id).limit(1)).first()
+    src, _, src_id = ref.partition(":")
+    if hit is None and src_id and ":" not in src_id and src != portal:
+        hit = session.scalar(
+            select(Listing).where(Listing.portal == src, Listing.portal_id == src_id)
+        )
+    return hit
 
 
 def _queue(portal: str):

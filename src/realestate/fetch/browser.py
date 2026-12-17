@@ -16,7 +16,12 @@ log = logging.getLogger(__name__)
 # Przyciski akceptacji cookies (OneTrust — Otodom/OLX).
 COOKIE_ACCEPT_SELECTORS = ("#onetrust-accept-btn-handler",)
 
-PORTAL_HOME = {"otodom": "https://www.otodom.pl/", "olx": "https://www.olx.pl/"}
+PORTAL_HOME = {
+    "otodom": "https://www.otodom.pl/",
+    "olx": "https://www.olx.pl/",
+    "adresowo": "https://adresowo.pl/",
+    "oferty_net": "https://www.oferty.net/",
+}
 
 
 def profile_dir_for(base: Path, portal: str) -> Path:

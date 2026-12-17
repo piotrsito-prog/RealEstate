@@ -55,6 +55,10 @@ inne lokale tej samej inwestycji. Szczegóły w źródle.
   razu dopasowanych, reszta niezweryfikowana); duży „unikalny” udział deweloperów to jedna
   inwestycja dodana hurtem. Agregator Grupy Morizon-Gratka — źródłem są Morizon/Gratka (E3.6,
   E3.7) i CRM biur.
+- **Oferty.net — uzupełnienie 2026-12-17 (E3.3, [źródło](../sources/e33-recon-2026-12-17.md)):**
+  kod Gratki mają tylko oferty prywatne (6 w 7 dniach w kryteriach), biura to eksport CRM przez
+  domy.pl, deweloperzy 38 % ofert (jedna inwestycja 30+ lokali jednego dnia). Wkład mierzą
+  statystyki E1.16; profile mogą pominąć deweloperów (`exclude_owner`).
 - OLX (już zintegrowany) dał 1,5 % nowych nieruchomości i 1 okazję — rząd wielkości taki jak
   Adresowo po korekcie.
 
