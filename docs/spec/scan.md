@@ -64,3 +64,13 @@ Playwright używa **trwałego profilu przeglądarki** (zapamiętane ciasteczka).
 Wtyczka OLX (sprzedaż i najem) wg SCAN-01..09. Dane z `window.__PRERENDERED_STATE__`; wyniki wyszukiwania zawierają pełne dane ogłoszenia, więc strona ogłoszenia nie jest otwierana. Ogłoszenia OLX będące kopią Otodom (`partner.code = otodom_pl`, link `externalUrl`) nie tworzą nowej nieruchomości: gdy ogłoszenie Otodom jest w bazie — ogłoszenie OLX jest dołączane do jego nieruchomości (to samo ogłoszenie, nie zgadywanie — DATA-07 nie dotyczy); gdy nie — pozycja jest pomijana (złapie ją skan Otodom). Kopie Otodom wśród ofert najmu są pomijane. Pozycje promowane to zwykłe ogłoszenia (stałe ID) — przechodzą przez filtr lokalny.
 - Akceptacja: test na zapisanych stronach OLX (wyniki sprzedaży i najmu, ogłoszenie, kopia Otodom).
 - Etap: E3.1 · Status: done (2026-12-16; bezgłowa przeglądarka blokowana na OLX — skan tylko przez HTTP; kopie rozpoznawane po kluczu `ID…` z linku Otodom)
+
+### SCAN-12 — Adresowo.pl
+Wtyczka Adresowo (sprzedaż i najem) wg SCAN-01..09. HTML renderowany na serwerze; w adresie tylko dzielnica, pokoje i rynek pierwotny (filtry ceny i metrażu są wyłącznie w ścieżce `/offer-list/ajax/` zabronionej w `robots.txt` — filtr lokalny). Limit 21 stron listy; koniec poznawany po braku następnej strony lub powtórzeniu ID. Szczegóły z JSON-LD strony ogłoszenia (piętro, ulica, współrzędne przybliżone, opis, biuro); data publikacji względna, dla ofert starszych niż tydzień szacowana z ID. Metraż w wynikach zaokrąglony do pełnych m² (scalanie: DATA-12, decyzja 0013). Telefon nie jest pobierany (decyzja 0010).
+- Akceptacja: testy na zapisanych stronach Adresowo (wyniki sprzedaży i najmu, ogłoszenia, powtórzona strona 1, ukryta reCAPTCHA).
+- Etap: E3.2 · Status: planned ([plan](../plans/E3.2.md))
+
+### SCAN-13 — Oferty.net
+Wtyczka Oferty.net (sprzedaż i najem) wg SCAN-01..09. Filtry ceny, metrażu i wieku w adresie, sortowanie wg daty dodania; pozycje wyróżnione nie wpływają na koniec stronicowania; pokoje i cena/m² filtrowane lokalnie. Szczegóły ze strony ogłoszenia (pola strukturalne, opis, współrzędne z dokładnością — zapisywane od dokładności „ulica”). Kod źródła oferty (`NET-gratka-…`) zapisywany jako `listing.source_ref` (DATA-14).
+- Akceptacja: testy na zapisanych stronach Oferty.net (wyniki z wyróżnionymi, krawędź okna, najem, ogłoszenia z różną dokładnością współrzędnych).
+- Etap: E3.3 · Status: planned ([plan](../plans/E3.3.md))

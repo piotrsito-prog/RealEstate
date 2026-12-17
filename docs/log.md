@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — plan kolejnych portali (E3)
+- Decyzja użytkownika: kolejne portale zaczynając od Adresowo, potem Oferty.net i pozostałe. Scalona gałąź `portal-coverage-analysis` (rozpoznanie Adresowo/Oferty.net, `scripts/portal_coverage.py`); decyzja [0011](decisions/0011-wybor-portali.md) przyjęta z uzupełnieniem (zamiast wtyczki zwiadowczej — ocena ze statystyk skanów E1.16).
+- Plany: [E3](plans/E3.md) (kolejność, wspólne zasady, ocena po 2 tygodniach), [E3.2 Adresowo](plans/E3.2.md), [E3.3 Oferty.net](plans/E3.3.md). Przenumerowanie: E3.2 Adresowo, E3.3 Oferty.net, E3.4 refaktoryzacja, E3.5 Gratka, E3.6 Morizon, E3.7–E3.9 pozostałe.
+- Spec: SCAN-12, SCAN-13, DATA-14 (planned).
+
 ## 2026-12-17 — sortowanie wielopoziomowe listy (WEB-02)
 - Lista ofert: drugi i trzeci poziom sortowania (`sort2`/`order2`, `sort3`/`order3`) — formularz „Sortuj po / następnie po”, znacznik poziomu w nagłówku (▲2, ▼3), parametry adresu i API, pliki kryteriów (pola opcjonalne, tylko gdy ustawione). Klik w nagłówek zmienia pierwszy poziom; powtórzony klucz na niższym poziomie jest pomijany. Remisy na końcu rozstrzyga ID rosnąco (wcześniej przy malejącym — ID malejąco).
 

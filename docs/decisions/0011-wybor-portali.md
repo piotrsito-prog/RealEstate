@@ -3,7 +3,7 @@ type: decision
 id: "0011"
 title: Wybór kolejnych portali — próg nowych ofert, wtyczka zwiadowcza, E3.2 później
 date: 2026-12-16
-status: proposed
+status: accepted
 ---
 
 # 0011 — Wybór kolejnych portali
@@ -50,3 +50,8 @@ kolejna jednorazowa próbka; pełna integracja kosztuje utrzymanie parsera i sca
 (użytkownik). Weryfikacja na Otodom wykonywana wyszukiwaniami z wąskimi filtrami wywołała
 blokadę AWS WAF po 21 zapytaniach — przyszłe pomiary: mniej zapytań, większe odstępy,
 weryfikacja rozłożona na dni.
+
+**Uzupełnienie 2026-12-17 (decyzja użytkownika).** Kolejność integracji: **Adresowo (E3.2), Oferty.net (E3.3)**, refaktoryzacja (E3.4), potem Gratka, Morizon, Nieruchomosci-online, Domiporta, RynekPierwotny ([plan zbiorczy E3](../plans/E3.md)). Zmiany względem wersji proponowanej:
+- Oferty.net nie jest odkładane — integrowane po Adresowo; ponowna weryfikacja na Otodom zbędna.
+- „Wtyczkę zwiadowczą” zastępuje pełna wtyczka + **statystyki skanów per portal** (E1.16, SCAN-11/WEB-20): udział nowych, kopii, okazje tylko z portalu. Progi z pkt 1 stosowane po 2 tygodniach dziennych skanów; poniżej 5 % i bez okazji — portal usuwany z profili (wtyczka zostaje).
+- Pkt 5 bez zmian co do istoty: refaktoryzacja po dwóch nowych portalach (E3.4).

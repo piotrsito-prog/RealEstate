@@ -97,3 +97,7 @@ Para aktywnych, niescalonych nieruchomości jest scalana automatycznie (bez potw
 ### DATA-13 — Próba najmu wariantu podziału
 Tabela `property_rental_split` (jak `property_rental`: `distance_m`, `auto`, `excluded`, `manual`) — powiązania z ofertami najmu dla wariantu „po podziale” (RENT-06); kolumny wyniku w `analysis` (CALC-12). Migracja 0015.
 - Etap: E1.13 · Status: done (2026-12-17)
+
+### DATA-14 — Klucz źródła ogłoszenia
+`listing.source_ref` — portal i identyfikator oferty źródłowej, gdy portal agreguje oferty innych (Oferty.net: `NET-gratka-…`). Ten sam `source_ref` u dwóch ogłoszeń = to samo ogłoszenie (scalenie automatyczne); kopia, której oryginał jest w bazie, dołącza się do jego nieruchomości (jak SCAN-10).
+- Etap: E3.3 · Status: planned ([plan](../plans/E3.3.md))
