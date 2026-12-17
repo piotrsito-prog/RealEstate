@@ -139,10 +139,12 @@ src/realestate/
                       recalc), blokady osierocone (PID, czas), JobLogHandler, launch_background
     calc.py           (E1.5) czyste obliczenia: compute(CalcInputs) → CalcResult, median, loan_payment,
                       discount_pct, opportunity; założenia dla braków; resolve_renovation, broker_fee
-                      (wspólne z wzorami)
+                      (wspólne z wzorami). Czynsz (CALC-02, decyzja 0015): known_fee, admin_fee_rate,
+                      fee_or_estimate, rental_fee_view (tabele najmu: „Z czynszem”, „szac.”)
     matching.py       (E1.5) match_property: bbox w SQL + haversine, metraż/pokoje, precyzja
-                      building/street; rent_sample
-    recalc.py         (E1.5) recalc(ids|None): dopasowanie → mediana najmu → compute → rabat vs
+                      building/street; rent_rows (najem, czynsz, metraż), rent_sample
+    recalc.py         (E1.5) recalc(ids|None): dopasowanie → mediana najmu z czynszem − czynsz
+                      nieruchomości (rent_totals) → compute → rabat vs
                       mediana ofert → okazja; zastępuje wiersz analysis. E2: + próba RCN (rcn_match)
                       → rabat vs RCN → dwa wskaźniki okazji (calc.Opportunity). E1.8: offer_groups (dzielnica,
                       rynek) + offer_sample (bez siebie, − usunięte, + ręczne) per nieruchomość

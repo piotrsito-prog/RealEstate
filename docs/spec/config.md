@@ -41,6 +41,8 @@ Parametry `loan.*` można też zmienić ze strony oferty (WEB-22) — zapis do `
 | `costs.notary_pct` | 1,5 % | notariusz + opłaty sądowe |
 | `income.vacancy_weeks` | 1 | pustostan w roku |
 | `income.rental_tax_pct` | 8,5 % | ryczałt od najmu |
+| `income.admin_fee_per_m2_default` | 18 zł/m² | stawka zapasowa szacunku czynszu, gdy próba najmu ma mniej niż 3 oferty ze znanym czynszem (CALC-02) |
+| `income.admin_fee_max_per_m2` | 60 zł/m² | czynsz powyżej tej stawki to błąd w ogłoszeniu, traktowany jak brak; limit przy edycji (CALC-02) |
 | `loan.down_payment_pct` | 20 % | wkład własny (od ceny) |
 | `loan.interest_pct` | 7,0 % | oprocentowanie roczne |
 | `loan.years` | 25 | okres kredytu, raty równe |

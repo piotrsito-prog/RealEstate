@@ -110,7 +110,7 @@ def test_api_overrides(client, session, prop):
     r = client.patch(
         f"/api/v1/properties/{prop.id}/overrides", json={"monthly_rent_estimate": 5000}
     )
-    assert r.json()["analysis"]["monthly_rent"] == 5000
+    assert r.json()["analysis"]["monthly_rent"] == 5000 - 900  # − czynsz szacowany (CALC-02)
     bad = client.put(f"/api/v1/properties/{prop.id}/overrides/nieznane", json={"value": 1})
     assert bad.status_code == 422
 
@@ -335,7 +335,7 @@ def test_map_buttons_and_rentals_link(client, prop):
             f'<a class="button btn-map" href="/properties/{prop.id}/{href}"><svg class="map-icon"'
             in html
         )
-    assert 'id="rentals"' in html and 'mediana z <a href="#rentals">4 ofert najmu</a>' in html
+    assert 'id="rentals"' in html and '<a href="#rentals">4 ofert najmu</a>' in html
 
 
 def test_area_map_page_and_api(client, prop, cfg):

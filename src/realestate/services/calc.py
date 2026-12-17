@@ -21,6 +21,9 @@ A_BROKER = "broker_unknown_default_fee"
 A_NO_LOCATION = "no_location"
 A_NO_RENT = "no_rent_data"
 A_SHARE = "share_partial"  # zakup udziału — koszty i najem proporcjonalnie (DATA-10)
+A_ADMIN_FEE = "admin_fee_estimated"  # czynsz nieruchomości nieznany — szacowany z metrażu (CALC-02)
+
+MIN_FEE_SAMPLES = 3  # ofert najmu ze znanym czynszem do stawki zł/m² z próby
 
 
 @dataclass
@@ -95,6 +98,62 @@ class CalcResult:
 def median(values: Iterable[float]) -> float | None:
     vals = [v for v in values if v is not None]
     return statistics.median(vals) if vals else None
+
+
+# --- czynsz administracyjny (CALC-02, RENT-04) -------------------------------------------
+
+
+def known_fee(fee: float | None, area: float | None, cfg: AppConfig) -> float | None:
+    """Czynsz podany w ofercie, o ile realny: > 0 i nie więcej niż `admin_fee_max_per_m2`."""
+    if fee is None or fee <= 0:
+        return None
+    if area and fee / area > cfg.income.admin_fee_max_per_m2:
+        return None
+    return float(fee)
+
+
+def admin_fee_rate(rows: Iterable[tuple[float | None, float | None]], cfg: AppConfig) -> float:
+    """Stawka zł/m² do szacunku czynszu: mediana (czynsz / metraż) ofert ze znanym czynszem,
+    gdy jest ich co najmniej MIN_FEE_SAMPLES; inaczej `income.admin_fee_per_m2_default`."""
+    rates = [
+        f / area for fee, area in rows if area and (f := known_fee(fee, area, cfg)) is not None
+    ]
+    if len(rates) >= MIN_FEE_SAMPLES:
+        return float(statistics.median(rates))
+    return cfg.income.admin_fee_per_m2_default
+
+
+def fee_or_estimate(fee: float | None, area: float | None, rate: float,
+                    cfg: AppConfig) -> tuple[float, bool]:  # fmt: skip
+    """(czynsz, szacowany): podany i realny albo metraż × stawka (bez metrażu: 0)."""
+    f = known_fee(fee, area, cfg)
+    if f is not None:
+        return f, False
+    return (float(area) * rate if area else 0.0), True
+
+
+def fee_rate(cfg: AppConfig, inputs: dict[str, Any] | None) -> float:
+    """Stawka zł/m² szacunku czynszu z wejść bieżącej analizy albo z konfiguracji."""
+    rate = (inputs or {}).get("admin_fee_rate_m2")
+    return float(rate) if rate is not None else cfg.income.admin_fee_per_m2_default
+
+
+def rental_fee_view(
+    rent: float | None,
+    fee: float | None,
+    area: float | None,
+    target_area: float | None,
+    rate: float,
+    cfg: AppConfig,
+) -> dict[str, Any]:
+    """Pola do tabel ofert najmu (RENT-04): czynsz użyty, czy szacowany, najem z czynszem."""
+    used, est = fee_or_estimate(fee, area or target_area, rate, cfg)
+    return {
+        "admin_fee_used": used,
+        "fee_estimated": est,
+        "fee_rate_m2": rate,
+        "rent_total": None if rent is None else rent + used,
+    }
 
 
 def loan_payment(principal: float, annual_pct: float, years: int) -> float:
@@ -201,7 +260,7 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
 class SplitResult:
     """CALC-12: wariant „po podziale na dwa lokale”."""
 
-    monthly_rent: float  # przychód miesięczny = 2 × mediana próby podziału
+    monthly_rent: float  # przychód miesięczny = 2 × mediana z czynszem − czynsz mieszkania
     adaptation_cost: float
     total_investment: float  # inwestycja (CALC-01) + adaptacja
     annual_rent_gross: float
@@ -222,18 +281,21 @@ def adaptation_cost(area_m2: float, cfg: AppConfig, override: float | None = Non
 
 
 def compute_split(inp: CalcInputs, median_rent: float, cfg: AppConfig,
-                  adaptation_override: float | None = None) -> SplitResult:  # fmt: skip
-    """CALC-12: te same koszty zakupu co „całe”, przychód 2 × mediana, plus adaptacja."""
+                  adaptation_override: float | None = None,
+                  admin_fee: float = 0.0) -> SplitResult:  # fmt: skip
+    """CALC-12: te same koszty zakupu co „całe”, przychód 2 × mediana najmu z czynszem − czynsz
+    całego mieszkania (CALC-02), plus adaptacja."""
     from dataclasses import replace
 
-    base = compute(replace(inp, monthly_rent=2 * median_rent), cfg)
+    income = 2 * median_rent - admin_fee
+    base = compute(replace(inp, monthly_rent=income), cfg)
     adapt = adaptation_cost(inp.area_m2, cfg, adaptation_override)
     total = base.total_investment + adapt
     net = base.annual_rent_net or 0.0
     own = total - base.loan_amount + base.loan_commission
     cash_flow = net - 12 * base.loan_monthly_payment
     return SplitResult(
-        monthly_rent=2 * median_rent, adaptation_cost=adapt, total_investment=total,
+        monthly_rent=income, adaptation_cost=adapt, total_investment=total,
         annual_rent_gross=base.annual_rent_gross or 0.0, annual_rent_net=net,
         roi_pct=net / total * 100 if total else None,
         own_funds=own, annual_cash_flow=cash_flow,

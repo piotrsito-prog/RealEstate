@@ -63,9 +63,9 @@ def test_split_radius_steps(session, cfg):
 
 
 def test_exclusion_per_variant(session, cfg):
-    p = sale(session, 1, area=50, rooms=2)
-    r_whole = make_rental(session, 1, area=50, rent=3500)
-    r_half = make_rental(session, 2, area=25, rent=2400)
+    p = sale(session, 1, area=50, rooms=2, monthly_admin_fee=500)
+    r_whole = make_rental(session, 1, area=50, rent=3500, admin_fee=500)
+    r_half = make_rental(session, 2, area=25, rent=2400, admin_fee=300)
     session.commit()
     recalc(session, cfg, now=NOW)
     ra.set_excluded(session, cfg, p, r_half.id, True, NOW, variant="split")
@@ -74,7 +74,7 @@ def test_exclusion_per_variant(session, cfg):
     with pytest.raises(ra.RentalAdminError):
         ra.set_excluded(session, cfg, p, r_whole.id, True, NOW, variant="split")
     ra.set_excluded(session, cfg, p, r_half.id, False, NOW, variant="split")
-    assert current(session, p).rent_split == 2400
+    assert current(session, p).rent_split == 2700  # najem z czynszem (CALC-02)
 
 
 def test_compute_split_and_override(cfg):
@@ -88,15 +88,17 @@ def test_compute_split_and_override(cfg):
 
 
 def test_recalc_split_fields_formulas_and_opportunity(session, cfg):
-    p = sale(session, 1, area=50, rooms=2)
-    make_rental(session, 1, area=50, rent=3500)
+    p = sale(session, 1, area=50, rooms=2, monthly_admin_fee=500)
+    make_rental(session, 1, area=50, rent=3500, admin_fee=500)
     for n, rent in enumerate([2300, 2400, 2500], start=2):
-        make_rental(session, n, area=25, rent=rent)
+        make_rental(session, n, area=25, rent=rent, admin_fee=300)
     session.commit()
     recalc(session, cfg, now=NOW)
     a = current(session, p)
-    assert a.rent_split == 2400 and a.split_sample_size == 3 and a.split_adaptation_cost == 40_000
-    assert a.roi_split > a.roi_pct  # 2 × 2400 > 3500
+    assert a.rent_split == 2700 and a.split_sample_size == 3 and a.split_adaptation_cost == 40_000
+    # CALC-12: 2 × 2700 − czynsz 500 = 4900 > 3500
+    assert a.annual_rent_net / a.monthly_rent == pytest.approx(12 * 51 / 52 * 0.915)
+    assert a.roi_split > a.roi_pct
     fx = formulas(a)
     assert "2" in fx["rent_split"] and "3 ofert" in fx["rent_split"]
     assert "40" in fx["split_adaptation_cost"] and "adaptacja" in fx["roi_split"]

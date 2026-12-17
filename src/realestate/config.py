@@ -110,6 +110,10 @@ class Costs(_Strict):
 class Income(_Strict):
     vacancy_weeks: Annotated[float, Field(ge=0, le=52)] = 1
     rental_tax_pct: Pct = 8.5
+    # CALC-02, RENT-04: czynsz administracyjny — stawka zapasowa (zł/m²) do szacunku, gdy oferta
+    # go nie podaje, i górna granica zł/m², powyżej której podana wartość jest uznana za błędną
+    admin_fee_per_m2_default: Annotated[float, Field(ge=0, le=200)] = 18
+    admin_fee_max_per_m2: Annotated[float, Field(gt=0, le=500)] = 60
 
 
 class Loan(_Strict):

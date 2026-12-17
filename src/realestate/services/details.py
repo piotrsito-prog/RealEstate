@@ -13,10 +13,12 @@ from realestate.config import AppConfig
 from realestate.db.base import utcnow
 from realestate.db.models import Analysis, LlmResult, Property
 
+from .calc import fee_rate, rental_fee_view
 from .comparables import ComparableRow, sample_rows
 from .edit import COST_FIELDS, FIELD_TYPES, LOAN_FIELDS, input_value, loan_default, source_value
 from .explain import formulas
 from .listing_query import PropertyRow, load_rows
+from .matching import target
 from .properties import effective_value, has_override
 from .rcn_admin import section as rcn_section
 
@@ -29,7 +31,7 @@ FIELD_LABELS = {
     "broker": "Pośrednik",
     "broker_fee_pct": "Prowizja [%]", "monthly_admin_fee": "Czynsz admin. [zł/mies.]",
     "key_money": "Odstępne [zł]", "utilities_desc": "Media (opis)", "price": "Cena [zł]",
-    "monthly_rent_estimate": "Szacowany najem [zł/mies.]",
+    "monthly_rent_estimate": "Szacowany najem z czynszem [zł/mies.]",
     "split_potential": "Potencjał podziału (rzut)",
 }  # fmt: skip
 FIELD_ORDER = list(FIELD_LABELS)  # tabela „Dane (edycja)”
@@ -189,16 +191,20 @@ def property_detail(
                 for h in sorted(lst.price_history, key=lambda h: (h.observed_at, h.id))
             ],
         })  # fmt: skip
-    rentals = _rental_rows(prop.rental_links)
+    rate = fee_rate(cfg, a.inputs if a is not None else None)
+    whole_area, split_area = target(prop, "whole")[0], target(prop, "split")[0]
+    rentals = _rental_rows(prop.rental_links, cfg, rate, whole_area)
     return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
                           listings=listings, rentals=rentals,
-                          split_rentals=_rental_rows(prop.split_rental_links),
+                          split_rentals=_rental_rows(prop.split_rental_links, cfg, rate,
+                                                     split_area),
                           comparables=sample_rows(session, prop, a),
                           formulas=formulas(a), costs=costs, loan=loan,
                           rcn=rcn_section(session, cfg, prop, a))  # fmt: skip
 
 
-def _rental_rows(links_in) -> list[dict[str, Any]]:
+def _rental_rows(links_in, cfg: AppConfig, rate: float,
+                 target_area: float | None) -> list[dict[str, Any]]:  # fmt: skip
     """Powiązane oferty najmu (wariant „całe” albo „po podziale”) od najbliższych."""
     rentals = []
     links = sorted(links_in, key=lambda x: (x.distance_m is None, x.distance_m or 0))
@@ -211,5 +217,5 @@ def _rental_rows(links_in) -> list[dict[str, Any]]:
             "area_m2": r.area_m2, "rooms": r.rooms, "distance_m": link.distance_m,
             "precision": _plain(r.geo_precision), "active": r.active, "ignored": r.ignored,
             "excluded": link.excluded, "manual": link.manual, "auto": link.auto,
-        })  # fmt: skip
+        } | rental_fee_view(r.rent, r.admin_fee, r.area_m2, target_area, rate, cfg))  # fmt: skip
     return rentals

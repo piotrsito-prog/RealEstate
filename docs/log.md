@@ -7,6 +7,12 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — czynsz w przychodzie z najmu
+- CALC-02, RENT-04 ([decyzja 0015](decisions/0015-najem-z-czynszem.md)): przychód = mediana najmu z czynszem − czynsz nieruchomości; brak/0/nierealny czynsz (> 60 zł/m²) → szacunek metraż × stawka zł/m² z próby (mediana, min. 3 oferty) albo `income.admin_fee_per_m2_default` (18); założenie `admin_fee_estimated`, pole czynszu na stronie oferty, walidacja przy edycji.
+- CALC-12: podział = 2 × mediana z czynszem − czynsz całego mieszkania.
+- WWW: kolumna „Z czynszem” i oznaczenie „~… szac.” w tabelach najmu (strona oferty, próba podziału, mapa najmu); wzory z medianą z czynszem i czynszem; nadpisanie „Szacowany najem z czynszem”.
+- Konfiguracja: `income.admin_fee_per_m2_default`, `income.admin_fee_max_per_m2`. Bez migracji (wejścia w `analysis.inputs`).
+
 ## 2026-12-17 — E3.3 Oferty.net (done)
 - Krok 0 (22 zapytania, [e33-recon](sources/e33-recon-2026-12-17.md)): filtr dzielnic `text_queue[]` (lista), wyróżnione tylko na stronie 1, 19 ofert/stronę, `ps[owner][]` łączone przez OR; kod `NET-gratka-…` tylko u ofert prywatnych, biura — numery CRM (niejednoznaczne), konto biura w adresie miniatury (domy.pl, base64); „dodano” = import do Oferty.net; współrzędne wg `data-prc` (0 dokładne, −1 Gratka, 3 dzielnica); telefon oferenta w HTML; deweloperzy 38 % (inwestycja 30+ lokali jednego dnia) → decyzja użytkownika: `exclude_owner`.
 - SCAN-13: wtyczka `portals/oferty_net.py` (sprzedaż i najem, filtry w adresie, okno 1/7/30/90/180/360, dzielnice listą, sortowanie wg daty, szczegóły ze strony, czas Warszawy → UTC), fixtures `tests/fixtures/oferty_net/` (`capture_fixture.py --portal oferty_net`).

@@ -54,6 +54,7 @@ ASSUMPTION_LABELS = {
     "no_location": "brak lokalizacji — brak dopasowań najmu",
     "no_rent_data": "brak danych o najmie — brak ROI",
     "share_partial": "zakup udziału — remont, umeblowanie i najem proporcjonalnie do udziału",
+    "admin_fee_estimated": "brak czynszu w ofercie — czynsz szacowany z metrażu (można wpisać)",
 }
 
 
@@ -212,6 +213,7 @@ def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> 
             own = a.total_investment - a.loan_amount
     return {"d": d, "a": a, "own_funds": own, "enum_options": ENUM_OPTIONS,
             "loan_defaults": cfg.loan,
+            "fee_field": next((f for f in d.fields if f.name == "monthly_admin_fee"), None),
             "assumption_labels": ASSUMPTION_LABELS, "market_labels": MARKET_LABELS,
             "min_offer_samples": cfg.opportunity.min_offer_samples,
             "split_labels": SPLIT_LABELS,

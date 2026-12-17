@@ -126,6 +126,18 @@ def _validate(name: str, v: Any) -> None:
             raise EditError(f"{name}: poza zakresem {lo}–{hi}")
 
 
+def _validate_admin_fee(cfg: AppConfig, prop: Property, parsed: dict[str, Any]) -> None:
+    """CALC-02: czynsz powyżej `income.admin_fee_max_per_m2` × metraż to pomyłka."""
+    fee = parsed.get("monthly_admin_fee")
+    area = parsed.get("area_m2") or effective_value(prop, "area_m2")
+    if fee and area and fee / float(area) > cfg.income.admin_fee_max_per_m2:
+        limit = cfg.income.admin_fee_max_per_m2 * float(area)
+        raise EditError(
+            f"monthly_admin_fee: {fee:g} zł to ponad {cfg.income.admin_fee_max_per_m2:g} zł/m² "
+            f"(maks. {limit:.0f} zł dla {float(area):g} m²)"
+        )
+
+
 @dataclass
 class EditResult:
     changed: list[str] = field(default_factory=list)
@@ -147,6 +159,7 @@ def apply_edits(
     parsed = {name: parse_value(name, raw) for name, raw in values.items()}
     for name, v in parsed.items():
         _validate(name, v)
+    _validate_admin_fee(cfg, prop, parsed)
     res = EditResult()
     for name, v in parsed.items():
         # formularz jest wypełniony wartościami bieżącymi (WEB-05): niezmienione pole = bez zmian

@@ -74,6 +74,7 @@ input[type=checkbox] { accent-color:var(--accent); }
 
 /* E1.8: wzory przy opłacalności (WEB-13) */
 .formula { color:var(--muted); font-size:.85em; margin-left:.25em; }
+.fee-est { font-style:italic; color:var(--muted); cursor:help; }
 
 /* E1.8: mapa ofert najmu (WEB-12); kafelki zostają jasne */
 div.map { height:65vh; min-height:420px; border:1px solid var(--line); border-radius:6px; margin:.5em 0; }

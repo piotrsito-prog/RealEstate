@@ -25,6 +25,10 @@ def _pct(v: float, digits: int = 2) -> str:
     return f"{num(v, digits)}\u00a0%"
 
 
+def _estimated(n: int | None) -> str:
+    return f", w tym {n} z czynszem szacowanym" if n else ""
+
+
 def formulas(a: Analysis | None) -> dict[str, str]:
     """Pole analizy → wzór, np. `renovation_cost` → „42 m² × 2 500 zł/m² (stan deweloperski)”."""
     if a is None or not a.inputs or "calc" not in a.inputs:
@@ -75,11 +79,27 @@ def formulas(a: Analysis | None) -> dict[str, str]:
     out["total_investment"] = "cena + remont + pośrednik + PCC + notariusz + umeblowanie"
     out["final_price_m2"] = "inwestycja / metraż"
 
+    fee = inputs.get("admin_fee")
+    fee_txt = ""
+    if fee is not None:  # CALC-02: najem z czynszem − czynsz nieruchomości
+        fee_txt = f" − czynsz {money(fee)}\u00a0zł"
+        if inputs.get("admin_fee_estimated"):
+            area = i.get("area_m2") or 0
+            fee_txt += (
+                f" (brak w ofercie, szacowany: {num(area)}\u00a0m²{M}"
+                f"{num(inputs.get('admin_fee_rate_m2') or 0, 1)}\u00a0zł/m²)"
+            )
     if inputs.get("rent_override") is not None:
-        out["monthly_rent"] = "wpisany ręcznie"
+        manual = money(inputs["rent_override"])
+        out["monthly_rent"] = f"wpisany ręcznie najem z czynszem {manual}\u00a0zł{fee_txt}"
     elif a.monthly_rent is not None:
-        out["monthly_rent"] = f"mediana z {len(inputs.get('rent_sample') or [])} ofert najmu" + (
-            f" w promieniu {inputs['rent_radius_m']} m" if inputs.get("rent_radius_m") else ""
+        n = len(inputs.get("rent_sample") or [])
+        out["monthly_rent"] = (
+            f"mediana najmu z czynszem {money(inputs.get('rent_median') or 0)}\u00a0zł"
+            f" z {n} ofert"
+            + (f" w promieniu {inputs['rent_radius_m']} m" if inputs.get("rent_radius_m") else "")
+            + _estimated(inputs.get("rent_sample_estimated"))
+            + fee_txt
         )
     if a.monthly_rent is not None:
         vac = income.vacancy_weeks
@@ -103,8 +123,11 @@ def formulas(a: Analysis | None) -> dict[str, str]:
     if a.rent_split is not None and sp:
         n = len(sp.get("rent_sample") or [])
         out["rent_split"] = (
-            f"2{M}mediana z {n} ofert ok. {num(sp.get('target_area_m2') or 0)}\u00a0m²"
+            f"2{M}mediana najmu z czynszem z {n} ofert ok. "
+            f"{num(sp.get('target_area_m2') or 0)}\u00a0m²"
             + (f" w promieniu {sp['radius_m']} m" if sp.get("radius_m") else "")
+            + _estimated(sp.get("rent_sample_estimated"))
+            + (f" − czynsz {money(fee)}\u00a0zł" if fee is not None else "")
         )
     if a.split_adaptation_cost is not None:
         if sp.get("adaptation_override") is not None:

@@ -1,25 +1,26 @@
 {# Próba najmu „po podziale na dwa” (RENT-06, WEB-17); zmienne: r, d, a, split_info #}
-{% from "_maps.html" import map_button %}
+{% from "_maps.html" import map_button, fee_cell %}
 {% set sp = a.inputs.get('split') if a else none %}
 {% if sp is not none %}
 <h2 id="split-rentals">Najem po podziale — lokale ok. {{ sp['target_area_m2']|num }} m² ({{ d.split_rentals|length }})
   {{ map_button("/properties/" ~ r.id ~ "/rentals/map?variant=split", "Edytuj próbę podziału z mapy", loc) }}</h2>
 <p class="muted">Oferty najmu o metrażu ok. połowy mieszkania (±{{ split_info.area_tolerance_pct|num }} %), pokoje dowolne;
-  {% if a.rent_split is not none %}mediana {{ a.rent_split|money }} zł z {{ a.split_sample_size }} ofert{% if sp.get('radius_m') %} w promieniu {{ sp['radius_m']|num }} m{% endif %}{% else %}brak ofert w próbie{% endif %}.
+  {% if a.rent_split is not none %}mediana najmu z czynszem {{ a.rent_split|money }} zł z {{ a.split_sample_size }} ofert{% if sp.get('radius_m') %} w promieniu {{ sp['radius_m']|num }} m{% endif %}{% else %}brak ofert w próbie{% endif %}.
   Wykluczenia i dodania nie wpływają na próbę całego mieszkania.</p>
 <form method="post" action="/properties/{{ r.id }}/rentals?variant=split" class="criteria">
   <input name="url" type="url" placeholder="link do oferty najmu (Otodom) — do próby podziału" required size="60" aria-label="Oferta najmu do próby podziału">
   <button>Dodaj ofertę</button>
 </form>
 <table class="list">
-  <thead><tr><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
+  <thead><tr><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>Z czynszem</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
   <tbody>
   {% for x in d.split_rentals %}
   <tr class="{{ 'excluded' if x.excluded or x.ignored else '' }}">
     <td><a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.portal_id }} ↗</a></td>
     <td>{{ x.street or '—' }}{% if x.district %}<br><small>{{ x.district }}</small>{% endif %}</td>
     <td class="n">{{ x.rent|money }}</td>
-    <td class="n">{{ x.admin_fee|money }}</td>
+    <td class="n">{{ fee_cell(x) }}</td>
+    <td class="n">{{ x.rent_total|money }}</td>
     <td class="n">{{ x.area_m2|num }}</td>
     <td class="n">{{ x.rooms or '—' }}</td>
     <td class="n">{{ (x.distance_m|money ~ ' m') if x.distance_m is not none else '—' }}</td>
@@ -31,7 +32,7 @@
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="9">Brak dopasowanych ofert najmu ok. połowy metrażu.</td></tr>
+  <tr><td colspan="10">Brak dopasowanych ofert najmu ok. połowy metrażu.</td></tr>
   {% endfor %}
   </tbody>
 </table>

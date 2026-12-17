@@ -31,6 +31,7 @@
   <form method="post" action="/properties/{{ r.id }}/edit" class="inline cost-edit">
     <input type="hidden" name="{{ key }}" value=""><button>Przywróć wyliczenie</button></form>
   {%- endif %}{% endmacro %}
+{% from "_maps.html" import fee_cell %}
 {% macro f(key) %}{% if fx.get(key) %} <small class="formula">({{ fx[key] }})</small>{% endif %}{% endmacro %}
 <section class="cols">
 <div>
@@ -44,7 +45,22 @@
     <tr><th>Notariusz i opłaty</th><td>{{ a.notary_cost|money }}{{ f('notary_cost') }}</td></tr>
     <tr><th>Umeblowanie</th><td>{{ a.furnishing_cost|money }}{{ f('furnishing_cost') }}{{ cost_edit('furnishing_cost') }}</td></tr>
     <tr class="total"><th>Inwestycja</th><td>{{ a.total_investment|money }} zł{{ f('total_investment') }}<br>{{ r.final_price_m2|money }} zł/m²{{ f('final_price_m2') }}</td></tr>
-    <tr><th>Najem (mediana)</th><td>{{ a.monthly_rent|money }} zł/mies.{% if a.inputs.get('rent_override') is none and a.monthly_rent is not none %} <small class="formula">(mediana z <a href="#rentals">{{ a.rent_sample_size }} ofert najmu</a>{% if a.inputs.get('rent_radius_m') %} w promieniu {{ a.inputs['rent_radius_m']|num }} m{% endif %})</small>{% else %}{{ f('monthly_rent') }}{% endif %}{% if a.low_data %} — mało danych{% endif %}</td></tr>
+    {% if a.inputs.get('rent_median') is not none and a.inputs.get('rent_override') is none %}
+    <tr><th>Najem z czynszem (mediana)</th><td>{{ a.inputs['rent_median']|money }} zł/mies. <small class="formula">(<a href="#rentals">{{ a.rent_sample_size }} ofert najmu</a>{% if a.inputs.get('rent_sample_estimated') %}, w tym {{ a.inputs['rent_sample_estimated'] }} z czynszem szacowanym{% endif %})</small></td></tr>
+    {% endif %}
+    {% if a.inputs.get('admin_fee') is not none %}
+    <tr id="admin-fee"><th>Czynsz tej nieruchomości</th><td>{{ a.inputs['admin_fee']|money }} zł/mies.
+      {%- if a.inputs.get('admin_fee_estimated') %} <small class="formula est">(brak w ofercie — szacowany: {{ a.inputs['calc']['area_m2']|num }} m² × {{ a.inputs.get('admin_fee_rate_m2')|num }} zł/m²)</small>
+      {%- elif fee_field and fee_field.overridden %} <small class="formula">(wpisano ręcznie)</small>{% endif %}
+      <form method="post" action="/properties/{{ r.id }}/edit" class="inline cost-edit">
+        <input name="monthly_admin_fee" type="number" step="1" min="0" size="7" value="{{ fee_field.input_value if fee_field and not a.inputs.get('admin_fee_estimated') else '' }}" placeholder="{{ a.inputs['admin_fee']|round|int }}" aria-label="Czynsz tej nieruchomości [zł/mies.]">
+        <button>Zapisz i przelicz</button></form>
+      {%- if fee_field and fee_field.overridden %}
+      <form method="post" action="/properties/{{ r.id }}/edit" class="inline cost-edit">
+        <input type="hidden" name="monthly_admin_fee" value=""><button>Przywróć z ogłoszenia</button></form>
+      {%- endif %}</td></tr>
+    {% endif %}
+    <tr><th>Przychód z najmu</th><td>{{ a.monthly_rent|money }} zł/mies.{{ f('monthly_rent') }}{% if a.low_data %} — mało danych{% endif %}</td></tr>
     <tr><th>Przychód brutto</th><td>{{ a.annual_rent_gross|money }} zł/rok{{ f('annual_rent_gross') }}</td></tr>
     <tr><th>Przychód netto</th><td>{{ a.annual_rent_net|money }} zł/rok{{ f('annual_rent_net') }}</td></tr>
     <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}{{ f('roi_pct') }}</td></tr>
@@ -57,7 +73,7 @@
   <h3>Przychód z najmu: całe mieszkanie i po podziale</h3>
   <table class="kv two-cols">
     <thead><tr><th></th><th>Całe mieszkanie</th><th>Po podziale na dwa</th></tr></thead>
-    <tr><th>Najem miesięcznie</th><td>{{ a.monthly_rent|money }} zł</td><td>{{ (2 * a.rent_split)|money if a.rent_split is not none else '—' }} zł{{ f('rent_split') }}{% if (a.split_sample_size or 0) < split_info.min_samples %} — mało danych{% endif %}</td></tr>
+    <tr><th>Przychód z najmu miesięcznie</th><td>{{ a.monthly_rent|money }} zł</td><td>{{ (2 * a.rent_split - (a.inputs.get('admin_fee') or 0))|money if a.rent_split is not none else '—' }} zł{{ f('rent_split') }}{% if (a.split_sample_size or 0) < split_info.min_samples %} — mało danych{% endif %}</td></tr>
     <tr><th>Adaptacja</th><td>—</td><td>{{ a.split_adaptation_cost|money }} zł{{ f('split_adaptation_cost') }}{{ cost_edit('split_adaptation_cost') }}</td></tr>
     <tr><th>Inwestycja</th><td>{{ a.total_investment|money }} zł</td><td>{{ a.split_total_investment|money }} zł</td></tr>
     <tr><th>Przychód netto</th><td>{{ a.annual_rent_net|money }} zł/rok</td><td>{{ a.split_annual_rent_net|money }} zł/rok</td></tr>
@@ -168,14 +184,15 @@
   <button>Dodaj ofertę</button>
 </form>
 <table class="list">
-  <thead><tr><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Lokalizacja</th><th>Stan</th><th></th></tr></thead>
+  <thead><tr><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>Z czynszem</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Lokalizacja</th><th>Stan</th><th></th></tr></thead>
   <tbody>
   {% for x in d.rentals %}
   <tr class="{{ 'excluded' if x.excluded or x.ignored else '' }}">
     <td><a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.portal_id }} ↗</a></td>
     <td>{{ x.street or '—' }}{% if x.district %}<br><small>{{ x.district }}</small>{% endif %}</td>
     <td class="n">{{ x.rent|money }}</td>
-    <td class="n">{{ x.admin_fee|money }}</td>
+    <td class="n">{{ fee_cell(x) }}</td>
+    <td class="n">{{ x.rent_total|money }}</td>
     <td class="n">{{ x.area_m2|num }}</td>
     <td class="n">{{ x.rooms or '—' }}</td>
     <td class="n">{{ (x.distance_m|money ~ ' m') if x.distance_m is not none else '—' }}</td>
@@ -192,7 +209,7 @@
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="10">Brak dopasowanych ofert najmu{% if 'no_location' in r.flags %} — nieruchomość nie ma lokalizacji (uzupełnij adres lub współrzędne){% endif %}.</td></tr>
+  <tr><td colspan="11">Brak dopasowanych ofert najmu{% if 'no_location' in r.flags %} — nieruchomość nie ma lokalizacji (uzupełnij adres lub współrzędne){% endif %}.</td></tr>
   {% endfor %}
   </tbody>
 </table>

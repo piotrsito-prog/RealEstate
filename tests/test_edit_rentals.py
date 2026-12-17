@@ -98,7 +98,8 @@ def test_unchanged_value_not_saved_and_error_saves_nothing(session, cfg, prop):
 def test_rent_override_and_price(session, cfg, prop):
     apply_edits(session, cfg, prop, {"monthly_rent_estimate": "5000", "price": "550000"}, now=NOW)
     a = analysis(session, prop)
-    assert a.monthly_rent == 5000 and a.price == 550_000
+    # CALC-02: najem z czynszem 5000 − czynsz szacowany 50 m² × 18 zł/m²
+    assert a.monthly_rent == 4100 and a.price == 550_000 and a.inputs["admin_fee_estimated"]
 
 
 def test_address_change_geocodes(session, cfg, prop):

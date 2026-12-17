@@ -31,13 +31,15 @@ Stan wykończenia — kolejność: nadpisanie ręczne > LLM > stan z portalu (SC
 ### CALC-02 — Roczny przychód z najmu
 
 ```
+najem_mies      = mediana(najem + czynsz ofert najmu) − czynsz nieruchomości   # RENT-04; od 2026-12-17
 przychód_brutto = najem_mies × udział × 12 × (52 − pustostan_tyg) / 52   # pustostan domyślnie 1 tydzień; udział — DATA-10
 podatek         = przychód_brutto × 8,5 %                          # ryczałt, konfigurowalny
 przychód_netto  = przychód_brutto − podatek
 ```
 
-Założenie: czynsz administracyjny i media płaci najemca ponad najem (nie obniżają przychodu).
-- Etap: E1.5 · Status: done (2026-12-14)
+Założenie (od 2026-12-17, [decyzja 0015](../decisions/0015-najem-z-czynszem.md)): najemca płaci właścicielowi najem + czynsz z ogłoszenia, a właściciel opłaca czynsz administracyjny analizowanej nieruchomości. Do porównania służy więc mediana najmu **z czynszem**, a od niej odejmowany jest czynsz analizowanej nieruchomości. Czynsz nieruchomości: nadpisanie ręczne (`monthly_admin_fee`), w przeciwnym razie wartość z ogłoszenia/LLM. Gdy brak, ≤ 0 albo powyżej `income.admin_fee_max_per_m2` (60 zł/m²), czynsz jest szacowany: metraż × stawka zł/m² (mediana czynsz/metraż ofert najmu próby ze znanym czynszem, co najmniej 3; inaczej `income.admin_fee_per_m2_default`, 18 zł/m²). Szacunek ustawia założenie `admin_fee_estimated` („brak czynszu w ofercie — szacowany”), a na stronie oferty jest pole do wpisania czynszu. Nadpisanie `monthly_rent_estimate` oznacza najem z czynszem (też pomniejszany o czynsz). Media (prąd, gaz) nadal płaci najemca ponad czynsz.
+- Wejścia w `analysis.inputs`: `rent_sample` (najem z czynszem), `rent_sample_estimated`, `rent_median`, `admin_fee`, `admin_fee_estimated`, `admin_fee_rate_m2`; `analysis.monthly_rent` = najem_mies (po odjęciu czynszu).
+- Etap: E1.5, poprawka 2026-12-17 (czynsz) · Status: done (2026-12-14; czynsz 2026-12-17)
 
 ### CALC-03 — ROI
 
@@ -122,8 +124,8 @@ Wynik LLM-08 jako flaga nieruchomości (tak / nie / niepewne / nie sprawdzono) z
 - Etap: E1.12 · Status: done (2026-12-16)
 
 ### CALC-12 — Opłacalność wariantu podziału
-Dla mieszkań z RENT-06: przychód = 2 × mediana próby „podział”; koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.
-- Wzór: przychód = 2 × mediana × udział × 12 × (52 − pustostan)/52 − ryczałt (jak CALC-02); inwestycja podziału = inwestycja (CALC-01) + adaptacja; ROI podziału = netto / inwestycja podziału. Kolumny `analysis.rent_split`, `split_sample_size`, `split_adaptation_cost`, `split_total_investment`, `split_annual_rent_net`, `roi_split`; wejścia w `analysis.inputs.split`. Domyślna adaptacja: 40 000 zł + 0 zł/m² (propozycja z planu — do potwierdzenia przez użytkownika). Nadpisanie `split_adaptation_cost` jak koszty CALC-10.
+Dla mieszkań z RENT-06: przychód = 2 × mediana najmu z czynszem próby „podział” − czynsz całego mieszkania (CALC-02, od 2026-12-17); koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.
+- Wzór: przychód = (2 × mediana z czynszem − czynsz) × udział × 12 × (52 − pustostan)/52 − ryczałt (jak CALC-02); inwestycja podziału = inwestycja (CALC-01) + adaptacja; ROI podziału = netto / inwestycja podziału. Kolumny `analysis.rent_split` (mediana z czynszem), `split_sample_size`, `split_adaptation_cost`, `split_total_investment`, `split_annual_rent_net`, `roi_split`; wejścia w `analysis.inputs.split`. Domyślna adaptacja: 40 000 zł + 0 zł/m² (propozycja z planu — do potwierdzenia przez użytkownika). Nadpisanie `split_adaptation_cost` jak koszty CALC-10.
 - Etap: E1.13 · Status: done (2026-12-17)
 
 ### CALC-13 — Kredyt po podziale

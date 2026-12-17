@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_maps.html" import map_button %}
+{% from "_maps.html" import map_button, fee_cell %}
 {% set p = m.property %}
 {% block title %}Mapa najmu — {{ p.address }} — RealEstate{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/leaflet/leaflet.css">
@@ -39,7 +39,7 @@
   <button type="submit">Dodaj zaznaczone do porównania</button>
 </form>
 <table class="list" id="rental-table">
-  <thead><tr><th></th><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
+  <thead><tr><th></th><th>Oferta</th><th>Adres</th><th>Najem</th><th>Czynsz</th><th>Z czynszem</th><th>m²</th><th>Pokoje</th><th>Odległość</th><th>Stan</th><th></th></tr></thead>
   <tbody>
   {% for x in m.rentals %}
   <tr data-id="{{ x.id }}" class="st-row-{{ x.state }}">
@@ -47,7 +47,8 @@
     <td><a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.portal_id }} ↗</a></td>
     <td>{{ x.street or '—' }}{% if x.district %}<br><small>{{ x.district }}</small>{% endif %}</td>
     <td class="n">{{ x.rent|money }}</td>
-    <td class="n">{{ x.admin_fee|money }}</td>
+    <td class="n">{{ fee_cell(x) }}</td>
+    <td class="n">{{ x.rent_total|money }}</td>
     <td class="n">{{ x.area_m2|num }}</td>
     <td class="n">{{ x.rooms or '—' }}</td>
     <td class="n">{{ x.distance_m|money }} m</td>
@@ -61,7 +62,7 @@
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="10">Brak ofert najmu w promieniu {{ m.max_radius_m|num }} m.</td></tr>
+  <tr><td colspan="11">Brak ofert najmu w promieniu {{ m.max_radius_m|num }} m.</td></tr>
   {% endfor %}
   </tbody>
 </table>

@@ -21,6 +21,7 @@ from realestate.db.models import Analysis, Property, Rental
 from realestate.geo import haversine_m
 from realestate.geo.distance import bbox
 
+from .calc import fee_rate, rental_fee_view
 from .matching import MATCHABLE_PRECISION, Variant, fits, links_of, target
 from .properties import effective_value, has_override
 from .scan import rentals_for_average
@@ -113,6 +114,11 @@ def rental_map(
         Rental.lat.between(lat0, lat1),
         Rental.lon.between(lon0, lon1),
     )
+    a = session.scalar(
+        select(Analysis).where(Analysis.property_id == prop.id).order_by(Analysis.id.desc())
+    )
+    # RENT-04: stawka zł/m² czynszu szacowanego dla ofert bez czynszu
+    rate = fee_rate(cfg, a.inputs if a is not None else None)
     rentals, district_only = [], 0
     for r in session.scalars(q):
         d = haversine_m(lat, lon, r.lat, r.lon)
@@ -136,11 +142,8 @@ def rental_map(
             "area_m2": r.area_m2, "rooms": r.rooms, "lat": r.lat, "lon": r.lon,
             "distance_m": round(d), "precision": _plain(r.geo_precision), "active": r.active,
             "state": state, "fits": ok, "manual": bool(link and link.manual),
-        })  # fmt: skip
+        } | rental_fee_view(r.rent, r.admin_fee, r.area_m2, area, rate, cfg))  # fmt: skip
     rentals.sort(key=lambda x: (STATE_ORDER[x["state"]], x["distance_m"]))
-    a = session.scalar(
-        select(Analysis).where(Analysis.property_id == prop.id).order_by(Analysis.id.desc())
-    )
     inputs = (a.inputs or {}) if a is not None else {}
     if variant == "split":
         used = (inputs.get("split") or {}).get("radius_m")
