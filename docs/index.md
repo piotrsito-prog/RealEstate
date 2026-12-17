@@ -58,6 +58,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.13 | Przychód z najmu po podziale, próba i ROI podziału (RENT-06, CALC-12, WEB-17) | **done** — [plan](plans/E1.13.md) |
 | E1.14 | Koszt remontu i umeblowania wpisywany dla oferty (CALC-10, WEB-18) | **done** — [plan](plans/E1.14.md) |
 | E1.15 | Dostęp z sieci lokalnej do testów (WEB-19) | **done** — [plan](plans/E1.15.md) |
+| E1.16 | Statystyki skanów per portal: czas, N/F/D/S/W/P, lista zmian cen, wnioski o oknie i sensie skanowania portalu (SCAN-11, WEB-20, WEB-21) | planned — [plan](plans/E1.16.md) |
 | E2 | Rejestr Cen Nieruchomości: synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby (RCN-01…05, CALC-07) | **done** — [plan](plans/E2.md) |
 | E3.1 | OLX (sprzedaż i najem), telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | **done** — [plan](plans/E3.1.md) |
 | E3.2 | Refaktoryzacja pod łatwe dodawanie kolejnych portali | planned |
