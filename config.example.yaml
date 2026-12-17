@@ -10,7 +10,7 @@ paths:
 
 search_profiles:
   - name: warszawa-sprzedaz-2-3-pokoje
-    portals: [otodom, olx, adresowo]
+    portals: [otodom, olx, adresowo, oferty_net]
     transaction: sale
     city: Warszawa
     districts: [Mokotów, Wola, Ochota]
@@ -22,9 +22,10 @@ search_profiles:
     rooms_max: 3
     max_age_days: 14
     max_pages: 5
+    exclude_owner: []      # np. [developer] — bez ofert deweloperów (Oferty.net: filtr w adresie)
     enabled: true
   - name: warszawa-najem
-    portals: [otodom, olx, adresowo]
+    portals: [otodom, olx, adresowo, oferty_net]
     transaction: rent
     city: Warszawa
     districts: []          # pusta lista = całe miasto

@@ -10,6 +10,10 @@ ceny/m², pokoi i piętra (gdy znane) oraz wspólny oferent/agent (portal lub LL
 Scalenie przenosi ogłoszenia źródłowej do docelowej (`listing.origin_property_id` pamięta
 pochodzenie), źródłowa dostaje `merged_into_id` i znika z listy; dane, nadpisania i najem
 docelowej wygrywają. Rozdzielenie przywraca ogłoszenia; para dostaje stan „odrzucona”.
+
+Ten sam klucz źródła oferty (`listing.source_ref`, DATA-14) u ogłoszeń dwóch nieruchomości to
+też pewny duplikat (ponowny eksport z CRM pod nowym ID, kopia na innym portalu) — scalenie
+automatyczne bez porównywania danych.
 """
 
 from __future__ import annotations
@@ -337,6 +341,12 @@ def auto_merge(session: Session, cfg: AppConfig, now: datetime | None = None) ->
             select(MergeCandidate).where(MergeCandidate.state != MergeState.OPEN)
         )
     }
+    _merge_same_source(session, cfg, now, blocked, res)
+    if res.merged:
+        facts = sorted(
+            (f for p in session.scalars(_candidates_query()) if (f := _exact(p)) is not None),
+            key=lambda f: (f.price, f.area),
+        )
     # pary z tą samą ceną (sortowanie po cenie — okno bez porównywania wszystkich par)
     hits: dict[tuple[int, int], list[str]] = {}
     for i, a in enumerate(facts):
@@ -350,6 +360,8 @@ def auto_merge(session: Session, cfg: AppConfig, now: datetime | None = None) ->
             if reasons is not None:
                 hits[key] = reasons
     if not hits:
+        if res.merged:
+            _finish_auto(session)
         return res
     by_id = {f.id: f for f in facts}
     parent: dict[int, int] = {}
@@ -392,12 +404,54 @@ def auto_merge(session: Session, cfg: AppConfig, now: datetime | None = None) ->
             res.pairs.append((m.id, target.id))
             log.info("scalono automatycznie %s do %s: %s", m.id, target.id, "; ".join(reasons))
     if res.merged:
-        assign_colors(list(session.scalars(
-            select(MergeCandidate).where(MergeCandidate.state == MergeState.OPEN)
-        )))  # fmt: skip
-        session.commit()
+        _finish_auto(session)
     log.info("scalanie automatyczne: %s", res)
     return res
+
+
+def _finish_auto(session: Session) -> None:
+    assign_colors(list(session.scalars(
+        select(MergeCandidate).where(MergeCandidate.state == MergeState.OPEN)
+    )))  # fmt: skip
+    session.commit()
+
+
+def _merge_same_source(session: Session, cfg: AppConfig, now: datetime,
+                       blocked: set[tuple[int, int]], res: AutoMergeResult) -> None:  # fmt: skip
+    """DATA-14: nieruchomości z ogłoszeniami o tym samym `source_ref` → najstarsza w grupie."""
+    rows = session.execute(
+        select(Listing.source_ref, Property.id, Property.first_seen_at)
+        .join(Property, Listing.property_id == Property.id)
+        .where(Listing.source_ref.is_not(None), Property.merged_into_id.is_(None))
+    ).all()
+    groups: dict[str, dict[int, datetime]] = {}
+    for ref, pid, first in rows:
+        groups.setdefault(ref, {})[pid] = first
+    for ref, props in sorted(groups.items()):
+        if len(props) < 2:
+            continue
+        ids = sorted(props, key=lambda i: (props[i], i))
+        for src_id in ids[1:]:
+            target = session.get(Property, ids[0])
+            while target is not None and target.merged_into_id is not None:
+                target = session.get(Property, target.merged_into_id)
+            source = session.get(Property, src_id)
+            if target is None or source is None or source.merged_into_id is not None:
+                continue
+            if target.id == source.id:
+                continue
+            if (min(target.id, source.id), max(target.id, source.id)) in blocked:
+                continue  # rozdzielone ręcznie — zostają osobno
+            reasons = [f"ten sam kod źródła oferty: {ref}"]
+            try:
+                _auto_merge_pair(session, cfg, target.id, source.id, reasons, now)
+            except (MergeError, LookupError) as e:
+                session.rollback()
+                res.errors.append(f"{source.id} -> {target.id}: {e}")
+                continue
+            res.merged += 1
+            res.pairs.append((source.id, target.id))
+            log.info("scalono automatycznie %s do %s: %s", source.id, target.id, reasons[0])
 
 
 def _auto_merge_pair(session: Session, cfg: AppConfig, target_id: int, source_id: int,
