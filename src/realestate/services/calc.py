@@ -37,6 +37,35 @@ class CalcInputs:
     # CALC-10: kwoty wpisane ręcznie — zastępują wyliczenie ze stawek (bez mnożenia przez udział)
     renovation_cost_override: float | None = None
     furnishing_cost_override: float | None = None
+    # CALC-04, WEB-22: parametry kredytu tej nieruchomości; None — `loan.*` z konfiguracji
+    loan_down_payment_pct: float | None = None
+    loan_interest_pct: float | None = None
+    loan_years: int | None = None
+    loan_commission_pct: float | None = None
+
+
+@dataclass(frozen=True)
+class LoanTerms:
+    """Parametry kredytu użyte w obliczeniu (nadpisanie nieruchomości albo konfiguracja)."""
+
+    down_payment_pct: float
+    interest_pct: float
+    years: int
+    commission_pct: float
+
+
+def loan_terms(inp: CalcInputs, cfg: AppConfig) -> LoanTerms:
+    loan = cfg.loan
+
+    def pick(v, default):
+        return default if v is None else v
+
+    return LoanTerms(
+        down_payment_pct=float(pick(inp.loan_down_payment_pct, loan.down_payment_pct)),
+        interest_pct=float(pick(inp.loan_interest_pct, loan.interest_pct)),
+        years=int(pick(inp.loan_years, loan.years)),
+        commission_pct=float(pick(inp.loan_commission_pct, loan.commission_pct)),
+    )
 
 
 @dataclass
@@ -49,7 +78,8 @@ class CalcResult:
     total_investment: float
     loan_amount: float
     loan_monthly_payment: float
-    own_funds: float
+    own_funds: float  # inwestycja − kredyt + prowizja banku
+    loan_commission: float = 0.0
     annual_rent_gross: float | None = None
     rental_tax: float | None = None
     annual_rent_net: float | None = None
@@ -97,7 +127,7 @@ def broker_fee(broker: bool | None, fee_pct: float | None, c: Costs) -> tuple[fl
 
 
 def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
-    c, inc, loan = cfg.costs, cfg.income, cfg.loan
+    c, inc, loan = cfg.costs, cfg.income, loan_terms(inp, cfg)
     assumptions: list[str] = []
 
     if inp.renovation_cost_override is not None:
@@ -138,7 +168,8 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     total = inp.price + renovation_cost + broker_cost + pcc_cost + notary_cost + furnishing_cost
     loan_amount = inp.price * (1 - loan.down_payment_pct / 100)
     payment = loan_payment(loan_amount, loan.interest_pct, loan.years)
-    own_funds = total - loan_amount
+    commission = loan_amount * loan.commission_pct / 100  # płacona z góry ze środków własnych
+    own_funds = total - loan_amount + commission
 
     res = CalcResult(
         renovation_cost=renovation_cost,
@@ -150,6 +181,7 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
         loan_amount=loan_amount,
         loan_monthly_payment=payment,
         own_funds=own_funds,
+        loan_commission=commission,
         assumptions=assumptions,
     )
     if inp.monthly_rent is not None:
@@ -175,6 +207,10 @@ class SplitResult:
     annual_rent_gross: float
     annual_rent_net: float
     roi_pct: float | None
+    # CALC-13: kredyt jak dla całego mieszkania (ta sama cena), środki własne z adaptacją
+    own_funds: float = 0.0
+    annual_cash_flow: float = 0.0
+    cash_on_cash_pct: float | None = None
 
 
 def adaptation_cost(area_m2: float, cfg: AppConfig, override: float | None = None) -> float:
@@ -194,10 +230,14 @@ def compute_split(inp: CalcInputs, median_rent: float, cfg: AppConfig,
     adapt = adaptation_cost(inp.area_m2, cfg, adaptation_override)
     total = base.total_investment + adapt
     net = base.annual_rent_net or 0.0
+    own = total - base.loan_amount + base.loan_commission
+    cash_flow = net - 12 * base.loan_monthly_payment
     return SplitResult(
         monthly_rent=2 * median_rent, adaptation_cost=adapt, total_investment=total,
         annual_rent_gross=base.annual_rent_gross or 0.0, annual_rent_net=net,
         roi_pct=net / total * 100 if total else None,
+        own_funds=own, annual_cash_flow=cash_flow,
+        cash_on_cash_pct=cash_flow / own * 100 if own > 0 else None,
     )  # fmt: skip
 
 

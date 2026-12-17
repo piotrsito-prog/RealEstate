@@ -195,6 +195,24 @@ def launch(launch_fn, session: Session, cfg: AppConfig, kind: str,
         raise HTTPException(500, f"Nie udało się uruchomić zadania: {e}") from e
 
 
+def save_loan_defaults(
+    launch_fn, session: Session, cfg: AppConfig, values: dict[str, Any]
+) -> tuple[Any, JobRun | None, str | None]:
+    """WEB-22: domyślne `loan.*` do pliku konfiguracji + zadanie „Przelicz wszystko”.
+
+    Zwraca (nowe parametry, przebieg recalc albo None, powód braku przeliczenia)."""
+    from realestate.services import loan_settings
+
+    try:
+        loan = loan_settings.save_loan_defaults(cfg, values)
+    except loan_settings.LoanSettingsError as e:
+        raise HTTPException(422, str(e)) from e
+    try:
+        return loan, launch(launch_fn, session, cfg, JobKind.RECALC.value), None
+    except HTTPException as e:  # zajęte zadanie itp. — parametry już zapisane
+        return loan, None, str(e.detail)
+
+
 def cancel(session: Session, cfg: AppConfig, job_id: int, rollback: bool, force: bool,
            kill=None) -> JobRun:  # fmt: skip
     """JOB-03: 404 — brak przebiegu, 409 — już zakończony, 422 — wycofanie niedostępne."""

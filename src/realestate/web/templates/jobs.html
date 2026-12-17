@@ -2,6 +2,7 @@
 {% block title %}Zadania — RealEstate{% endblock %}
 {% block content %}
 <h1>Zadania</h1>
+{% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 <div class="actions">
   {% for kind, label in buttons %}

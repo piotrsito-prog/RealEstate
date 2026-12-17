@@ -131,6 +131,10 @@ def build_inputs(prop: Property, monthly_rent: float | None) -> calc.CalcInputs 
         share=share_fraction(prop),
         renovation_cost_override=effective_value(prop, "renovation_cost"),  # CALC-10
         furnishing_cost_override=effective_value(prop, "furnishing_cost"),
+        loan_down_payment_pct=effective_value(prop, "loan_down_payment_pct"),  # CALC-04
+        loan_interest_pct=effective_value(prop, "loan_interest_pct"),
+        loan_years=effective_value(prop, "loan_years"),
+        loan_commission_pct=effective_value(prop, "loan_commission_pct"),
     )
 
 
@@ -240,6 +244,8 @@ def recalc_property(
         loan_monthly_payment=r.loan_monthly_payment,
         annual_cash_flow=r.annual_cash_flow,
         cash_on_cash_pct=r.cash_on_cash_pct,
+        loan_commission=r.loan_commission,
+        own_funds=r.own_funds,
         rent_sample_size=len(sample),
         low_data=len(sample) < cfg.rental_match.min_samples,
         discount_vs_offers_pct=disc_offers,
@@ -259,6 +265,9 @@ def recalc_property(
         split_total_investment=sp.total_investment if sp else None,
         split_annual_rent_net=sp.annual_rent_net if sp else None,
         roi_split=sp.roi_pct if sp else None,
+        split_own_funds=sp.own_funds if sp else None,  # CALC-13
+        split_annual_cash_flow=sp.annual_cash_flow if sp else None,
+        split_cash_on_cash_pct=sp.cash_on_cash_pct if sp else None,
     )
     session.add(a)
     res.computed += 1

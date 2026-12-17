@@ -121,12 +121,31 @@ def formulas(a: Analysis | None) -> dict[str, str]:
             f"{money(a.split_total_investment)}"
         )
 
-    out["loan_amount"] = f"cena{M}(100 − {num(loan.down_payment_pct)}) %"
-    out["loan_monthly_payment"] = f"rata równa: {_pct(loan.interest_pct)} rocznie, {loan.years} lat"
-    out["own_funds"] = "inwestycja − kredyt"
+    # CALC-04, WEB-22: parametry użyte w obliczeniu — nadpisanie nieruchomości albo migawka
+    def term(key: str) -> tuple[Any, str]:
+        v = i.get(f"loan_{key}")
+        return (getattr(loan, key), "") if v is None else (v, " (ręcznie)")
+
+    down, down_m = term("down_payment_pct")
+    rate, rate_m = term("interest_pct")
+    years, years_m = term("years")
+    comm, comm_m = term("commission_pct")
+    out["loan_amount"] = f"cena{M}(100 − {num(down)}) %{down_m}"
+    out["loan_monthly_payment"] = f"rata równa: {_pct(rate)} rocznie{rate_m}, {years} lat{years_m}"
+    out["loan_commission"] = f"kredyt{M}{_pct(comm)}{comm_m}"
+    out["own_funds"] = "inwestycja − kredyt + prowizja"
+    own = a.own_funds
+    if own is None:  # analiza sprzed kolumny `own_funds`
+        own = (a.total_investment or 0) - (a.loan_amount or 0)
     if a.annual_cash_flow is not None:
         out["annual_cash_flow"] = f"netto − 12{M}{money(a.loan_monthly_payment)}"
     if a.cash_on_cash_pct is not None:
-        own = (a.total_investment or 0) - (a.loan_amount or 0)
         out["cash_on_cash_pct"] = f"cash flow {money(a.annual_cash_flow)} / środki {money(own)}"
+    if a.split_own_funds is not None:  # CALC-13
+        out["split_own_funds"] = "(inwestycja + adaptacja) − kredyt + prowizja"
+        out["split_annual_cash_flow"] = f"netto po podziale − 12{M}{money(a.loan_monthly_payment)}"
+        if a.split_cash_on_cash_pct is not None:
+            out["split_cash_on_cash_pct"] = (
+                f"cash flow {money(a.split_annual_cash_flow)} / środki {money(a.split_own_funds)}"
+            )
     return out

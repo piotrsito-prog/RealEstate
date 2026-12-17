@@ -65,14 +65,41 @@
   </table>
   <p class="muted"><a href="#split-rentals">Próba najmu po podziale</a> · flaga „okazja” liczona tylko dla całego mieszkania.</p>
   {% endif %}
-  <h3>Kredyt</h3>
-  <table class="kv">
-    <tr><th>Kredyt</th><td>{{ a.loan_amount|money }} zł{{ f('loan_amount') }}</td></tr>
-    <tr><th>Rata</th><td>{{ a.loan_monthly_payment|money }} zł/mies.{{ f('loan_monthly_payment') }}</td></tr>
-    <tr><th>Środki własne</th><td>{{ own_funds|money }} zł{{ f('own_funds') }}</td></tr>
-    <tr><th>Cash flow</th><td>{{ a.annual_cash_flow|money }} zł/rok{{ f('annual_cash_flow') }}</td></tr>
-    <tr class="total"><th>Cash-on-cash</th><td>{{ a.cash_on_cash_pct|pct }}{{ f('cash_on_cash_pct') }}</td></tr>
+  <h3 id="loan">Kredyt</h3>
+  {% set has_split = a.inputs.get('split') is not none and a.split_own_funds is not none %}
+  <table class="kv{{ ' two-cols' if has_split }}">
+    {% if has_split %}<thead><tr><th></th><th>Całe mieszkanie</th><th>Po podziale na dwa</th></tr></thead>{% endif %}
+    <tr><th>Kredyt</th><td>{{ a.loan_amount|money }} zł{{ f('loan_amount') }}</td>{% if has_split %}<td>{{ a.loan_amount|money }} zł</td>{% endif %}</tr>
+    <tr><th>Rata</th><td>{{ a.loan_monthly_payment|money }} zł/mies.{{ f('loan_monthly_payment') }}</td>{% if has_split %}<td>{{ a.loan_monthly_payment|money }} zł/mies.</td>{% endif %}</tr>
+    <tr><th>Prowizja banku</th><td>{{ (a.loan_commission or 0)|money }} zł{{ f('loan_commission') }}</td>{% if has_split %}<td>{{ (a.loan_commission or 0)|money }} zł</td>{% endif %}</tr>
+    <tr><th>Środki własne</th><td>{{ own_funds|money }} zł{{ f('own_funds') }}</td>{% if has_split %}<td>{{ a.split_own_funds|money }} zł{{ f('split_own_funds') }}</td>{% endif %}</tr>
+    <tr><th>Cash flow</th><td>{{ a.annual_cash_flow|money }} zł/rok{{ f('annual_cash_flow') }}</td>{% if has_split %}<td>{{ a.split_annual_cash_flow|money }} zł/rok{{ f('split_annual_cash_flow') }}</td>{% endif %}</tr>
+    <tr class="total"><th>Cash-on-cash</th><td>{{ a.cash_on_cash_pct|pct }}{{ f('cash_on_cash_pct') }}</td>{% if has_split %}<td>{{ a.split_cash_on_cash_pct|pct }}{{ f('split_cash_on_cash_pct') }}</td>{% endif %}</tr>
   </table>
+  <form method="post" action="/properties/{{ r.id }}/edit" class="loan-params">
+    <p><strong>Parametry kredytu tej oferty</strong>
+    {%- for c in d.loan.values() %}
+      <label>{{ c.label }} <input name="{{ c.name }}" value="{{ (form[c.name] if form is defined and c.name in form else c.input_value) }}" size="5" inputmode="decimal">{% if c.overridden %} <small class="formula">(wpisano ręcznie, domyślnie {{ c.source_value|num(2) }})</small>{% endif %}</label>
+    {%- endfor %}
+    <button title="Zapis dla tej oferty i przeliczenie (WEB-22)">Zapisz i przelicz</button></p>
+  </form>
+  {% if d.loan.values()|selectattr('overridden')|list %}
+  <form method="post" action="/properties/{{ r.id }}/edit" class="inline">
+    {% for c in d.loan.values() %}<input type="hidden" name="{{ c.name }}" value="">{% endfor %}
+    <button>Przywróć domyślne</button></form>
+  {% endif %}
+  <details class="loan-defaults">
+    <summary>Domyślne parametry kredytu dla wszystkich ofert</summary>
+    <form method="post" action="/settings/loan">
+      <input type="hidden" name="back" value="/properties/{{ r.id }}#loan">
+      <label>Wkład własny [%] <input name="down_payment_pct" value="{{ loan_defaults.down_payment_pct|num(2) }}" size="5" inputmode="decimal"></label>
+      <label>Oprocentowanie [%] <input name="interest_pct" value="{{ loan_defaults.interest_pct|num(2) }}" size="5" inputmode="decimal"></label>
+      <label>Okres [lata] <input name="years" value="{{ loan_defaults.years }}" size="3" inputmode="numeric"></label>
+      <label>Prowizja banku [%] <input name="commission_pct" value="{{ loan_defaults.commission_pct|num(2) }}" size="5" inputmode="decimal"></label>
+      <button title="Zapis do config.yaml i zadanie „Przelicz wszystko” (WEB-22)">Zapisz i przelicz wszystkie</button>
+    </form>
+    <p class="muted">Oferty z parametrami wpisanymi ręcznie zachowują swoje wartości.</p>
+  </details>
   {% set assumptions = a.inputs.get('assumptions', []) %}
   {% if assumptions %}<h3>Założenia</h3><ul>{% for x in assumptions %}<li>{{ assumption_labels.get(x, x) }}</li>{% endfor %}</ul>{% endif %}
   <p class="muted">Przeliczono {{ a.computed_at|dt }}.</p>

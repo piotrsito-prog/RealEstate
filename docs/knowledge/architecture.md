@@ -119,7 +119,9 @@ src/realestate/
     details.py        (E1.7) property_detail: pola (efektywne/źródłowe/nadpisane), analiza, ogłoszenia,
                       historia cen, oferty najmu, wynik LLM
     edit.py           (E1.7) apply_edits: typy i walidacja, nadpisania, geokodowanie po zmianie
-                      adresu, współrzędne ręczne, przeliczenie
+                      adresu, współrzędne ręczne, przeliczenie; parametry kredytu loan_* (WEB-22)
+    loan_settings.py  (WEB-22) domyślne loan.* z WWW: podmiana bloku `loan:` w config.yaml
+                      (komentarze zostają), kontrolne wczytanie, cfg.loan w pamięci
     rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku;
                       (E1.8) link_rentals (z mapy), unlink (ręczna — usuń, automatyczna — wyklucz)
     floorplan.py      (E1.12) rzut z migawki, pobranie i pamięć podręczna, ocena, zapis split_*

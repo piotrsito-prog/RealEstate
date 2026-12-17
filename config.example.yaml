@@ -54,6 +54,7 @@ loan:
   down_payment_pct: 20
   interest_pct: 7.0
   years: 25
+  commission_pct: 0          # prowizja banku za udzielenie kredytu (% kwoty kredytu)
 
 rental_match:
   radius_m: 1000             # promień maksymalny (ostatni krok)

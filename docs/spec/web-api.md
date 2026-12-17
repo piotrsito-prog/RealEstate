@@ -157,3 +157,11 @@ W sekcji kosztów na szczegółach pola edycji kwot remontu i umeblowania z wart
 ### WEB-21 — Lista zmian cen ze skanu
 Liczba P (sprzedaż) to link do `/stats/scans/{id}/price-changes`: nieruchomość (link), dzielnica, portal, cena przed i po, różnica zł i %, zł/m² po. Źródło: `price_history` z `observed_at` = znacznik skanu, portal wiersza, bez pierwszej ceny nowych ogłoszeń; cena przed — poprzedni wpis historii. Lista jest wspólna dla profili z tym samym portalem. Najem nie ma historii czynszów — tylko liczba. API: `GET /api/v1/stats/scans/{id}/price-changes` (404 dla nieistniejącego ID).
 - Etap: E1.16 · Status: done (2026-12-17)
+
+### WEB-22 — Parametry kredytu
+Sekcja „Kredyt” strony oferty (zgłoszenie użytkownika 2026-12-17):
+- **Parametry tej oferty**: wkład własny %, oprocentowanie %, okres (lata), prowizja banku % — pola z wartością bieżącą; zapis = nadpisanie nieruchomości (WEB-05) i przeliczenie tej oferty; wpisanie wartości domyślnej albo „Przywróć domyślne” usuwa nadpisanie. Zakresy: wkład 0–100, oprocentowanie 0–30, okres 1–50 (całkowity), prowizja 0–10.
+- **Domyślne dla wszystkich ofert** (zwijane): te same cztery parametry z `loan.*`; zapis do pliku konfiguracji (tekstowo, komentarze zostają; po zapisie kontrolne wczytanie, błąd → przywrócenie) i zadanie „Przelicz wszystko” (`recalc --all`); gdy zadanie nie może wystartować — parametry zapisane, komunikat. Oferty z nadpisaniem zachowują swoje wartości.
+- API: `PATCH /api/v1/properties/{id}/overrides` z polami `loan_*`; `GET /api/v1/settings/loan`; `PUT /api/v1/settings/loan` (pominięte pole — bez zmian; odpowiedź: parametry, przebieg recalc albo powód braku). Strona: `POST /settings/loan`.
+- Akceptacja: testy — zmiana wkładu oferty przelicza kredyt i wzór pokazuje „(ręcznie)”; wartość domyślna usuwa nadpisanie; zapis domyślnych zmienia plik i uruchamia recalc; niepoprawna wartość nie zmienia pliku.
+- Etap: poprawka po E3.3 (2026-12-17) · Status: done (2026-12-17)

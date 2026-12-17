@@ -413,6 +413,8 @@ class Analysis(Base):
     loan_monthly_payment: Mapped[float | None] = mapped_column(Float)
     annual_cash_flow: Mapped[float | None] = mapped_column(Float)
     cash_on_cash_pct: Mapped[float | None] = mapped_column(Float)
+    loan_commission: Mapped[float | None] = mapped_column(Float)  # CALC-04: prowizja banku
+    own_funds: Mapped[float | None] = mapped_column(Float)  # inwestycja − kredyt + prowizja
     rent_sample_size: Mapped[int | None] = mapped_column(Integer)
     low_data: Mapped[bool] = mapped_column(Boolean, default=False)
     discount_vs_offers_pct: Mapped[float | None] = mapped_column(Float)
@@ -435,6 +437,10 @@ class Analysis(Base):
     split_total_investment: Mapped[float | None] = mapped_column(Float)
     split_annual_rent_net: Mapped[float | None] = mapped_column(Float)
     roi_split: Mapped[float | None] = mapped_column(Float)
+    # CALC-13: kredyt po podziale (kredyt, rata i prowizja jak dla całego mieszkania)
+    split_own_funds: Mapped[float | None] = mapped_column(Float)
+    split_annual_cash_flow: Mapped[float | None] = mapped_column(Float)
+    split_cash_on_cash_pct: Mapped[float | None] = mapped_column(Float)
 
     property: Mapped[Property] = relationship(back_populates="analyses")
 

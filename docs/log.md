@@ -16,6 +16,12 @@ Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmia
 - Odejścia od planu: zob. [plan E3.3](plans/E3.3.md#odejścia-od-planu-wykonanie).
 - Skan na kopii bazy ([e33-check](sources/e33-check-2026-12-17.md)): sprzedaż 5 z 17 stron (wczesny koniec przy oknie 2 dni), 34 nowe, 2 scalone automatycznie z Otodom (agent z karty oferenta), telefony 12/12; najem 18 nowych. Wpis skanu #37 w prawdziwej bazie ma stan `running`, ale jego proces nie działa.
 
+## 2026-12-17 — kredyt po podziale i parametry kredytu
+- CALC-13: scenariusz kredytowy dla wariantu „po podziale” — środki własne (z adaptacją), cash flow, cash-on-cash; kolumny `analysis.split_own_funds`, `split_annual_cash_flow`, `split_cash_on_cash_pct`; sekcja „Kredyt” w dwóch kolumnach.
+- CALC-04: prowizja banku `loan.commission_pct` (domyślnie 0 %), płacona ze środków własnych — nie zmienia inwestycji ani ROI; kolumny `analysis.loan_commission`, `analysis.own_funds`. Migracja 0019 (sprawdzona na kopii prawdziwej bazy).
+- WEB-22: parametry kredytu (wkład, oprocentowanie, okres, prowizja) nadpisywane dla oferty (`loan_*` w `property_override`) i domyślne zmieniane z WWW — zapis bloku `loan:` w `config.yaml` z zachowaniem komentarzy + zadanie „Przelicz wszystko”; API `GET/PUT /api/v1/settings/loan`. Strona `/jobs` pokazuje komunikat `msg`.
+- Źródło domyślnych parametrów kredytu (20 %, 7 %, 25 lat): wartości przyjęte przy E1.5, bez źródła rynkowego.
+
 ## 2026-12-17 — poprawka: analiza jednej oferty bez szczegółów
 - LLM-03: `analyze --property ID` (także przycisk w UI) dla oferty, której ogłoszenia nie mają jeszcze pobranych szczegółów, pobiera najpierw ich strony (`services.scan.fetch_property_details`) zamiast kończyć błędem „brak opisu ogłoszenia (szczegóły w skanie)”. Zgłoszenie: Otodom 68744282 — skan pobiera szczegóły z limitem `scan.max_details_per_run`, świeże oferty czekały na kolejny skan.
 

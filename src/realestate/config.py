@@ -116,6 +116,7 @@ class Loan(_Strict):
     down_payment_pct: Pct = 20
     interest_pct: Pct = 7.0
     years: Annotated[int, Field(gt=0, le=50)] = 25
+    commission_pct: Annotated[float, Field(ge=0, le=10)] = 0  # prowizja banku (% kredytu)
 
 
 class RentalMatch(_Strict):

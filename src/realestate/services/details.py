@@ -14,7 +14,7 @@ from realestate.db.base import utcnow
 from realestate.db.models import Analysis, LlmResult, Property
 
 from .comparables import ComparableRow, sample_rows
-from .edit import COST_FIELDS, FIELD_TYPES, input_value, source_value
+from .edit import COST_FIELDS, FIELD_TYPES, LOAN_FIELDS, input_value, loan_default, source_value
 from .explain import formulas
 from .listing_query import PropertyRow, load_rows
 from .properties import effective_value, has_override
@@ -35,7 +35,10 @@ FIELD_LABELS = {
 FIELD_ORDER = list(FIELD_LABELS)  # tabela „Dane (edycja)”
 COST_LABELS = {"renovation_cost": "Remont [zł]", "furnishing_cost": "Umeblowanie [zł]",
                "split_adaptation_cost": "Adaptacja do podziału [zł]"}  # fmt: skip
-assert set(FIELD_ORDER) | set(COST_FIELDS) == set(FIELD_TYPES)
+LOAN_LABELS = {"loan_down_payment_pct": "Wkład własny [%]",
+               "loan_interest_pct": "Oprocentowanie [%]", "loan_years": "Okres [lata]",
+               "loan_commission_pct": "Prowizja banku [%]"}  # fmt: skip
+assert set(FIELD_ORDER) | set(COST_FIELDS) | set(LOAN_FIELDS) == set(FIELD_TYPES)
 
 
 def _plain(v: Any) -> Any:
@@ -66,6 +69,7 @@ class PropertyDetail:
     comparables: list[ComparableRow] = field(default_factory=list)
     formulas: dict[str, str] = field(default_factory=dict)  # WEB-13
     costs: dict[str, FieldView] = field(default_factory=dict)  # CALC-10, WEB-18
+    loan: dict[str, FieldView] = field(default_factory=dict)  # WEB-22: parametry kredytu
 
     @property
     def split_overridden(self) -> bool:  # CALC-11: korekta ręczna oceny rzutu
@@ -84,7 +88,7 @@ class PropertyDetail:
                     "source_value": f.source_value,
                     "overridden": f.overridden,
                 }
-                for f in [*self.fields, *self.costs.values()]
+                for f in [*self.fields, *self.costs.values(), *self.loan.values()]
             ],
             "analysis": None
             if a is None
@@ -152,6 +156,16 @@ def property_detail(
         )
         for name in COST_FIELDS
     }  # fmt: skip
+    loan = {
+        name: FieldView(
+            name=name, label=LOAN_LABELS[name],
+            value=_plain(effective_value(prop, name)) if has_override(prop, name)
+            else loan_default(cfg, name),
+            source_value=loan_default(cfg, name), overridden=has_override(prop, name),
+            kind=_kind(name), input_value=input_value(prop, name, cfg=cfg),
+        )
+        for name in LOAN_FIELDS
+    }  # fmt: skip
     a = session.scalar(
         select(Analysis)
         .where(Analysis.property_id == prop.id)
@@ -180,7 +194,7 @@ def property_detail(
                           listings=listings, rentals=rentals,
                           split_rentals=_rental_rows(prop.split_rental_links),
                           comparables=sample_rows(session, prop, a),
-                          formulas=formulas(a), costs=costs,
+                          formulas=formulas(a), costs=costs, loan=loan,
                           rcn=rcn_section(session, cfg, prop, a))  # fmt: skip
 
 

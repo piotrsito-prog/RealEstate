@@ -48,11 +48,24 @@ FIELD_TYPES: dict[str, Any] = {
     "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
     "renovation_cost": float, "furnishing_cost": float, "split_potential": SplitPotential,
     "split_adaptation_cost": float,
+    "loan_down_payment_pct": float, "loan_interest_pct": float, "loan_years": int,
+    "loan_commission_pct": float,
 }  # fmt: skip
 assert set(FIELD_TYPES) == OVERRIDABLE_FIELDS
 ADDRESS_FIELDS = {"street", "building_no", "district", "city"}
 # CALC-10: kwoty kosztów — bez nadpisania wartość bieżąca pochodzi z wyliczenia (analysis)
 COST_FIELDS = ("renovation_cost", "furnishing_cost", "split_adaptation_cost")
+# CALC-04, WEB-22: parametry kredytu — bez nadpisania wartość domyślna `loan.*` z konfiguracji
+LOAN_FIELDS = ("loan_down_payment_pct", "loan_interest_pct", "loan_years", "loan_commission_pct")
+LOAN_LIMITS = {"loan_down_payment_pct": (0, 100), "loan_interest_pct": (0, 30),
+               "loan_years": (1, 50), "loan_commission_pct": (0, 10)}  # fmt: skip
+
+
+def loan_default(cfg: AppConfig, name: str) -> float | int:
+    """Domyślna wartość parametru kredytu z konfiguracji (`loan_years` → `loan.years`)."""
+    return getattr(cfg.loan, name.removeprefix("loan_"))
+
+
 _TRUE = {"true", "1", "tak", "t", "yes", "y", "on"}
 _FALSE = {"false", "0", "nie", "n", "no", "off"}
 
@@ -107,6 +120,10 @@ def _validate(name: str, v: Any) -> None:
     non_negative = ("broker_fee_pct", "monthly_admin_fee", "key_money", "rooms", *COST_FIELDS)
     if name in non_negative and v < 0:
         raise EditError(f"{name}: nie może być ujemne")
+    if name in LOAN_LIMITS:
+        lo, hi = LOAN_LIMITS[name]
+        if not lo <= v <= hi:
+            raise EditError(f"{name}: poza zakresem {lo}–{hi}")
 
 
 @dataclass
@@ -139,6 +156,10 @@ def apply_edits(
                 res.changed.append(name)
         elif v == _plain(effective_value(prop, name)):
             continue
+        elif name in LOAN_FIELDS and v == loan_default(cfg, name):
+            if _has(prop, name):  # wpisano wartość domyślną — wraca konfiguracja
+                clear_override(session, prop, name)
+                res.changed.append(name)
         elif (
             name in COST_FIELDS
             and not _has(prop, name)
@@ -179,7 +200,7 @@ def source_value(prop: Property, name: str) -> Any:
     """Wartość ze skanu/LLM (bez nadpisania); dla ceny — najniższa cena aktywnego ogłoszenia."""
     if name == "price":
         return current_price(prop)
-    if name in ("monthly_rent_estimate", *COST_FIELDS):
+    if name in ("monthly_rent_estimate", *COST_FIELDS, *LOAN_FIELDS):
         return None  # tylko ręcznie (koszty bez nadpisania — wyliczenie, CALC-10)
     return getattr(prop, name, None)
 
@@ -194,14 +215,18 @@ def _same_amount(v: float, cur: float | None) -> bool:
     return cur is not None and abs(v - round(cur)) < 0.5
 
 
-def input_value(prop: Property, name: str, session: Session | None = None) -> str:
+def input_value(prop: Property, name: str, session: Session | None = None,
+                cfg: AppConfig | None = None) -> str:  # fmt: skip
     """Wartość startowa pola formularza: bieżąca, w postaci, która wraca bez zmian (WEB-05).
 
-    Koszty bez nadpisania (CALC-10): wyliczona kwota z analizy, w pełnych złotych."""
+    Koszty bez nadpisania (CALC-10): wyliczona kwota z analizy, w pełnych złotych.
+    Parametry kredytu bez nadpisania (WEB-22): domyślne z konfiguracji."""
     if name in COST_FIELDS and not _has(prop, name):
         cur = computed_cost(session, prop, name) if session is not None else None
         return "" if cur is None else str(round(cur))
     v = _plain(effective_value(prop, name))
+    if v is None and name in LOAN_FIELDS and cfg is not None:
+        v = loan_default(cfg, name)
     if v is None:
         return ""
     if isinstance(v, bool):

@@ -40,6 +40,11 @@ OVERRIDABLE_FIELDS: frozenset[str] = frozenset(
         "furnishing_cost",
         "split_potential",  # CALC-11: ręczna korekta oceny rzutu
         "split_adaptation_cost",  # CALC-12: koszt adaptacji do podziału
+        # CALC-04, WEB-22: parametry kredytu tej nieruchomości (domyślnie loan.*)
+        "loan_down_payment_pct",
+        "loan_interest_pct",
+        "loan_years",
+        "loan_commission_pct",
     }
 )
 

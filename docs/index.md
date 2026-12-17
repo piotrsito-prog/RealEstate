@@ -63,6 +63,7 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E3.1 | OLX (sprzedaż i najem), telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | **done** — [plan](plans/E3.1.md) |
 | E3.2 | Portal Adresowo.pl — sprzedaż i najem, filtr lokalny, data z ID, scalanie przy metrażu zaokrąglonym (SCAN-12) | **done** — [plan](plans/E3.2.md), [zasady E3](plans/E3.md) |
 | E3.3 | Portal Oferty.net — filtry w adresie, wczesny koniec stron, klucz źródła oferty, `exclude_owner` (SCAN-13, SCAN-02, DATA-14) | **done** — [plan](plans/E3.3.md), [decyzja 0014](decisions/0014-klucz-zrodla-oferty.md) |
+| — | Kredyt po podziale, parametry kredytu per oferta i domyślne z WWW, prowizja banku (CALC-04, CALC-13, WEB-22) | **done** (2026-12-17, poprawka poza etapami) |
 | E3.4 | Refaktoryzacja wtyczek po dwóch portalach HTML (wspólne parsowanie, mapa osiedli, kontrakt testów) | planned |
 | E3.5 | Portal Gratka.pl (źródło części Oferty.net) | planned |
 | E3.6 | Portal Morizon | planned |

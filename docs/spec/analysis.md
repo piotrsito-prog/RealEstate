@@ -51,10 +51,13 @@ roi = przychód_netto / inwestycja
 ```
 kredyt          = cena × (1 − wkład_własny_pct)
 rata            = kredyt × r / (1 − (1 + r)^−n)     # r = oprocentowanie/12, n = lata × 12; raty równe
+prowizja        = kredyt × prowizja_pct               # prowizja banku, domyślnie 0 %
 cash_flow_rok   = przychód_netto − 12 × rata
-środki_własne   = inwestycja − kredyt
+środki_własne   = inwestycja − kredyt + prowizja
 cash_on_cash    = cash_flow_rok / środki_własne
 ```
+
+Parametry kredytu (wkład własny, oprocentowanie, okres, prowizja banku) — domyślne `loan.*` z konfiguracji, zmieniane z WWW dla wszystkich ofert, albo nadpisane dla jednej nieruchomości (`loan_down_payment_pct`, `loan_interest_pct`, `loan_years`, `loan_commission_pct` w `property_override`; WEB-22; zgłoszenie użytkownika 2026-12-17). Prowizja banku jest płacona z góry ze środków własnych (nie kredytowana): zwiększa środki własne, nie wchodzi do inwestycji ani ROI (ROI = zakup za gotówkę). Kolumny `analysis.loan_commission`, `analysis.own_funds`; użyte parametry w `analysis.inputs.calc.loan_*` (None = migawka `inputs.config.loan`).
 
 Logika kredytowa będzie rozbudowana w E6 (np. kilka scenariuszy, nadpłaty, koszty kredytu, odsetki w czasie).
 - Etap: E1.5 (podstawa), E6 (rozbudowa) · Status: in-progress (podstawa: E1.5; rozbudowa: E6)
@@ -122,3 +125,15 @@ Wynik LLM-08 jako flaga nieruchomości (tak / nie / niepewne / nie sprawdzono) z
 Dla mieszkań z RENT-06: przychód = 2 × mediana próby „podział”; koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.
 - Wzór: przychód = 2 × mediana × udział × 12 × (52 − pustostan)/52 − ryczałt (jak CALC-02); inwestycja podziału = inwestycja (CALC-01) + adaptacja; ROI podziału = netto / inwestycja podziału. Kolumny `analysis.rent_split`, `split_sample_size`, `split_adaptation_cost`, `split_total_investment`, `split_annual_rent_net`, `roi_split`; wejścia w `analysis.inputs.split`. Domyślna adaptacja: 40 000 zł + 0 zł/m² (propozycja z planu — do potwierdzenia przez użytkownika). Nadpisanie `split_adaptation_cost` jak koszty CALC-10.
 - Etap: E1.13 · Status: done (2026-12-17)
+
+### CALC-13 — Kredyt po podziale
+Dla mieszkań z wariantem CALC-12 scenariusz kredytowy także „po podziale”: kredyt, rata i prowizja jak dla całego mieszkania (ta sama cena i parametry CALC-04).
+
+```
+środki_własne_podział = inwestycja_podziału − kredyt + prowizja    # inwestycja_podziału = inwestycja + adaptacja
+cash_flow_podział     = przychód_netto_podziału − 12 × rata
+cash_on_cash_podział  = cash_flow_podział / środki_własne_podział
+```
+Kolumny `analysis.split_own_funds`, `split_annual_cash_flow`, `split_cash_on_cash_pct` (NULL bez wariantu podziału). Na stronie oferty sekcja „Kredyt” ma wtedy dwie kolumny: całe mieszkanie i po podziale.
+- Akceptacja: testy — wzory powyżej na wejściu CALC-05 z prowizją; brak wartości dla mieszkania bez wariantu podziału.
+- Etap: poprawka po E3.3 (2026-12-17) · Status: done (2026-12-17)
