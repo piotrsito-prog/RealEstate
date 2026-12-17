@@ -216,6 +216,10 @@ class Listing(Base):
     price: Mapped[float | None] = mapped_column(Float)
     price_m2: Mapped[float | None] = mapped_column(Float)
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # data szacowana (Adresowo: z numeru ID albo „ponad tydzień temu”) — SCAN-02
+    published_at_estimated: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     active: Mapped[bool] = mapped_column(Boolean, default=True)

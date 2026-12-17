@@ -21,7 +21,7 @@ from realestate.db.models import GeoPrecision, Property, Rental
 from realestate.fetch import FetchError, NotFound, PortalBlocked
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable, haversine_m
 from realestate.portals import get_portal
-from realestate.portals.base import ParseError
+from realestate.portals.base import ParseError, detail_marker
 
 from .matching import Variant, link_class, links_of
 from .properties import effective_value
@@ -136,7 +136,7 @@ def add_by_url(
     if portal is None:
         raise RentalAdminError(f"Brak wtyczki portalu {pname}")
     try:
-        d = portal.parse_detail(fetcher.get(url, portal=pname, expect=portal.page_marker))
+        d = portal.parse_detail(fetcher.get(url, portal=pname, expect=detail_marker(portal)))
     except NotFound as e:
         raise RentalAdminError("Oferta nie istnieje (404)") from e
     except (PortalBlocked, FetchError, ParseError) as e:
