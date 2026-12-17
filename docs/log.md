@@ -7,6 +7,15 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — E3.2 Adresowo.pl (done)
+- Krok 0 (14 zapytań, [e32-check](sources/e32-check-2026-12-17.md)): listy dzielnic mieszczą się w limicie 21 stron (Mokotów 306, Wola 234, Ochota 111), miasto nie (3228); strona poza zakresem zwraca stronę 1 (canonical bez `_l`); **strona ogłoszenia ma dokładny metraż**; najem: „+ opłaty”, „Kaucja”, JSON-LD z ceną 0; telefon za reCAPTCHA — nie pobieramy.
+- SCAN-12: wtyczka `portals/adresowo.py` (selectolax/lexbor — nowa zależność), `portals/warsaw_areas.py` (osiedla MSI → dzielnica); sprzedaż wg list dzielnic (bez dzielnic — 18 list), najem z listy miasta, filtr lokalny wszystkich kryteriów, szczegóły z nagłówka i JSON-LD, najem bez otwierania stron (bez ulicy — dzielnica).
+- SCAN-02: data z numeru ID (`services/id_dates.py`, `listing.published_at_estimated`, migracja 0017 — sprawdzona na kopii prawdziwej bazy), skala zapasowa wtyczki; koniec listy przy powtórzeniu ID; licznik ponad limit → `page_limit_hit`. SCAN-05: `detail_marker`, kolejka wg ID.
+- DATA-12 / DATA-07: metraż zaokrąglony (±0,5 m² przed szczegółami, bez ceny/m², bez rynku pierwotnego), współrzędne przybliżone (`geo_error_m`) — [decyzja 0013](decisions/0013-scalanie-przy-metrazu-zaokraglonym.md). WEB-20: wniosek „filtered” dla `local_filters_only` bez rady o filtrach. WEB-04: kolumna „Dodane” (≈ przy szacunku).
+- Poprawka: `get_portal` rejestrował wtyczki tylko przy pustym rejestrze — nowa wtyczka nie byłaby widoczna, gdy inne już zaimportowano.
+- Odejścia od planu: pokoje bez `fp` (więcej zapytań niż zysku), skala zapasowa daty i ekstrapolacja tempem (bez nich filtr wieku nie działał przy pierwszym skanie — 27 ofert z Ochoty, część sprzed roku), wariant 0013 „ulica z numerem bez oferenta” odrzucony.
+- Skan na kopii bazy (Ochota, 14 dni): 111 pozycji, 109 odrzuconych, 2 nowe ze szczegółami; 0 kandydatów z Adresowo.
+
 ## 2026-12-17 — plan kolejnych portali (E3)
 - Decyzja użytkownika: kolejne portale zaczynając od Adresowo, potem Oferty.net i pozostałe. Scalona gałąź `portal-coverage-analysis` (rozpoznanie Adresowo/Oferty.net, `scripts/portal_coverage.py`); decyzja [0011](decisions/0011-wybor-portali.md) przyjęta z uzupełnieniem (zamiast wtyczki zwiadowczej — ocena ze statystyk skanów E1.16).
 - Plany: [E3](plans/E3.md) (kolejność, wspólne zasady, ocena po 2 tygodniach), [E3.2 Adresowo](plans/E3.2.md), [E3.3 Oferty.net](plans/E3.3.md). Przenumerowanie: E3.2 Adresowo, E3.3 Oferty.net, E3.4 refaktoryzacja, E3.5 Gratka, E3.6 Morizon, E3.7–E3.9 pozostałe.

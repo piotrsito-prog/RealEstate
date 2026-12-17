@@ -15,6 +15,7 @@ Konfiguracja w `config.yaml` (wersjonowany przykład `config.example.yaml`), sek
 ### CFG-02 — Profile skanowania
 Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, miasto, dzielnice, przedziały ceny, ceny/m², metrażu, liczby pokoi, maksymalny wiek ogłoszenia, limit stron, włączony/wyłączony. Profile skanowania są niezależne od zapisanych kryteriów widoku.
 - Akceptacja: dwa profile skanują niezależnie; wyłączony profil jest pomijany.
+Portale: `otodom`, `olx`, `adresowo` (E3.2).
 - Etap: E1.2 · Status: done (2026-12-14; jawnie wskazany `--profile` jest skanowany także, gdy wyłączony; Otodom: tylko miasto Warszawa)
 
 ### CFG-03 — Sekrety

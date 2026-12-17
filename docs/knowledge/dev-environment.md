@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Środowisko deweloperskie — pułapki i ustalenia
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Środowisko deweloperskie (Windows 11)
@@ -19,6 +19,8 @@ Ustalenia z realizacji E1.1.
 - **Skrypty PowerShell 5.1** z polskimi znakami muszą być zapisane jako **UTF-8 z BOM** — inaczej PS 5.1 czyta je jako ANSI.
 - **Harmonogram zadań**: `New-ScheduledTaskTrigger` nie ma wyzwalacza miesięcznego; klasa CIM `MSFT_TaskMonthlyTrigger` ma pola `DaysOfMonth`/`MonthOfYear` typu UInt16 (nieintuicyjne) — dla zadań miesięcznych używamy `schtasks.exe /SC MONTHLY`.
 - **Końce linii**: `.gitattributes` wymusza LF (pod serwer Linux), `.ps1` — CRLF. `core.autocrlf=true` na tej maszynie.
+- **`uv add` / `uv sync` przy działającym `realestate serve`** (2026-12-17): `failed to remove file …\.venv\Scripts\realestate.exe … (os error 32)` — uv przebudowuje pakiet projektu, a plik `.exe` jest zajęty. Bez zatrzymywania serwera: `uv add --no-sync PAKIET` (aktualizuje `pyproject.toml` i `uv.lock`) + `uv pip install PAKIET`, a polecenia przez `uv run --no-sync …`; pełne `uv sync` po zatrzymaniu serwera.
+- **Pełny zestaw testów** trwa ok. 4–5 min (583 testy, 2026-12-17) — przy `pytest | grep | tail` wyjście pojawia się dopiero na końcu.
 - **README.md** był w UTF-16 (utworzony przekierowaniem `>` w PowerShell) — przekonwertowany na UTF-8. Narzędzie Write zachowuje istniejące kodowanie pliku, więc przy takich plikach konwertować przez `iconv`.
 
 ## Dostęp z sieci lokalnej (E1.15, 2026-12-16)

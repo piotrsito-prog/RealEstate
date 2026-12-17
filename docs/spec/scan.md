@@ -7,17 +7,19 @@ updated: 2026-12-17
 
 # Skanowanie portali
 
-Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wtyczki wg [planu E3](../plans/E3.md): Adresowo.pl (E3.2), Oferty.net (E3.3), refaktoryzacja wtyczek (E3.4), Gratka.pl (E3.5), Morizon (E3.6), Nieruchomosci-online.pl (E3.7), Domiporta.pl (E3.8), RynekPierwotny.pl (E3.9). Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md).
+Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wtyczki wg [planu E3](../plans/E3.md): Adresowo.pl (E3.2), Oferty.net (E3.3), refaktoryzacja wtyczek (E3.4), Gratka.pl (E3.5), Morizon (E3.6), Nieruchomosci-online.pl (E3.7), Domiporta.pl (E3.8), RynekPierwotny.pl (E3.9). Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md), [adresowo.md](../knowledge/adresowo.md).
 
 ### SCAN-01 — Interfejs wtyczki portalu
-Każdy portal to wtyczka o wspólnym interfejsie (`realestate.portals.base.Portal`): `search_urls(profile) -> list[str]`, `page_url(url, page)`, `parse_search(html) -> SearchPage[ListingSummary]`, `parse_detail(html) -> ListingDetail` oraz `page_marker` (znacznik strony z danymi). Wtyczka nie pobiera stron sama — robi to wspólny `Fetcher` (opóźnienia, ponowienia, blokady, Playwright), więc parsowanie testujemy na zapisanych stronach. Opcjonalnie `fetch_phone(listing, fetcher) -> str | None` — telefon z portalu (SCAN-06). Dodanie portalu nie wymaga zmian poza wtyczką i rejestracją (`register()`).
+Każdy portal to wtyczka o wspólnym interfejsie (`realestate.portals.base.Portal`): `search_urls(profile) -> list[str]`, `page_url(url, page)`, `parse_search(html) -> SearchPage[ListingSummary]`, `parse_detail(html) -> ListingDetail` oraz `page_marker` (znacznik strony z danymi). Wtyczka nie pobiera stron sama — robi to wspólny `Fetcher` (opóźnienia, ponowienia, blokady, Playwright), więc parsowanie testujemy na zapisanych stronach. Opcjonalnie `fetch_phone(listing, fetcher) -> str | None` — telefon z portalu (SCAN-06). Dodanie portalu nie wymaga zmian poza wtyczką i rejestracją (`register()`). Cechy opcjonalne wtyczki (E3.2): `detail_marker` (znacznik strony ogłoszenia, gdy inny niż strony wyników), `local_filters_only` (portal nie przyjmuje filtrów w adresie — wnioski SCAN-11), `area_precision_m2` (metraż w wynikach zaokrąglony — DATA-12), `geo_error_m` (współrzędne przybliżone — DATA-07), `id_dated` + `id_anchor`/`id_per_day` (data z numeru ID — SCAN-02).
 - Akceptacja: wtyczka testowa (fake) przechodzi przez tę samą usługę skanu co Otodom.
 - Etap: E1.2, E3.1 · Status: done (2026-12-14; `fetch_phone`, `ListingSummary.detail`/`external_url` — 2026-12-16)
 
 ### SCAN-02 — Wyszukiwanie wg profilu
 Skaner pobiera strony wyników dla każdego włączonego profilu, do `max_pages`, z kryteriami: cena całkowita, cena/m², metraż, liczba pokoi, data wystawienia (maks. wiek), obszar (miasto, dzielnice). Kryteria, których portal nie obsługuje w zapytaniu, są stosowane jako filtr po pobraniu.
 - Akceptacja: test na zapisanych stronach HTML — ogłoszenia spoza kryteriów nie trafiają do bazy.
-- Etap: E1.2 · Status: done (2026-12-14; Otodom: wszystkie kryteria w zapytaniu + filtr lokalny wszystkich kryteriów; wartość nieznana nie odrzuca ogłoszenia)
+Portal bez daty w wynikach, ale z rosnącym numerem ID (Adresowo, `id_dated`): przed filtrem data szacowana z ID — interpolacja po ogłoszeniach portalu z dokładną datą ze strony (`published_at_estimated = false`), poza zakresem ekstrapolacja średnim tempem, nie później niż teraz; bez takich punktów w bazie — skala zapasowa wtyczki (punkt odniesienia i stałe tempo). Szacunek zapisywany z `listing.published_at_estimated = true`. Po pobraniu szczegółów data dokładna ze strony zastępuje szacunek; „ponad tydzień/miesiąc temu” tylko ogranicza go z góry (ogłoszenie już zapisane nie jest usuwane).
+Lista, której wszystkie pozycje były już na wcześniejszej stronie tej samej listy w tym przebiegu, kończy stronicowanie (portal zwraca stronę 1 zamiast pustej) — nie jest liczona w `pages`.
+- Etap: E1.2, E3.2 (data z ID, koniec przy powtórzeniu) · Status: done (2026-12-14; Otodom: wszystkie kryteria w zapytaniu + filtr lokalny wszystkich kryteriów; wartość nieznana nie odrzuca ogłoszenia; 2026-12-17: szacunek daty z ID)
 
 ### SCAN-03 — Dane z wyników wyszukiwania
 Z listy wyników (bez otwierania ogłoszenia), o ile portal je udostępnia: tytuł, lokalizacja, cena, cena/m², piętro, metraż, liczba pokoi, czynsz, data publikacji, nazwa biura, link.
@@ -31,10 +33,11 @@ Ogłoszenie identyfikowane jest przez (`portal`, `portal_id`). Nowe → tworzy `
 - Etap: E1.2 · Status: done (2026-12-14)
 
 ### SCAN-05 — Szczegóły ogłoszenia
-Dla nowych nieruchomości skaner otwiera ogłoszenie i uzupełnia brakujące dane podstawowe (piętro, liczba pokoi, liczba pięter, rynek, czynsz, rok budowy, ogrzewanie, współrzędne z portalu; stan wykończenia `construction_status`: `to_completion` → `developer`, `ready_to_use` → `ready`, `to_renovation` → rozstrzyga LLM — zapisywany przed analizą LLM albo gdy pole puste) oraz pobiera pełny opis do analizy LLM. Dane kontaktowe dostępne w danych strony (biuro, agent, czy firma) są zapisywane w `listing`. Surowe dane ogłoszenia (JSON) trafiają do `paths.snapshot_dir`. Kolejka: ogłoszenia z `details_fetched_at IS NULL`, najnowsze najpierw, maks. `scan.max_details_per_run` na przebieg; reszta czeka na kolejny przebieg. Ogłoszenie usunięte (404) → nieaktywne, bez ponowień. Nadpisania ręczne nie są zmieniane (DATA-02).
+Dla nowych nieruchomości skaner otwiera ogłoszenie i uzupełnia brakujące dane podstawowe (piętro, liczba pokoi, liczba pięter, rynek, czynsz, rok budowy, ogrzewanie, współrzędne z portalu; stan wykończenia `construction_status`: `to_completion` → `developer`, `ready_to_use` → `ready`, `to_renovation` → rozstrzyga LLM — zapisywany przed analizą LLM albo gdy pole puste) oraz pobiera pełny opis do analizy LLM. Dane kontaktowe dostępne w danych strony (biuro, agent, czy firma) są zapisywane w `listing`. Surowe dane ogłoszenia (JSON) trafiają do `paths.snapshot_dir`. Kolejka: ogłoszenia z `details_fetched_at IS NULL`, najnowsze najpierw (portale z datą z ID — wg malejącego numeru ID), maks. `scan.max_details_per_run` na przebieg; reszta czeka na kolejny przebieg. Ogłoszenie usunięte (404) → nieaktywne, bez ponowień. Nadpisania ręczne nie są zmieniane (DATA-02).
 Dla danych zebranych wcześniej: `db refresh-details` uzupełnia puste ogrzewanie i stan z migawek, bez sieci.
 - Akceptacja: test na zapisanej stronie ogłoszenia.
-- Etap: E1.2, E1.8 (ogrzewanie, stan wykończenia) · Status: done (2026-12-15)
+Strona ogłoszenia pobierana z `detail_marker` wtyczki (Adresowo: `GeoCoordinates`, bo strony mają ukryty `g-recaptcha`). Adresowo: bez telefonów z portalu.
+- Etap: E1.2, E1.8 (ogrzewanie, stan wykończenia), E3.2 · Status: done (2026-12-15; Adresowo 2026-12-17)
 
 ### SCAN-06 — Telefony
 Telefon ogłoszenia sprzedaży (`listing.phone`, znormalizowany `+48XXXXXXXXX`, źródło w `listing.phone_source`):
@@ -75,9 +78,15 @@ Każdy skan zapisuje wiersz `scan_stat` na każdą parę (profil, portal): czasy
 - Etap: E1.16 · Status: done (2026-12-17)
 
 ### SCAN-12 — Adresowo.pl
-Wtyczka Adresowo (sprzedaż i najem) wg SCAN-01..09. HTML renderowany na serwerze; w adresie tylko dzielnica, pokoje i rynek pierwotny (filtry ceny i metrażu są wyłącznie w ścieżce `/offer-list/ajax/` zabronionej w `robots.txt` — filtr lokalny). Limit 21 stron listy; koniec poznawany po braku następnej strony lub powtórzeniu ID. Szczegóły z JSON-LD strony ogłoszenia (piętro, ulica, współrzędne przybliżone, opis, biuro); data publikacji względna, dla ofert starszych niż tydzień szacowana z ID. Metraż w wynikach zaokrąglony do pełnych m² (scalanie: DATA-12, decyzja 0013). Telefon nie jest pobierany (decyzja 0010).
-- Akceptacja: testy na zapisanych stronach Adresowo (wyniki sprzedaży i najmu, ogłoszenia, powtórzona strona 1, ukryta reCAPTCHA).
-- Etap: E3.2 · Status: planned ([plan](../plans/E3.2.md))
+Wtyczka Adresowo (sprzedaż i najem) wg SCAN-01..09. HTML renderowany na serwerze, parser `selectolax` (lexbor). Filtry ceny i metrażu są wyłącznie w ścieżce `/offer-list/ajax/` zabronionej w `robots.txt` — w adresie tylko dzielnica; cena, cena/m² (z metrażu zaokrąglonego), metraż, pokoje i wiek filtrowane lokalnie (`local_filters_only`).
+- Adresy: dzielnice profilu → listy dzielnic (`/mieszkania/warszawa/mokotow-u/`, stała mapa slugów); sprzedaż bez dzielnic → kolejno 18 dzielnic (lista miasta ma > 2440 pozycji); najem bez dzielnic → lista miasta. Pokoje (`fp1..6`) nie są używane — listy dzielnic profilu mieszczą się w kilku stronach, a podział na pokoje zwiększyłby liczbę zapytań.
+- Stronicowanie: `_l{n}`, 40 + 120 pozycji na stronę, najwyżej 21 stron; liczba stron z licznika `re.totalOffers`, bieżąca z `<link rel="canonical">`; strona poza zakresem zwraca stronę 1 → koniec przy powtórzeniu ID (SCAN-02). Licznik > 2440 → `page_limit_hit` (część ofert poza zasięgiem listy).
+- Karta: ID, cena, metraż (pełne m²), pokoje, ulica (czasem z numerem), osiedle lub dzielnica → dzielnica (`portals/warsaw_areas.py`, a gdy brak — z adresu ogłoszenia), „bez pośredników” / „przez agenta” → `is_business`.
+- Strona ogłoszenia: nagłówek (cena, **dokładny metraż**, pokoje, piętro, rok budowy; najem: „+ opłaty”), JSON-LD `Place` (adres, współrzędne przybliżone — promień 600 m, opis), biuro (link `/biuro-nieruchomosci/firma/…`), data względna „dodana …” → `published_at` (dokładna do 7 dni) albo górna granica.
+- Najem: z kart (`upsert_rental`), lokalizacja z ulicy (Nominatim); bez ulicy — wg dzielnicy (pinezka przybliżona), bez otwierania strony oferty.
+- Telefon nie jest pobierany (decyzja 0010: „Pokaż numer” za skryptem formularzy z reCAPTCHA, przy ofertach prywatnych wymaga rejestracji).
+- Akceptacja: testy na zapisanych stronach Adresowo (`tests/fixtures/adresowo/`: wyniki sprzedaży i najmu, ostatnia i powtórzona strona 1, lista miasta ponad limit, ogłoszenia biura, prywatne, „ponad tydzień/miesiąc temu”, ukryta reCAPTCHA) i usługa skanu z fałszywym fetcherem.
+- Etap: E3.2 · Status: done (2026-12-17; weryfikacja na żywo na kopii bazy: [e32-check](../sources/e32-check-2026-12-17.md))
 
 ### SCAN-13 — Oferty.net
 Wtyczka Oferty.net (sprzedaż i najem) wg SCAN-01..09. Filtry ceny, metrażu i wieku w adresie, sortowanie wg daty dodania; pozycje wyróżnione nie wpływają na koniec stronicowania; pokoje i cena/m² filtrowane lokalnie. Szczegóły ze strony ogłoszenia (pola strukturalne, opis, współrzędne z dokładnością — zapisywane od dokładności „ulica”). Kod źródła oferty (`NET-gratka-…`) zapisywany jako `listing.source_ref` (DATA-14).
