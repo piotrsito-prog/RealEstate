@@ -372,3 +372,11 @@ def test_sale_map_add_and_remove(client, session, cfg, prop):
     m = client.get(f"/api/v1/properties/{prop.id}/sale-map").json()
     x = next(o for o in m["offers"] if o["id"] == prim.id)
     assert x["state"] == "sample" and x["manual"]
+
+
+def test_detail_marks_estimated_publication_date(client, prop, session):
+    lst = prop.listings[0]
+    lst.published_at, lst.published_at_estimated = NOW, True  # SCAN-02 (Adresowo)
+    session.commit()
+    html = client.get(f"/properties/{prop.id}").text
+    assert "Dodane" in html and f"≈ {NOW.date().isoformat()}" in html

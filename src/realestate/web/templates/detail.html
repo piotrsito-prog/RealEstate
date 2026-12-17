@@ -115,7 +115,7 @@
 
 <h2>Ogłoszenia</h2>
 <table class="list">
-  <thead><tr><th>Portal</th><th>Cena</th><th>Historia cen</th><th>Biuro / agent</th><th>Telefon</th><th>Od</th><th></th></tr></thead>
+  <thead><tr><th>Portal</th><th>Cena</th><th>Historia cen</th><th>Biuro / agent</th><th>Telefon</th><th>Dodane</th><th>Od</th><th></th></tr></thead>
   <tbody>
   {% for l in d.listings %}
   <tr>
@@ -124,6 +124,7 @@
     <td>{% for h in l.price_history %}{{ h.observed_at[:10] }}: {{ h.price|money }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
     <td>{{ l.agency_name or ('osoba prywatna' if l.is_business == false else '—') }}{% if l.agent_name %}<br><small>{{ l.agent_name }}</small>{% endif %}</td>
     <td>{% include "_phone.html" %}</td>
+    <td>{% if l.published_at %}{% if l.published_at_estimated %}<span title="data szacowana (numer ID ogłoszenia lub „ponad tydzień/miesiąc temu”)">≈ {{ l.published_at[:10] }}</span>{% else %}{{ l.published_at[:10] }}{% endif %}{% else %}—{% endif %}</td>
     <td>{{ l.first_seen_at[:10] }}</td>
     <td>{{ '' if l.active else 'nieaktywne' }}</td>
   </tr>
