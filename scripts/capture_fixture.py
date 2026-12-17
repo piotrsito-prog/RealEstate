@@ -20,6 +20,12 @@ Adresowo (`--portal adresowo [--from-html PLIK] [--ids …]`): `tests/fixtures/a
 — wyniki: `canonical`, licznik `re.totalOffers`, wybrane karty (bez zdjęć, opis skrócony),
 link `pagination-next`; ogłoszenie: JSON-LD (opis skrócony), nagłówek `#offer-navigation`,
 bloki „Opłaty/Kaucja/Oferta dodana”, nazwa biura. Zawsze z ukrytym `g-recaptcha` (jak portal).
+
+Oferty.net (`--portal oferty_net [--from-html PLIK] [--ids …]`):
+`tests/fixtures/oferty_net/NAZWA.html` — wyniki: `canonical`, `rel=next`, licznik „Znaleziono”,
+pole `ps_transaction`, wybrane wiersze `tr.property` (bez `onclick`); ogłoszenie: nagłówek,
+parametry, opis (skrócony), `baseParam`, mapa, `new Advert(…)`, karta oferenta z fikcyjną osobą
+i numerami.
 """
 
 from __future__ import annotations
@@ -220,13 +226,93 @@ def adresowo_main(a: argparse.Namespace) -> int:
     return 0
 
 
+# --- Oferty.net -----------------------------------------------------------------------
+
+OFERTY_OUT = ROOT / "tests" / "fixtures" / "oferty_net"
+
+
+def oferty_trim(html: str, items: int, ids: set[str]) -> str:
+    from selectolax.lexbor import LexborHTMLParser
+
+    t = LexborHTMLParser(html)
+    canon = t.css_first('link[rel="canonical"]')
+    nxt = t.css_first('link[rel="next"]')
+    head = "".join(x.html or "" for x in (canon, nxt) if x is not None)
+    marker = '<select name="ps[transaction]" id="ps_transaction"></select>'
+    if t.css_first("div.baseParam") is None:
+        rows = t.css("tr.property")
+        if ids:
+            rows = [r for r in rows if (r.attributes.get("id") or "")[3:] in ids]
+        else:
+            rows = rows[:items]
+        for r in rows:
+            if "onclick" in r.attrs:
+                del r.attrs["onclick"]
+        total = re.search(r"Znaleziono\s*<b>[^<]*</b>\s*ofert", html)
+        body = "\n".join([
+            marker, f"<div>{total.group(0) if total else ''}</div>", "<table><tbody>",
+            *(r.html or "" for r in rows), "</tbody></table>",
+        ])  # fmt: skip
+        return f"<!DOCTYPE html><html><head>{head}</head><body>\n{body}\n</body></html>\n"
+    desc = t.css_first("#description")
+    if desc is not None:
+        text = html_lib.escape(_short(desc.text(separator=" ", strip=True), 400), quote=False)
+        desc_html = f'<div class="description" id="description"><p>{text}</p></div>'
+    else:
+        desc_html = ""
+    private = re.search(r"new Advert\('\d+',\s*'[a-z]+',\s*'dodane", html) is not None
+    card = ""
+    company = t.css_first("span.propertyCompanyName")
+    if company is not None:
+        card += company.html or ""
+    if t.css_first("span.propertyName") is not None:
+        card += f'<span class="propertyName">{"Jan" if private else "Anna Agentka"}</span>'
+    phones = t.css_first("span.propertyCompanyPhones span.visible-contact")
+    if phones is not None:
+        n = max(1, len(re.findall(r"<br", phones.html or "")))
+        fake = ["+48 600 100 200", "22 100 20 30"][:n]
+        lines = "".join(f'<span class="phonesIcon"></span>{x}<br>' for x in fake)
+        card += ('<span class="propertyCompanyPhones"><span class="visible-contact">'
+                 f"{lines}</span></span>")  # fmt: skip
+    advert = re.search(r"new Advert\('\d+',\s*'[a-z]+',\s*'[^']+'", html)
+    mp = t.css_first("#property-map")
+    keep = [t.css_first(sel) for sel in ("div.header", "div.param")]
+    for dl in keep[1].css("script") if keep[1] is not None else []:
+        dl.decompose()
+    base = t.css_first("div.baseParam")
+    body = "\n".join([
+        *(x.html or "" for x in keep if x is not None), desc_html, base.html or "",
+        f'<div class="ownerInformationCard">{card}</div>',
+        (mp.html or "") if mp is not None else "",
+        f"<script>var advert = {advert.group(0)}, '');</script>" if advert else "",
+    ])  # fmt: skip
+    return f"<!DOCTYPE html><html><head>{head}</head><body>\n{body}\n</body></html>\n"
+
+
+def oferty_main(a: argparse.Namespace) -> int:
+    if a.from_html is not None:
+        html = a.from_html.read_text(encoding="utf-8")
+    else:
+        detail = "/szukaj" not in a.url
+        expect = 'class="baseParam"' if detail else 'id="ps_transaction"'
+        with Fetcher(Scan()) as f:
+            html = f.get(a.url, portal="oferty_net", expect=expect)
+    ids = set(a.ids.split(",")) if a.ids else set()
+    OFERTY_OUT.mkdir(parents=True, exist_ok=True)
+    out = OFERTY_OUT / f"{a.name}.html"
+    out.write_text(oferty_trim(html, a.items, ids), encoding="utf-8", newline="\n")
+    print(f"{out} ({out.stat().st_size} B)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("url", nargs="?")
     ap.add_argument("name")
     ap.add_argument("--items", type=int, default=5)
     ap.add_argument("--from-json", type=Path, help="zapisany __NEXT_DATA__ zamiast pobierania")
-    ap.add_argument("--portal", choices=["otodom", "olx", "adresowo"], default="otodom")
+    ap.add_argument("--portal", choices=["otodom", "olx", "adresowo", "oferty_net"],
+                    default="otodom")  # fmt: skip
     ap.add_argument("--from-html", type=Path, help="OLX/Adresowo: zapisana strona")
     ap.add_argument("--ids", help="OLX/Adresowo: ID ogłoszeń z wyników (po przecinku)")
     a = ap.parse_args()
@@ -234,6 +320,8 @@ def main() -> int:
         return olx_main(a)
     if a.portal == "adresowo":
         return adresowo_main(a)
+    if a.portal == "oferty_net":
+        return oferty_main(a)
     if a.from_json is not None:
         raw = a.from_json.read_text(encoding="utf-8")
     else:

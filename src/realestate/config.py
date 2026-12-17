@@ -49,7 +49,9 @@ class Paths(_Strict):
 
 class SearchProfile(_Strict):
     name: str = Field(min_length=1)
-    portals: list[Literal["otodom", "olx", "adresowo"]] = Field(default_factory=lambda: ["otodom"])
+    portals: list[Literal["otodom", "olx", "adresowo", "oferty_net"]] = Field(
+        default_factory=lambda: ["otodom"]
+    )
     transaction: Literal["sale", "rent"]
     city: str = "Warszawa"
     districts: list[str] = Field(default_factory=list)
@@ -63,6 +65,11 @@ class SearchProfile(_Strict):
     rooms_max: PosInt | None = None
     max_age_days: PosInt | None = None
     max_pages: PosInt = 5
+    #: pomijani ogłoszeniodawcy (SCAN-13): w adresie, gdy portal ma filtr (Oferty.net), i lokalnie,
+    #: gdy portal podaje typ ogłoszeniodawcy w wynikach
+    exclude_owner: list[Literal["private", "agency", "developer", "municipality"]] = Field(
+        default_factory=list
+    )
     enabled: bool = True
 
     @model_validator(mode="after")

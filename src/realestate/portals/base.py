@@ -52,6 +52,10 @@ class ListingSummary:
     lon: float | None = None
     #: ogłoszenie jest kopią z innego portalu (OLX → Otodom: link oryginału) — SCAN-10
     external_url: str | None = None
+    #: klucz źródła oferty `<portal>:<id>` lub `domy:<konto>:<numer>` (Oferty.net) — DATA-14
+    source_ref: str | None = None
+    #: typ ogłoszeniodawcy, gdy portal go podaje: private / agency / developer / municipality
+    seller: str | None = None
     #: pełne dane ogłoszenia, gdy są już w wynikach (OLX) — bez otwierania strony (SCAN-05)
     detail: ListingDetail | None = field(default=None, repr=False)
 
@@ -83,6 +87,8 @@ class ListingDetail:
     agency_name: str | None = None
     agent_name: str | None = None
     is_business: bool | None = None
+    #: telefon oferenta wprost w stronie ogłoszenia (Oferty.net, bez „pokaż numer”) — SCAN-06
+    phone: str | None = None
     #: data dodania ze strony ogłoszenia (Adresowo: „dodana wczoraj”, dokładna do 7 dni)
     published_at: datetime | None = None
     #: górna granica daty, gdy strona podaje tylko „ponad tydzień/miesiąc temu”
@@ -97,6 +103,8 @@ class SearchPage:
     total_pages: int
     #: licznik portalu przekracza limit stron — część ofert poza zasięgiem listy (SCAN-11)
     truncated: bool = False
+    #: zwykłe (niewyróżnione) pozycje od najnowszych — wczesny koniec listy (SCAN-02)
+    sorted_by_date: bool = False
 
 
 class Portal(Protocol):
@@ -133,6 +141,13 @@ class PhonePortal(Protocol):
     def fetch_phone(self, portal_id: str, url: str, fetcher: PageFetcher) -> str | None: ...
 
 
+def parse_search_at(portal: Portal, html: str, now: datetime) -> SearchPage:
+    """Strona wyników; wtyczka z datami względnymi (`relative_dates`) dostaje chwilę skanu."""
+    if getattr(portal, "relative_dates", False):
+        return portal.parse_search(html, now=now)  # type: ignore[call-arg]
+    return portal.parse_search(html)
+
+
 def detail_marker(portal: Portal) -> str:
     """Znacznik zwykłej strony ogłoszenia (`detail_marker`, domyślnie `page_marker`)."""
     return getattr(portal, "detail_marker", None) or portal.page_marker
@@ -152,7 +167,7 @@ def register(portal: Portal) -> Portal:
 
 def get_portal(name: str) -> Portal | None:
     if name not in _REGISTRY:
-        from . import adresowo, olx, otodom  # noqa: F401 — rejestracja przy imporcie
+        from . import adresowo, oferty_net, olx, otodom  # noqa: F401 — rejestracja przy imporcie
     return _REGISTRY.get(name)
 
 
