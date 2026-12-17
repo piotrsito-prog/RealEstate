@@ -2,7 +2,7 @@
 type: spec
 title: Model danych
 area: DATA
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Model danych
@@ -29,6 +29,7 @@ Baza: SQLite przez SQLAlchemy, schemat wersjonowany migracjami Alembic (możliwe
 | `geocode_cache` | query, lat, lon, precision, created_at |
 | `job_run` | id, kind, trigger (cli/cron/web), started_at, finished_at, state, progress, log, errors[], pid, args[], summary (JSON), cancel_requested_at, cancel_mode (stop/rollback); stan: running/succeeded/failed/cancelled |
 | `job_lock` | kind, holder_run_id, acquired_at |
+| `scan_stat` | id, job_run_id (NULL poza zadaniem), scan_at (znacznik skanu = `price_history.observed_at`), profile, portal, transaction, started_at, finished_at, search_s, details_s, pages, pages_reported, page_limit_hit, fetched (N), filtered (F), known (D1), reposted (D2), cross_linked (S1), cross_merged (S2), cross_possible (S?), copies_skipped (K), new (W), price_changes (P), details_fetched, errors[], blocked, max_age_days, portal_max_age_days, max_pages, oldest_published_at, newest_published_at, oldest_new_published_at; indeks (portal, transaction, scan_at) — SCAN-11, migracja 0016 |
 | `report_sent` | sent_at, criteria_files[], recipients[], success |
 
 ## Wymagania

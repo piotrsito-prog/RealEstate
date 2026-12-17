@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Statystyki skanów — RealEstate{% endblock %}
+{% block content %}
+{% set f = d.filters %}
+<h1>Statystyki skanów</h1>
+<p><a href="/stats">&larr; Statystyki bazy</a> · <a href="/api/v1/stats/scans?days={{ f.days or 0 }}{% if f.portal %}&portal={{ f.portal }}{% endif %}{% if f.transaction %}&transaction={{ f.transaction }}{% endif %}">JSON</a></p>
+
+<form method="get" action="/stats/scans" class="filters">
+  <label>Portal <select name="portal">
+    <option value="">wszystkie</option>
+    {% for p in d.portals %}<option value="{{ p }}" {% if f.portal == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select></label>
+  <label>Typ <select name="transaction">
+    <option value="">wszystkie</option>
+    {% for k, v in TX_LABELS.items() %}<option value="{{ k }}" {% if f.transaction == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select></label>
+  <label>Okres <select name="days">
+    <option value="30" {% if f.days == 30 %}selected{% endif %}>ostatnie 30 dni</option>
+    <option value="0" {% if not f.days %}selected{% endif %}>wszystkie</option>
+  </select></label>
+  <button type="submit">Pokaż</button>
+</form>
+
+<h2>Wnioski</h2>
+{% if d.insights %}
+<ul class="insights">
+  {% for i in d.insights %}
+  <li class="insight insight-{{ i.level }}">
+    <span class="flag flag-{{ 'warn' if i.level == 'warning' else 'info' }}">{{ 'ostrzeżenie' if i.level == 'warning' else 'informacja' }}</span>
+    <strong>{{ i.portal }}{% if i.profile %} / {{ i.profile }}{% endif %}:</strong> {{ i.title }}
+    {% if i.detail %}<br><span class="muted">{{ i.detail }}</span>{% endif %}
+    {% if i.proposal %}<br><span>Propozycja: <code>{{ i.proposal }}</code></span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">Brak wniosków (za mało skanów z podziałem na portale albo wszystko w normie).</p>
+{% endif %}
+
+<h2>Przebiegi</h2>
+<table class="list scan-stats">
+  <thead><tr>
+    <th>Przebieg / portal</th><th>Profil</th><th>Czas</th><th>Strony</th><th>s/stronę</th>
+    <th title="pobrane ze stron wyników">N</th><th title="odrzucone filtrem profilu">F</th>
+    <th title="znane z tego samego portalu">D</th><th title="nieruchomość już z innego portalu">S</th>
+    <th title="nowe nieruchomości">W</th><th title="zmiany cen">P</th><th>Uwagi</th>
+  </tr></thead>
+  <tbody>
+  {% for g in d.runs %}
+  <tr class="run-row">
+    <td colspan="12">
+      {% if g.id %}<a href="/jobs/{{ g.id }}">#{{ g.id }}</a> {{ g.kind }}{% else %}skan bez przebiegu{% endif %}
+      · {{ (g.scan_at or g.started_at)|ts }} UTC
+      {% if g.trigger %}· {{ g.trigger }}{% endif %}
+      {% if g.state %}· <span class="state state-{{ g.state }}">{{ g.state }}</span>{% endif %}
+      {% if g.rolled_back %}· <span class="flag flag-warn">wycofany</span>{% endif %}
+      {% if g.duration_s is not none %}· {{ g.duration_s|money }} s{% endif %}
+      {% if not g.balanced %}· <span class="flag flag-warn">bilans się nie zgadza</span>{% endif %}
+    </td>
+  </tr>
+  {% for r in g.rows %}
+  {% set n = r.fetched %}
+  <tr{% if g.rolled_back or g.state == 'cancelled' %} class="excluded"{% endif %}>
+    <td>&nbsp;&nbsp;{{ r.portal }} <span class="muted">{{ TX_LABELS[r.transaction] }}</span>{% if r.blocked %} <span class="flag flag-warn">blokada</span>{% endif %}</td>
+    <td>{{ r.profile }}{% if r.max_age_days %}<br><small class="muted">okno {{ r.max_age_days }} d{% if r.portal_max_age_days and r.portal_max_age_days != r.max_age_days %} (portal {{ r.portal_max_age_days }}){% endif %}</small>{% endif %}</td>
+    <td class="n nowrap">{{ r.duration_s|num }} s<br><small class="muted">wyniki {{ r.search_s|num }} / szczeg. {{ r.details_s|num }}</small></td>
+    <td class="n nowrap">{{ r.pages }}{% if r.pages_reported is not none %} / {{ r.pages_reported }}{% endif %}{% if r.page_limit_hit %} <span class="flag flag-warn" title="limit max_pages = {{ r.max_pages }}">limit</span>{% endif %}</td>
+    <td class="n">{{ r.s_per_page|num }}</td>
+    <td class="n">{{ n }}</td>
+    <td class="n">{{ r.filtered }}<br><small class="muted">{{ r.share.filtered|pct }}</small></td>
+    <td class="n" title="D1 to samo ogłoszenie: {{ r.known }}; D2 ponowne wystawienie: {{ r.reposted }}">{{ r.dup }}<br><small class="muted">{{ r.share.dup|pct }}</small></td>
+    <td class="n" title="S1 kopia dołączona: {{ r.cross_linked }}; S2 scalone: {{ r.cross_merged }}; S? kandydaci (w W): {{ r.cross_possible }}; K kopie bez oryginału: {{ r.copies_skipped }}">{{ r.cross }}{% if r.copies_skipped %} <small>+K {{ r.copies_skipped }}</small>{% endif %}<br><small class="muted">{{ r.share.cross|pct }}</small></td>
+    <td class="n" title="S? (prawdopodobnie z innego portalu): {{ r.cross_possible }}">{{ r.new }}{% if r.cross_possible %} <small>(S? {{ r.cross_possible }})</small>{% endif %}<br><small class="muted">{{ r.share.new|pct }}</small></td>
+    <td class="n">{% if r.price_changes and r.transaction == 'sale' %}<a href="/stats/scans/{{ r.id }}/price-changes">{{ r.price_changes }}</a>{% else %}{{ r.price_changes }}{% endif %}</td>
+    <td>{% for m in r.marks %}<span class="flag flag-{{ 'warn' if m.level == 'warning' else 'info' }}" title="{{ m.title }}">{{ m.code }}</span> {% endfor %}
+        {% if r.errors %}<span class="flag flag-warn" title="{{ r.errors|join('\n') }}">błędy: {{ r.errors|length }}</span>{% endif %}
+        {% if not r.balanced %}<span class="flag flag-warn">bilans</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  {% if g.legacy %}{% set l = g.legacy %}
+  <tr class="muted">
+    <td>&nbsp;&nbsp;wszystkie portale (dane zbiorcze)</td><td></td><td class="n">{% if g.duration_s is not none %}{{ g.duration_s|money }} s{% endif %}</td>
+    <td class="n">{{ l.pages if l.pages is not none else '—' }}</td><td></td><td class="n">—</td>
+    <td class="n">{{ l.filtered_out if l.filtered_out is not none else '—' }}</td>
+    <td class="n" title="zaktualizowane (sprzedaż / najem)">{{ l.updated or 0 }} / {{ l.rentals_updated or 0 }}</td>
+    <td class="n" title="kopie dołączone / scalone automatycznie">{{ l.copies_linked or 0 }} / {{ l.auto_merged or 0 }}</td>
+    <td class="n" title="nowe (sprzedaż / najem)">{{ l.new or 0 }} / {{ l.rentals_new or 0 }}</td>
+    <td class="n">{{ l.price_changes or 0 }}</td>
+    <td><small class="muted">sprzed E1.16 — bez podziału na portale i bez wniosków</small></td>
+  </tr>
+  {% endif %}
+  {% else %}<tr><td colspan="12">Brak skanów w wybranym okresie.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h3>Legenda</h3>
+<ul class="muted legend">
+  <li><b>N</b> — ogłoszenia pobrane ze stron wyników (wszystkie pozycje); bilans: N = F + D + S + K + W.</li>
+  <li><b>F</b> — odrzucone przez filtr profilu (cena, metraż, pokoje, dzielnica, okno wieku).</li>
+  <li><b>D</b> — duplikaty ogłoszeń znanych z tego samego portalu: D1 to samo ogłoszenie, D2 ponowne wystawienie scalone automatycznie.</li>
+  <li><b>S</b> — nieruchomość była już w bazie z innego portalu: S1 kopia OLX z linkiem do Otodom, S2 scalone automatycznie z ogłoszeniem innego portalu (najem: kopie pominięte). S? — otwarty kandydat do scalenia, wliczony w W.</li>
+  <li><b>K</b> — kopie z innego portalu bez oryginału w bazie (pominięte, niezapisane).</li>
+  <li><b>W</b> — nowe nieruchomości. <b>P</b> — ogłoszenia ze zmianą ceny (sprzedaż: link do listy; najem: liczba zmian czynszu).</li>
+  <li>Strony: pobrane / zgłoszone przez portal; „limit” — pobrano max_pages, a portal ma kolejne. Czas szczegółów obejmuje strony ogłoszeń i telefony (sprzedaż) albo mapy ofert (najem); przy kilku profilach z tym samym portalem — w pierwszym.</li>
+  <li>Wnioski: ostatnie {{ d.thresholds.lookback_runs }} skanów każdej pary (bez przebiegów anulowanych i wycofanych); progi w <code>scan_stats:</code> w config.yaml.</li>
+</ul>
+{% endblock %}

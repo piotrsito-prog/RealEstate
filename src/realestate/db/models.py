@@ -516,6 +516,54 @@ class JobRun(Base):
     cancel_mode: Mapped[str | None] = mapped_column(String(10))
 
 
+class ScanStat(Base):
+    """Statystyka skanu jednej pary (profil, portal) — SCAN-11.
+
+    Liczniki (bilans: fetched = filtered + known + reposted + cross_linked + cross_merged
+    + copies_skipped + new): N pobrane, F odrzucone filtrem, D1 znane (ten sam portal_id),
+    D2 ponowne wystawienie (scalone z ogłoszeniem tego samego portalu), S1 kopia dołączona do
+    oryginału z innego portalu, S2 scalone z ogłoszeniem innego portalu, K kopie bez oryginału,
+    W nowe; S? (`cross_possible`) — nowe z otwartym kandydatem do scalenia (w W).
+    `scan_at` = znacznik czasu skanu (`price_history.observed_at` zmian cen z tego skanu).
+    """
+
+    __tablename__ = "scan_stat"
+    __table_args__ = (Index("ix_scan_stat_portal_tx_scan_at", "portal", "transaction", "scan_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_run_id: Mapped[int | None] = mapped_column(ForeignKey("job_run.id"), index=True)
+    scan_at: Mapped[datetime] = mapped_column(DateTime)
+    profile: Mapped[str] = mapped_column(String(100))
+    portal: Mapped[str] = mapped_column(String(30))
+    transaction: Mapped[str] = mapped_column(String(10))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    search_s: Mapped[float] = mapped_column(Float, default=0.0)
+    details_s: Mapped[float] = mapped_column(Float, default=0.0)
+    pages: Mapped[int] = mapped_column(Integer, default=0)
+    pages_reported: Mapped[int | None] = mapped_column(Integer)
+    page_limit_hit: Mapped[bool] = mapped_column(Boolean, default=False)
+    fetched: Mapped[int] = mapped_column(Integer, default=0)
+    filtered: Mapped[int] = mapped_column(Integer, default=0)
+    known: Mapped[int] = mapped_column(Integer, default=0)
+    reposted: Mapped[int] = mapped_column(Integer, default=0)
+    cross_linked: Mapped[int] = mapped_column(Integer, default=0)
+    cross_merged: Mapped[int] = mapped_column(Integer, default=0)
+    cross_possible: Mapped[int] = mapped_column(Integer, default=0)
+    copies_skipped: Mapped[int] = mapped_column(Integer, default=0)
+    new: Mapped[int] = mapped_column(Integer, default=0)
+    price_changes: Mapped[int] = mapped_column(Integer, default=0)
+    details_fetched: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[list[str]] = mapped_column(JSON, default=list)
+    blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    max_age_days: Mapped[int | None] = mapped_column(Integer)
+    portal_max_age_days: Mapped[int | None] = mapped_column(Integer)  # okno wysłane do portalu
+    max_pages: Mapped[int | None] = mapped_column(Integer)
+    oldest_published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    newest_published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    oldest_new_published_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 class JobLock(Base):
     __tablename__ = "job_lock"
 

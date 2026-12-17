@@ -269,6 +269,8 @@ def _summary(res) -> dict:
         return {}
     out = {}
     for f in dataclasses.fields(res):
+        if f.metadata.get("summary") is False:
+            continue  # np. statystyka per portal — osobna tabela `scan_stat` (SCAN-11)
         v = getattr(res, f.name)
         out[f.name] = sorted(v) if isinstance(v, set) else v
     return out
@@ -349,13 +351,13 @@ def _print_errors(errors: list[str]) -> None:
             typer.echo(f"  {e}", err=True)
 
 
-def _scan_step(session, cfg: AppConfig, profile: str | None):
+def _scan_step(session, cfg: AppConfig, profile: str | None, run_id: int | None = None):
     from realestate.services.scan import scan as do_scan
 
     fetcher = make_fetcher(cfg)
     geocoder = make_geocoder(cfg)
     try:
-        res = do_scan(session, cfg, fetcher, profile=profile, geocoder=geocoder)
+        res = do_scan(session, cfg, fetcher, profile=profile, geocoder=geocoder, run_id=run_id)
     finally:
         _close(fetcher, geocoder)
     typer.echo(
@@ -539,7 +541,7 @@ def scan(
         engine, factory = _session(cfg)
         args = ["scan"] + (["--profile", profile] if profile else [])
         with _job(cfg, factory, "scan", args) as t, factory() as session:
-            res = _scan_step(session, cfg, profile)
+            res = _scan_step(session, cfg, profile, t.run_id)
             t.add("scan", res)
             t.progress(0.8)
             rec = _recalc_step(session, cfg, _ids_after_scan(res))
@@ -873,7 +875,7 @@ def run() -> None:
         engine, factory = _session(cfg)
         with _job(cfg, factory, "run", ["run"]) as t, factory() as session:
             steps = [
-                ("scan", lambda: _scan_step(session, cfg, None)),
+                ("scan", lambda: _scan_step(session, cfg, None, t.run_id)),
                 ("analyze", lambda: _analyze_step(session, cfg)),
                 ("recalc", lambda: _recalc_step(session, cfg, None)),
             ]

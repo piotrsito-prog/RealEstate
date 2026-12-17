@@ -106,6 +106,15 @@ scan:
   max_retries: 3
   # user_agent: "Mozilla/5.0 ..."   # domyślnie nagłówek zwykłej przeglądarki
 
+scan_stats:                 # wnioski ze statystyk skanów per portal (SCAN-11, WEB-20)
+  lookback_runs: 5          # ostatnie skany pary (profil, portal) brane do wniosków
+  known_share_high_pct: 90  # D/(N-F): znane ogłoszenia — okno za długie
+  filtered_share_high_pct: 90   # F/N: filtr portalu nieskuteczny
+  cross_share_high_pct: 90  # S/(S+W): portal powiela inne
+  no_new_runs: 5            # skany sprzedaży bez nowych (W = 0) — portal nic nie wnosi
+  no_price_change_runs: 10  # skany bez zmian cen — możliwa regresja parsera ceny
+  min_known_for_price_check: 100   # ... gdy znanych (D1) łącznie co najmniej tyle
+
 merge:                      # kandydaci do scalenia (DATA-07); pewne duplikaty — automatycznie (DATA-12)
   enabled: true
   require_contact: true     # wspólny telefon lub biuro/agent

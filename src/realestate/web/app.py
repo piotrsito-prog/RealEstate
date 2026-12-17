@@ -89,6 +89,11 @@ def create_app(cfg: AppConfig, session_factory: sessionmaker | None = None) -> F
 
     app.include_router(api_merge_router)
     app.include_router(pages_merge_router)
+    from .api_scan_stats import router as api_scan_stats_router  # E1.16: statystyki skanów
+    from .pages_scan_stats import router as pages_scan_stats_router
+
+    app.include_router(api_scan_stats_router)
+    app.include_router(pages_scan_stats_router)
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:

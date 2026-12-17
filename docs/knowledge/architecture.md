@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Architektura
-updated: 2026-12-16
+updated: 2026-12-17
 status: E2 (RCN — synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby RCN) i E3.1 (OLX sprzedaż i najem, telefony z opisu i ręcznie, kandydaci do scalenia, scal/rozdziel) zrealizowane równolegle po pełnym etapie E1; dalej E3.2 (portale), E4 (raport)
 ---
 
@@ -66,6 +66,9 @@ src/realestate/
     api_merge.py      (E3.1) /api/v1: merge-candidates (lista, find, merge, dismiss, reopen),
                       properties/{id}/merge-candidates, properties/{id}/split, listings/{id}/phone
     pages_merge.py    (E3.1) fragment /properties/{id}/merge (htmx) i formularze tych akcji
+    api_scan_stats.py (E1.16) /api/v1/stats/scans, /api/v1/stats/scans/{id}/price-changes
+    pages_scan_stats.py (E1.16) /stats/scans, /stats/scans/{id}/price-changes (scan_stats.html,
+                      scan_price_changes.html)
     api.py            /api/v1: properties (lista, szczegóły, PATCH status/notatki, overrides, recalc,
                       analyze, rentals, rental-map, rentals/link, comparables), rentals (ignorowanie),
                       criteria (CRUD), jobs, meta
@@ -136,7 +139,11 @@ src/realestate/
                       (ogłoszenia i oferty najmu); rentals_for_average(); ScanResult;
                       apply_portal_facts, refresh_from_snapshots (E1.8, `db refresh-details`);
                       E3.1: kopie (find_original → ogłoszenie przy nieruchomości oryginału),
-                      szczegóły z wyników, telefony (opis, _fetch_phones), kandydaci po skanie
+                      szczegóły z wyników, telefony (opis, _fetch_phones), kandydaci po skanie;
+                      E1.16: PortalStat per (profil, portal) w ScanResult.portal_stats, classify_new
+                      po scaleniu (D2/S2/S?), save_stats → scan_stat (także przy przerwaniu)
+    scan_stats.py     (E1.16) runs (przebiegi z wierszami scan_stat + zbiorcze sprzed E1.16),
+                      reguły wniosków jako czyste funkcje na Row (evaluate), price_changes (WEB-21)
 scripts/windows/register-tasks.ps1   Harmonogram zadań: run i backup codziennie, rcn-sync miesięcznie
 scripts/capture_fixture.py           zapis przyciętej strony portalu do tests/fixtures/
 tests/                              pytest; baza tymczasowa na migracjach (conftest.write_config)
@@ -239,6 +246,11 @@ Zasady wprowadzone w E1.12 (LLM-08, CALC-11):
 
 Zasady wprowadzone w E1.11 (GEO-03, WEB-16):
 - **Lokalizacja z mapy** = nadpisania `lat`+`lon` (`services/location.py`), przeliczenie jednej nieruchomości; kolumny geokodowania zostają, więc przywrócenie nie wymaga sieci. Znacznik przeciągalny tylko w trybie edycji; zapis zwykłym formularzem (działa bez JS), API zwraca nowe dane mapy.
+
+Zasady wprowadzone w E1.16 (SCAN-11, WEB-20, WEB-21):
+- **Statystyka skanu jako migawka**: wiersz `scan_stat` na parę (profil, portal) zapisywany na końcu skanu (i przy przerwaniu); `job_run.summary["scan"]` zostaje zbiorczy (pola `ScanResult` z `metadata={"summary": False}` pomijane w podsumowaniu). Zmiany cen nie mają osobnej tabeli — lista to `price_history` ze znacznikiem `scan_at`.
+- **Opcjonalne hooki wtyczki**: `sent_max_age_days(profile)` (okno wysłane do portalu) — skan zapisuje je w statystyce, a reguła „okno za długie” zaokrągla propozycję tym samym hookiem; brak hooka = portal nie dostaje okna.
+- **Wnioski** to czyste funkcje na listach `Row` (testy bez bazy); dane z bazy (okazje tylko w portalu, ostatnia zmiana ceny) przekazywane jako argumenty.
 
 Zasady wprowadzone w E1.15 (WEB-19):
 - **Dwie warstwy dostępu z LAN**: adres nasłuchu (`127.0.0.1` domyślnie, `--lan` = jeden adres interfejsu LAN) i filtr adresu klienta w aplikacji (czysty middleware ASGI, działa przy każdym adresie nasłuchu, także w kontenerze). Zapora Windows tylko w profilu Prywatna (skrypt dla administratora).

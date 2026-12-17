@@ -2,7 +2,7 @@
 type: spec
 title: CLI, strona WWW, REST API, zadania w tle
 area: CLI, WEB, API, JOB
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # CLI
@@ -147,3 +147,13 @@ W sekcji kosztów na szczegółach pola edycji kwot remontu i umeblowania z wart
 - Klient, którego adres nie jest adresem IP (gniazdo uniksowe, klient testowy), jest przepuszczany — uvicorn przy TCP zawsze podaje IP. Adresy IPv4 zapisane jako IPv6 (`::ffff:a.b.c.d`) sprawdzane jako IPv4.
 - Wybór adresu LAN: adres lokalny trasy do sieci prywatnej (gniazdo UDP bez wysyłania) i adresy nazwy hosta; pomijane loopback, link-local, 100.64.0.0/10 (VPN typu Tailscale); preferowane 192.168.x. Zły wybór (VPN) — `--host` jawnie.
 - Etap: E1.15 · Status: done
+
+### WEB-20 — Statystyki skanów per portal i wnioski
+`/stats/scans` (link z „Statystyk” — nagłówek i sekcja „Ostatnie przebiegi”): tabela przebiegów skanu (data, wyzwalacz, stan, wycofany, czas) z wierszami per portal i profil — czas (wyniki / szczegóły), strony pobrane / zgłoszone i znacznik limitu, s/stronę, N F D S W P z udziałami % w N, podpowiedzi z rozbiciem D1/D2, S1/S2/S?, K, znaczniki wniosków i błędów; legenda. Filtry: portal, typ (sprzedaż/najem), ostatnie 30 dni / wszystkie. Przebiegi sprzed E1.16: jeden wiersz „wszystkie portale (dane zbiorcze)” z `job_run.summary["scan"]`, bez wniosków.
+- Panel wniosków (`services/scan_stats.py`, ostatnie `scan_stats.lookback_runs` skanów każdej pary bez przebiegów trwających, anulowanych i wycofanych; progi w `scan_stats:`): 1) okno za krótkie (przerwa od poprzedniego udanego skanu > okno; nowe na brzegu okna), 2) okno za długie (D/(N-F) ≥ próg we wszystkich skanach i typowa przerwa < okno/2; propozycja ≈ 2 × przerwa z zaokrągleniem z hooka wtyczki `sent_max_age_days`, oszczędność czasu; profil bez okna — ile stron to tylko znane), 3) wynik obcięty limitem stron, 4) portal nic nie wnosi (W = 0 przez `no_new_runs` skanów sprzedaży albo S/(S+W) ≥ próg; okazje tylko w tym portalu), 5) filtr portalu nieskuteczny (F/N ≥ próg; okno wysłane do portalu szersze niż profilowe), 6) brak zmian cen przez `no_price_change_runs` skanów przy D1 ≥ `min_known_for_price_check`, 7) udział portalu w czasie vs w nowych, 8) blokada albo błędy w ≥ 2 skanach, 9) bilans się nie zgadza. Każdy wniosek: poziom (ostrzeżenie / informacja), tekst, liczby, propozycja zmiany w `config.yaml`.
+- API: `GET /api/v1/stats/scans?portal=&transaction=&days=` (`days=0` — wszystkie; przebiegi, wiersze, wnioski, progi).
+- Etap: E1.16 · Status: done (2026-12-17)
+
+### WEB-21 — Lista zmian cen ze skanu
+Liczba P (sprzedaż) to link do `/stats/scans/{id}/price-changes`: nieruchomość (link), dzielnica, portal, cena przed i po, różnica zł i %, zł/m² po. Źródło: `price_history` z `observed_at` = znacznik skanu, portal wiersza, bez pierwszej ceny nowych ogłoszeń; cena przed — poprzedni wpis historii. Lista jest wspólna dla profili z tym samym portalem. Najem nie ma historii czynszów — tylko liczba. API: `GET /api/v1/stats/scans/{id}/price-changes` (404 dla nieistniejącego ID).
+- Etap: E1.16 · Status: done (2026-12-17)

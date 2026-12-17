@@ -210,6 +210,14 @@ class OtodomPortal:
         return [f"{p}?{query}" for p in paths]
 
     @staticmethod
+    def sent_max_age_days(profile: SearchProfile) -> int | None:
+        """Okno wieku wysłane do portalu: `max_age_days` zaokrąglone w górę do wartości
+        `daysSinceCreated` (1/3/7/14/30); dokładne cięcie robi filtr lokalny (SCAN-11)."""
+        if profile.max_age_days is None:
+            return None
+        return next((d for d in DAYS_SINCE_CREATED if d >= profile.max_age_days), None)
+
+    @staticmethod
     def query_params(profile: SearchProfile) -> dict[str, str]:
         q: dict[str, str] = {"limit": str(PAGE_SIZE)}
         for key, val in [
@@ -229,10 +237,9 @@ class OtodomPortal:
             if profile.rooms_max is None:
                 words.append("MORE")
             q["roomsNumber"] = "[" + ",".join(words) + "]"
-        if profile.max_age_days is not None:
-            days = next((d for d in DAYS_SINCE_CREATED if d >= profile.max_age_days), None)
-            if days is not None:
-                q["daysSinceCreated"] = str(days)
+        days = OtodomPortal.sent_max_age_days(profile)
+        if days is not None:
+            q["daysSinceCreated"] = str(days)
         q["by"] = "LATEST"
         q["direction"] = "DESC"
         return q
