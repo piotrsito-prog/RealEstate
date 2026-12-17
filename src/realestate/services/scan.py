@@ -7,6 +7,9 @@ Przebieg: dla każdego profilu i jego portali — strony wyników, filtr lokalny
 ofert najmu (Nominatim, a dla ofert bez ulicy — mapa na stronie oferty); na końcu dezaktywacja
 niewidzianych i wyszukanie kandydatów do scalenia (DATA-07).
 
+Statystyka skanu (SCAN-11): na każdą parę (profil, portal) wiersz `scan_stat` — czasy,
+strony, liczniki N F D S K W P (bilans N = F + D + S + K + W), parametry okna i limitu stron.
+
 Portal, którego wyniki zawierają pełne dane ogłoszenia (OLX: `ListingSummary.detail`), nie
 trafia do kolejki szczegółów. Kopie ogłoszeń z innego portalu (`external_url`, SCAN-10) nie
 tworzą nieruchomości.
@@ -16,7 +19,9 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -31,9 +36,12 @@ from realestate.db.models import (
     AnalysisState,
     GeoPrecision,
     Listing,
+    MergeCandidate,
+    MergeState,
     PriceHistory,
     Property,
     Rental,
+    ScanStat,
 )
 from realestate.fetch import FetchError, NotFound, PortalBlocked
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
@@ -46,6 +54,74 @@ log = logging.getLogger(__name__)
 
 class PageFetcher(Protocol):
     def get(self, url: str, *, portal: str, expect: str | None = None) -> str: ...
+
+
+@dataclass
+class PortalStat:
+    """Liczniki skanu jednej pary (profil, portal) — SCAN-11, wiersz `scan_stat`."""
+
+    profile: str
+    portal: str
+    transaction: str
+    max_age_days: int | None = None
+    portal_max_age_days: int | None = None
+    max_pages: int | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    search_s: float = 0.0
+    details_s: float = 0.0
+    pages: int = 0
+    pages_reported: int = 0
+    page_limit_hit: bool = False
+    fetched: int = 0  # N
+    filtered: int = 0  # F
+    known: int = 0  # D1
+    reposted: int = 0  # D2
+    cross_linked: int = 0  # S1 (najem: kopie z innego portalu pominięte)
+    cross_merged: int = 0  # S2
+    cross_possible: int = 0  # S? (w W)
+    copies_skipped: int = 0  # K
+    new: int = 0  # W
+    details_fetched: int = 0
+    errors: list[str] = field(default_factory=list)
+    blocked: bool = False
+    oldest_published_at: datetime | None = None
+    newest_published_at: datetime | None = None
+    oldest_new_published_at: datetime | None = None
+    new_ids: set[int] = field(default_factory=set, repr=False)
+    price_ids: set[int] = field(default_factory=set, repr=False)  # P — z różnych ogłoszeń
+
+    @property
+    def price_changes(self) -> int:
+        return len(self.price_ids)
+
+    @property
+    def balanced(self) -> bool:
+        """N = F + D + S + K + W."""
+        return self.fetched == (
+            self.filtered + self.known + self.reposted + self.cross_linked
+            + self.cross_merged + self.copies_skipped + self.new
+        )  # fmt: skip
+
+    def accepted(self, published_at: datetime | None) -> None:
+        if published_at is None:
+            return
+        if self.oldest_published_at is None or published_at < self.oldest_published_at:
+            self.oldest_published_at = published_at
+        if self.newest_published_at is None or published_at > self.newest_published_at:
+            self.newest_published_at = published_at
+
+    def added(self, listing_id: int, published_at: datetime | None) -> None:
+        self.new += 1
+        self.new_ids.add(listing_id)
+        if published_at is not None and (
+            self.oldest_new_published_at is None or published_at < self.oldest_new_published_at
+        ):
+            self.oldest_new_published_at = published_at
+
+
+# pole wyniku pomijane w `job_run.summary` (nie-JSON) i w logu
+_NO_SUMMARY = {"summary": False}
 
 
 @dataclass
@@ -82,6 +158,21 @@ class ScanResult:
     phones_fetched: int = 0
     merge_candidates: int = 0  # otwarte po skanie
     auto_merged: int = 0  # DATA-12: scalone automatycznie
+    # SCAN-11: statystyka per (profil, portal) i przypisanie ogłoszenia do pary
+    portal_stats: dict[tuple[str, str], PortalStat] = field(
+        default_factory=dict, repr=False, metadata=_NO_SUMMARY
+    )
+    stat_of: dict[int, tuple[str, str]] = field(
+        default_factory=dict, repr=False, metadata=_NO_SUMMARY
+    )
+
+    def first_stat(self, portal: str, transaction: str) -> PortalStat | None:
+        """Wiersz, do którego trafiają szczegóły/telefony/mapy portalu (pierwszy profil)."""
+        return next(
+            (s for s in self.portal_stats.values()
+             if s.portal == portal and s.transaction == transaction),
+            None,
+        )  # fmt: skip
 
     @property
     def ok(self) -> bool:
@@ -337,9 +428,40 @@ def scan(
     profile: str | None = None,
     now: datetime | None = None,
     geocoder: Geocoder | None = None,
+    run_id: int | None = None,
 ) -> ScanResult:
+    """Skan wg profili. `run_id` — przebieg `job_run`, do którego należą wiersze `scan_stat`.
+
+    Przerwanie (JOB-03, wyjątek) zapisuje statystykę do ostatniego punktu kontrolnego."""
     now = now or utcnow()
     res = ScanResult()
+    try:
+        _scan(session, cfg, fetcher, profile, now, geocoder, res)
+    except BaseException:
+        with suppress(Exception):
+            session.rollback()
+            save_stats(session, res, run_id, now)
+        raise
+    save_stats(session, res, run_id, now)
+    log.info("skan zakończony: %s", res)
+    return res
+
+
+def _portal_window(portal: Portal, prof: SearchProfile) -> int | None:
+    """Okno wieku wysłane do portalu (Otodom zaokrągla w górę); None — portal go nie dostaje."""
+    fn = getattr(portal, "sent_max_age_days", None)
+    return fn(prof) if fn is not None else None
+
+
+def _scan(
+    session: Session,
+    cfg: AppConfig,
+    fetcher: PageFetcher,
+    profile: str | None,
+    now: datetime,
+    geocoder: Geocoder | None,
+    res: ScanResult,
+) -> None:
     seen: set[int] = set()
     seen_rentals: set[int] = set()
     scanned: dict[str, set[str]] = {"sale": set(), "rent": set()}
@@ -352,26 +474,49 @@ def scan(
             if portal is None:
                 res.skipped_profiles.append(f"{prof.name}: portal {pname} — jeszcze nieobsługiwany")
                 continue
+            key = (prof.name, pname)
+            st = res.portal_stats.setdefault(
+                key,
+                PortalStat(
+                    profile=prof.name, portal=pname, transaction=prof.transaction,
+                    max_age_days=prof.max_age_days,
+                    portal_max_age_days=_portal_window(portal, prof), max_pages=prof.max_pages,
+                ),
+            )  # fmt: skip
             if prof.transaction == "sale":
                 sale_portals[pname] = portal
 
-                def store(items, prof=prof, pname=pname):
-                    _store_page(session, cfg, prof, pname, items, now, res, seen)
+                def store(items, prof=prof, pname=pname, st=st):
+                    _store_page(session, cfg, prof, pname, items, now, res, seen, st)
             else:
                 rent_portals[pname] = portal
 
-                def store(items, prof=prof, pname=pname):
-                    _store_rentals(session, prof, pname, items, now, res, seen_rentals)
+                def store(items, prof=prof, pname=pname, st=st):
+                    _store_rentals(session, prof, pname, items, now, res, seen_rentals, st)
 
             if pname in res.blocked_portals:
+                st.blocked = True
                 continue
-            if _scan_profile(session, prof, portal, fetcher, res, store):
+            st.started_at = utcnow()
+            t0, n_err = time.monotonic(), len(res.errors)
+            ok = _scan_profile(session, prof, portal, fetcher, res, store, st)
+            st.search_s += time.monotonic() - t0
+            st.errors += res.errors[n_err:]
+            st.finished_at = utcnow()
+            if ok:
                 scanned[prof.transaction].add(pname)
 
     for pname, portal in sale_portals.items():
         if pname not in res.blocked_portals:
+            st = res.first_stat(pname, "sale")
+            t0, n_err, n_det = time.monotonic(), len(res.errors), res.details_fetched
             _fetch_details(session, cfg, portal, fetcher, now, res)
             _fetch_phones(session, cfg, portal, fetcher, seen, now, res)
+            if st is not None:
+                st.details_s += time.monotonic() - t0
+                st.details_fetched += res.details_fetched - n_det
+                st.errors += res.errors[n_err:]
+                st.finished_at = utcnow()
         res.details_pending += _pending(session, pname)
 
     if rent_portals:
@@ -394,8 +539,79 @@ def scan(
         res.errors += [f"scalanie automatyczne {e}" for e in am.errors]
         if am.merged:
             res.merge_candidates = find_candidates(session, cfg, now).open
-    log.info("skan zakończony: %s", res)
-    return res
+        classify_new(session, res)
+    for st in res.portal_stats.values():
+        st.blocked = st.blocked or st.portal in res.blocked_portals
+
+
+# --- statystyka skanu (SCAN-11) ---------------------------------------------------
+
+
+def classify_new(session: Session, res: ScanResult) -> None:
+    """Po scaleniu automatycznym: nowe ogłoszenie przeniesione do starszej nieruchomości
+    → D2 (jest tam ogłoszenie tego samego portalu) albo S2 (tylko innych portali); nowe
+    z otwartym kandydatem do scalenia z ogłoszeniem innego portalu → S? (zostaje w W)."""
+    for st in res.portal_stats.values():
+        if st.transaction != "sale" or not st.new_ids:
+            continue
+        for lid in sorted(st.new_ids):
+            lst = session.get(Listing, lid)
+            if lst is None:
+                continue
+            moved = lst.origin_property_id is not None and lst.origin_property_id != lst.property_id
+            if moved:
+                others = [x for x in lst.property.listings if x.id != lid]
+                if any(x.portal == lst.portal for x in others):
+                    st.reposted += 1
+                elif others:
+                    st.cross_merged += 1
+                else:
+                    continue
+                st.new -= 1
+                st.new_ids.discard(lid)
+            elif _possible_cross(session, lst):
+                st.cross_possible += 1
+
+
+def _possible_cross(session: Session, lst: Listing) -> bool:
+    pid = lst.property_id
+    q = select(MergeCandidate).where(
+        MergeCandidate.state == MergeState.OPEN,
+        or_(MergeCandidate.property_a_id == pid, MergeCandidate.property_b_id == pid),
+    )
+    for c in session.scalars(q):
+        other_id = c.property_b_id if c.property_a_id == pid else c.property_a_id
+        other = session.get(Property, other_id)
+        if other is not None and any(x.portal != lst.portal for x in other.listings):
+            return True
+    return False
+
+
+def save_stats(session: Session, res: ScanResult, run_id: int | None, now: datetime) -> None:
+    """Zapisz wiersze `scan_stat` (SCAN-11)."""
+    for st in res.portal_stats.values():
+        if not st.balanced:
+            log.warning("statystyka skanu %s/%s: bilans N się nie zgadza", st.profile, st.portal)
+        session.add(
+            ScanStat(
+                job_run_id=run_id, scan_at=now, profile=st.profile, portal=st.portal,
+                transaction=st.transaction, started_at=st.started_at,
+                finished_at=st.finished_at, search_s=round(st.search_s, 3),
+                details_s=round(st.details_s, 3), pages=st.pages,
+                pages_reported=st.pages_reported if st.pages else None,
+                page_limit_hit=st.page_limit_hit, fetched=st.fetched, filtered=st.filtered,
+                known=st.known, reposted=st.reposted, cross_linked=st.cross_linked,
+                cross_merged=st.cross_merged, cross_possible=st.cross_possible,
+                copies_skipped=st.copies_skipped, new=st.new, price_changes=st.price_changes,
+                details_fetched=st.details_fetched, errors=list(st.errors), blocked=st.blocked,
+                max_age_days=st.max_age_days, portal_max_age_days=st.portal_max_age_days,
+                max_pages=st.max_pages, oldest_published_at=st.oldest_published_at,
+                newest_published_at=st.newest_published_at,
+                oldest_new_published_at=st.oldest_new_published_at,
+            )
+        )  # fmt: skip
+    if res.portal_stats:
+        session.commit()
 
 
 def _scan_profile(
@@ -405,8 +621,10 @@ def _scan_profile(
     fetcher: PageFetcher,
     res: ScanResult,
     store: Callable[[list[ListingSummary]], None],
+    st: PortalStat | None = None,
 ) -> bool:
     """Strony wyników profilu. True — co najmniej jedna strona pobrana poprawnie."""
+    st = st or PortalStat(prof.name, portal.name, prof.transaction)
     any_ok = False
     try:
         urls = portal.search_urls(prof)
@@ -414,6 +632,7 @@ def _scan_profile(
         res.errors.append(f"{prof.name}: {e}")
         return False
     for base in urls:
+        reported: int | None = None
         for page in range(1, prof.max_pages + 1):
             url = portal.page_url(base, page)
             try:
@@ -430,11 +649,17 @@ def _scan_profile(
                 break
             any_ok = True
             res.pages += 1
+            st.pages += 1
+            if reported is None:
+                reported = sp.total_pages
+                st.pages_reported += reported
             store(sp.items)
             session.commit()  # przerwanie skanu nie traci zapisanych stron
             checkpoint()  # JOB-03
             if not sp.items or sp.current_page >= sp.total_pages:
                 break
+        else:
+            st.page_limit_hit = True  # `max_pages` stron, a portal ma kolejne
     return any_ok
 
 
@@ -447,20 +672,33 @@ def _store_page(
     now: datetime,
     res: ScanResult,
     seen: set[int],
+    st: PortalStat | None = None,
 ) -> None:
+    st = st or PortalStat(prof.name, portal, prof.transaction)
     for s in items:
+        st.fetched += 1
         if not matches(prof, s, now):
             res.filtered_out += 1
+            st.filtered += 1
             continue
+        st.accepted(s.published_at)
         attach_to = None
         if s.external_url:
             original = find_original(session, s.external_url)
             if original is None:
                 res.copies_skipped += 1  # złapie je skan portalu oryginału
+                st.copies_skipped += 1
                 continue
             attach_to = original.property
         lst, is_new, price_changed = upsert_summary(session, portal, s, now, attach_to)
         session.flush()
+        if is_new and attach_to is not None:
+            st.cross_linked += 1  # S1
+        elif is_new:
+            st.added(lst.id, s.published_at)  # W (D2/S2 — po scaleniu)
+        else:
+            st.known += 1  # D1 (także drugi raz w tym skanie)
+        res.stat_of.setdefault(lst.id, (st.profile, st.portal))
         if lst.id in seen:
             continue
         seen.add(lst.id)
@@ -479,6 +717,7 @@ def _store_page(
         res.price_changes += price_changed
         if price_changed:
             res.changed_property_ids.add(lst.property_id)
+            st.price_ids.add(lst.id)
 
 
 def find_original(session: Session, url: str) -> Listing | None:
@@ -543,6 +782,10 @@ def _fetch_details(
         if apply_detail(lst, detail, now, cfg.snapshot_dir):
             res.price_changes += 1
             res.changed_property_ids.add(lst.property_id)
+            key = res.stat_of.get(lst.id)
+            st = res.portal_stats.get(key) if key else res.first_stat(portal.name, "sale")
+            if st is not None:
+                st.price_ids.add(lst.id)
         if cfg.scan.phones_from_description and set_phone_from_description(lst):
             res.phones_from_description += 1
         res.details_fetched += 1
@@ -686,16 +929,26 @@ def _store_rentals(
     now: datetime,
     res: ScanResult,
     seen: set[int],
+    st: PortalStat | None = None,
 ) -> None:
+    st = st or PortalStat(prof.name, portal, prof.transaction)
     for s in items:
+        st.fetched += 1
         if not matches(prof, s, now):
             res.filtered_out += 1
+            st.filtered += 1
             continue
+        st.accepted(s.published_at)
         if s.external_url:
             res.rentals_copies_skipped += 1  # kopia oferty z innego portalu (SCAN-10)
+            st.cross_linked += 1  # S: oferta jest w portalu oryginału
             continue
         r, is_new, changed = upsert_rental(session, portal, s, now)
         session.flush()
+        if is_new:
+            st.added(r.id, s.published_at)
+        else:
+            st.known += 1
         if r.id in seen:
             continue
         seen.add(r.id)
@@ -704,6 +957,8 @@ def _store_rentals(
         else:
             res.rentals_updated += 1
         res.rentals_price_changes += changed
+        if changed:
+            st.price_ids.add(r.id)
 
 
 def rentals_for_average(cfg: AppConfig, now: datetime) -> ColumnElement[bool]:
@@ -824,45 +1079,71 @@ def locate_rentals(
     for pname, portal in portals.items():
         if pname in res.blocked_portals:
             continue
-        for r in session.scalars(
-            _map_queue(pname).order_by(Rental.first_seen_at.desc(), Rental.id)
-        ).all():
-            if res.rentals_map_fetched >= budget:
-                break
-            try:
-                html = fetcher.get(r.url, portal=pname, expect=portal.page_marker)
-                d = portal.parse_detail(html)
-            except NotFound:
-                r.active = False
-                r.needs_map = False
-                session.commit()
-                continue
-            except PortalBlocked as e:
-                res.blocked_portals.add(pname)
-                res.errors.append(f"najem — strona oferty: {e}")
-                log.error("portal zablokowany: %s", e)
-                break
-            except (FetchError, ParseError) as e:
-                res.errors.append(f"najem — strona oferty {r.url}: {e}")
-                log.error("strona oferty najmu %s: %s", r.url, e)
-                continue
-            res.rentals_map_fetched += 1
-            radius = d.map_radius_m if d.map_radius_m is not None else r.map_radius_m
-            r.map_radius_m = radius
-            exact = radius is not None and radius <= max_r
-            if d.lat is not None and d.lon is not None and exact:
-                _set_location(r, d.lat, d.lon, GeoPrecision.STREET, now)
-                res.rentals_located += 1
-            elif not nominatim_off:
-                try:
-                    _locate_district(session, geocoder, r, now, res)
-                except (GeocodeBudgetExceeded, GeocodeUnavailable) as e:
-                    log.info("geokodowanie dzielnicy: %s", e)
-                    nominatim_off = True
-            session.commit()
-            checkpoint()
+        st = res.first_stat(pname, "rent")
+        t0, n_err, n_map = time.monotonic(), len(res.errors), res.rentals_map_fetched
+        nominatim_off = _fetch_rental_maps(
+            session, geocoder, fetcher, pname, portal, budget, max_r, now, res, nominatim_off
+        )
+        if st is not None:
+            st.details_s += time.monotonic() - t0
+            st.details_fetched += res.rentals_map_fetched - n_map
+            st.errors += res.errors[n_err:]
+            st.finished_at = utcnow()
 
     res.rentals_locate_pending = _count_locate_pending(session)
+
+
+def _fetch_rental_maps(
+    session: Session,
+    geocoder: Geocoder,
+    fetcher: PageFetcher,
+    pname: str,
+    portal: Portal,
+    budget: int,
+    max_r: float,
+    now: datetime,
+    res: ScanResult,
+    nominatim_off: bool,
+) -> bool:
+    """Pinezki z mapy na stronach ofert najmu jednego portalu. Zwraca `nominatim_off`."""
+    for r in session.scalars(
+        _map_queue(pname).order_by(Rental.first_seen_at.desc(), Rental.id)
+    ).all():
+        if res.rentals_map_fetched >= budget:
+            break
+        try:
+            html = fetcher.get(r.url, portal=pname, expect=portal.page_marker)
+            d = portal.parse_detail(html)
+        except NotFound:
+            r.active = False
+            r.needs_map = False
+            session.commit()
+            continue
+        except PortalBlocked as e:
+            res.blocked_portals.add(pname)
+            res.errors.append(f"najem — strona oferty: {e}")
+            log.error("portal zablokowany: %s", e)
+            break
+        except (FetchError, ParseError) as e:
+            res.errors.append(f"najem — strona oferty {r.url}: {e}")
+            log.error("strona oferty najmu %s: %s", r.url, e)
+            continue
+        res.rentals_map_fetched += 1
+        radius = d.map_radius_m if d.map_radius_m is not None else r.map_radius_m
+        r.map_radius_m = radius
+        exact = radius is not None and radius <= max_r
+        if d.lat is not None and d.lon is not None and exact:
+            _set_location(r, d.lat, d.lon, GeoPrecision.STREET, now)
+            res.rentals_located += 1
+        elif not nominatim_off:
+            try:
+                _locate_district(session, geocoder, r, now, res)
+            except (GeocodeBudgetExceeded, GeocodeUnavailable) as e:
+                log.info("geokodowanie dzielnicy: %s", e)
+                nominatim_off = True
+        session.commit()
+        checkpoint()
+    return nominatim_off
 
 
 def _locate_district(

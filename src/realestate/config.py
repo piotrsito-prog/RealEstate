@@ -192,6 +192,18 @@ class Scan(_Strict):
         return self
 
 
+class ScanStats(_Strict):
+    """Wnioski ze statystyk skanów (SCAN-11, WEB-20) — progi reguł."""
+
+    lookback_runs: PosInt = 5  # ostatnie skany pary (portal, profil) brane do wniosków
+    known_share_high_pct: Pct = 90  # D/(N-F) — okno za długie
+    filtered_share_high_pct: Pct = 90  # F/N — filtr portalu nieskuteczny
+    cross_share_high_pct: Pct = 90  # S/(S+W) — portal powiela inne
+    no_new_runs: PosInt = 5  # skany sprzedaży bez nowych — portal nic nie wnosi
+    no_price_change_runs: PosInt = 10  # skany bez zmian cen — możliwa regresja parsera
+    min_known_for_price_check: PosInt = 100  # D1 łącznie, od którego brak P jest podejrzany
+
+
 class Merge(_Strict):
     """Kandydaci do scalenia (DATA-07)."""
 
@@ -314,6 +326,7 @@ class AppConfig(_Strict):
     opportunity: Opportunity = Field(default_factory=Opportunity)
     rcn: Rcn = Field(default_factory=Rcn)
     scan: Scan = Field(default_factory=Scan)
+    scan_stats: ScanStats = Field(default_factory=ScanStats)
     merge: Merge = Field(default_factory=Merge)
     llm: Llm = Field(default_factory=Llm)
     split: Split = Field(default_factory=Split)
