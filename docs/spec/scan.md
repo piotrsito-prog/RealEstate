@@ -7,7 +7,7 @@ updated: 2026-12-17
 
 # Skanowanie portali
 
-Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wtyczki po refaktoryzacji pod łatwe dodawanie portali (E3.2): Oferty.net (E3.3), Nieruchomosci-online.pl (E3.4), Adresowo.pl (E3.5), Morizon (E3.6), Gratka.pl (E3.7), Domiporta.pl (E3.8), RynekPierwotny.pl (E3.9). Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md).
+Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wtyczki wg [planu E3](../plans/E3.md): Adresowo.pl (E3.2), Oferty.net (E3.3), refaktoryzacja wtyczek (E3.4), Gratka.pl (E3.5), Morizon (E3.6), Nieruchomosci-online.pl (E3.7), Domiporta.pl (E3.8), RynekPierwotny.pl (E3.9). Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md).
 
 ### SCAN-01 — Interfejs wtyczki portalu
 Każdy portal to wtyczka o wspólnym interfejsie (`realestate.portals.base.Portal`): `search_urls(profile) -> list[str]`, `page_url(url, page)`, `parse_search(html) -> SearchPage[ListingSummary]`, `parse_detail(html) -> ListingDetail` oraz `page_marker` (znacznik strony z danymi). Wtyczka nie pobiera stron sama — robi to wspólny `Fetcher` (opóźnienia, ponowienia, blokady, Playwright), więc parsowanie testujemy na zapisanych stronach. Opcjonalnie `fetch_phone(listing, fetcher) -> str | None` — telefon z portalu (SCAN-06). Dodanie portalu nie wymaga zmian poza wtyczką i rejestracją (`register()`).
@@ -73,3 +73,13 @@ Każdy skan zapisuje wiersz `scan_stat` na każdą parę (profil, portal): czasy
 - Przerwanie przebiegu (JOB-03) zapisuje wiersze do ostatniego punktu kontrolnego. Wycofanie przebiegu nie usuwa wierszy (ekran: „wycofany”, poza wnioskami). Wiersze są migawką z chwili skanu — późniejsze ręczne scal/rozdziel ich nie zmienia. `job_run.summary["scan"]` zostaje zbiorczy.
 - Akceptacja: testy serwisu skanu na fixtures (dwa portale z kopią OLX, ponowny skan ze zmianą ceny, D2, S2, S?, limit stron, przerwanie, bilans).
 - Etap: E1.16 · Status: done (2026-12-17)
+
+### SCAN-12 — Adresowo.pl
+Wtyczka Adresowo (sprzedaż i najem) wg SCAN-01..09. HTML renderowany na serwerze; w adresie tylko dzielnica, pokoje i rynek pierwotny (filtry ceny i metrażu są wyłącznie w ścieżce `/offer-list/ajax/` zabronionej w `robots.txt` — filtr lokalny). Limit 21 stron listy; koniec poznawany po braku następnej strony lub powtórzeniu ID. Szczegóły z JSON-LD strony ogłoszenia (piętro, ulica, współrzędne przybliżone, opis, biuro); data publikacji względna, dla ofert starszych niż tydzień szacowana z ID. Metraż w wynikach zaokrąglony do pełnych m² (scalanie: DATA-12, decyzja 0013). Telefon nie jest pobierany (decyzja 0010).
+- Akceptacja: testy na zapisanych stronach Adresowo (wyniki sprzedaży i najmu, ogłoszenia, powtórzona strona 1, ukryta reCAPTCHA).
+- Etap: E3.2 · Status: planned ([plan](../plans/E3.2.md))
+
+### SCAN-13 — Oferty.net
+Wtyczka Oferty.net (sprzedaż i najem) wg SCAN-01..09. Filtry ceny, metrażu i wieku w adresie, sortowanie wg daty dodania; pozycje wyróżnione nie wpływają na koniec stronicowania; pokoje i cena/m² filtrowane lokalnie. Szczegóły ze strony ogłoszenia (pola strukturalne, opis, współrzędne z dokładnością — zapisywane od dokładności „ulica”). Kod źródła oferty (`NET-gratka-…`) zapisywany jako `listing.source_ref` (DATA-14).
+- Akceptacja: testy na zapisanych stronach Oferty.net (wyniki z wyróżnionymi, krawędź okna, najem, ogłoszenia z różną dokładnością współrzędnych).
+- Etap: E3.3 · Status: planned ([plan](../plans/E3.3.md))

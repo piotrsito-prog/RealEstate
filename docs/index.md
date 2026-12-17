@@ -61,12 +61,12 @@ Dokumentacja jest w układzie [Open Knowledge Format](https://cloud.google.com/b
 | E1.16 | Statystyki skanów per portal: czas, N/F/D/S/W/P, lista zmian cen, wnioski o oknie i sensie skanowania portalu (SCAN-11, WEB-20, WEB-21) | **done** — [plan](plans/E1.16.md) |
 | E2 | Rejestr Cen Nieruchomości: synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa wskaźniki okazji, sekcja i mapa próby (RCN-01…05, CALC-07) | **done** — [plan](plans/E2.md) |
 | E3.1 | OLX (sprzedaż i najem), telefony, kandydaci do scalenia (SCAN-06, SCAN-10, DATA-07, WEB-06) | **done** — [plan](plans/E3.1.md) |
-| E3.2 | Refaktoryzacja pod łatwe dodawanie kolejnych portali | planned |
-| E3.3 | Portal Oferty.net | planned |
-| E3.4 | Portal Nieruchomosci-online.pl | planned |
-| E3.5 | Portal Adresowo.pl | planned |
+| E3.2 | Portal Adresowo.pl — sprzedaż i najem, filtr lokalny, data z ID, scalanie przy metrażu zaokrąglonym (SCAN-12) | planned — [plan](plans/E3.2.md), [zasady E3](plans/E3.md) |
+| E3.3 | Portal Oferty.net — filtry w adresie, wczesny koniec stron, klucz źródła `NET-…` (SCAN-13, DATA-14) | planned — [plan](plans/E3.3.md) |
+| E3.4 | Refaktoryzacja wtyczek po dwóch portalach HTML (wspólne parsowanie, mapa osiedli, kontrakt testów) | planned |
+| E3.5 | Portal Gratka.pl (źródło części Oferty.net) | planned |
 | E3.6 | Portal Morizon | planned |
-| E3.7 | Portal Gratka.pl | planned |
+| E3.7 | Portal Nieruchomosci-online.pl | planned |
 | E3.8 | Portal Domiporta.pl | planned |
 | E3.9 | Portal RynekPierwotny.pl | planned |
 | E4 | Raport e-mail, prywatność danych (REP-01…03, GEN-03) | planned |

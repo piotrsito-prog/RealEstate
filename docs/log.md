@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — plan kolejnych portali (E3)
+- Decyzja użytkownika: kolejne portale zaczynając od Adresowo, potem Oferty.net i pozostałe. Scalona gałąź `portal-coverage-analysis` (rozpoznanie Adresowo/Oferty.net, `scripts/portal_coverage.py`); decyzja [0011](decisions/0011-wybor-portali.md) przyjęta z uzupełnieniem (zamiast wtyczki zwiadowczej — ocena ze statystyk skanów E1.16).
+- Plany: [E3](plans/E3.md) (kolejność, wspólne zasady, ocena po 2 tygodniach), [E3.2 Adresowo](plans/E3.2.md), [E3.3 Oferty.net](plans/E3.3.md). Przenumerowanie: E3.2 Adresowo, E3.3 Oferty.net, E3.4 refaktoryzacja, E3.5 Gratka, E3.6 Morizon, E3.7–E3.9 pozostałe.
+- Spec: SCAN-12, SCAN-13, DATA-14 (planned).
+
 ## 2026-12-17 — E1.16 statystyki skanów (done)
 - SCAN-11: tabela `scan_stat` (migracja 0016) — wiersz na parę (profil, portal) w każdym skanie: czasy, strony (pobrane / zgłoszone / limit), liczniki N F D1 D2 S1 S2 S? K W P, okno profilu i wysłane do portalu, `published_at`, błędy, blokada, `job_run_id`. Pytania otwarte rozstrzygnięte wg planu: nowe = **W**; D = D1 + D2; N liczy wszystkie pozycje, F osobno; bilans N = F + D + S + K + W.
 - WEB-20: `/stats/scans` (link ze „Statystyk”) — przebiegi z wierszami per portal, filtry, legenda, 9 reguł wniosków (progi `scan_stats:`); przebiegi sprzed E1.16 jako jeden wiersz zbiorczy. WEB-21: lista zmian cen ze skanu. API `GET /api/v1/stats/scans[/{id}/price-changes]`.
@@ -58,6 +63,12 @@ Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmia
 ## 2026-12-16 — RENT-03: stopniowany promień dopasowania najmu
 - Zgłoszenie: dla otodom 68740809 do mediany najmu wchodziło 114 ofert z 1000 m, choć 47 było w 500 m.
 - `rental_match.radius_steps_m` (500) + `step_min_samples` (10): najmniejszy krok z wystarczającą próbą; użyty promień w `analysis.inputs.rent_radius_m`, przy medianie najmu i na mapie najmu.
+
+## 2026-12-16 — analiza pokrycia: Adresowo.pl i Oferty.net (gałąź `portal-coverage-analysis`)
+- Jednorazowa próbka (wariant A, bez zmian w `src/`): `scripts/portal_coverage.py` (fetch/parse/verify/measure), wyniki w [sources/portal-coverage-2026-12/](sources/portal-coverage-2026-12/README.md) z [kontrolą wyrywkową](sources/portal-coverage-2026-12/kontrola.md) do oceny przez użytkownika.
+- Ustalenie: baza to okno ~2 tygodni — bez korekty odsetek „nowych” ofert zawyżony kilkukrotnie; 65 % „unikalnych” z Adresowo jest na Otodom (starsze). Po korekcie: Adresowo ≈ 9 %, Oferty.net ≈ 8 % (zastępczo) nowych ofert w oknie; OLX 1,5 %.
+- Nowe strony wiedzy: [portal-coverage.md](knowledge/portal-coverage.md), [adresowo.md](knowledge/adresowo.md), [oferty-net.md](knowledge/oferty-net.md); [otodom.md](knowledge/otodom.md) — blokada AWS WAF („Human Verification”, HTTP 405) po 21 wąskich wyszukiwaniach.
+- Projekt decyzji [0011](decisions/0011-wybor-portali.md) (`proposed`): progi 10 % / 5 %, Adresowo — wtyczka zwiadowcza, Oferty.net — odłożyć do ponownej weryfikacji, E3.2 odłożyć. Bez zmian w `index.md` i `spec/` do decyzji użytkownika.
 
 ## 2026-12-16 — scalenie E2 i E3.1 do main
 - E2 scalone pierwsze; E3.1 drugie — migracja `0011_merge_phones` przenumerowana na `0012_merge_phones` (`down_revision = 0011`), obie sprawdzone na kopii prawdziwej bazy (klucze obce i integralność OK).
