@@ -57,3 +57,5 @@ weryfikacja rozłożona na dni.
 - Pkt 5 bez zmian co do istoty: refaktoryzacja po dwóch nowych portalach (E3.4).
 
 **Uzupełnienie 2026-12-17 (E3.2).** Adresowo zintegrowane jako wtyczka (SCAN-12). Ocena wkładu po 2 tygodniach wg [E3](../plans/E3.md) pkt 4 na statystykach skanów (E1.16). Scalanie z metrażem zaokrąglonym: [0013](0013-scalanie-przy-metrazu-zaokraglonym.md).
+
+**Uzupełnienie 2026-12-17 (E3.3).** Oferty.net zintegrowane jako wtyczka (SCAN-13). Rozpoznanie: wyróżnione tylko na stronie 1, filtr dzielnic działa, deweloperzy to 38 % ofert w 7 dniach (jedna inwestycja dodała 30+ lokali jednego dnia). Decyzja użytkownika: profil może wykluczyć typ ogłoszeniodawcy (`exclude_owner`, domyślnie nic). Klucz łączenia kopii z Gratka/Morizon: [0014](0014-klucz-zrodla-oferty.md). Ocena wkładu — po 2 tygodniach na statystykach E1.16.
