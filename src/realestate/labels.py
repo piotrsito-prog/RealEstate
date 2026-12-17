@@ -18,3 +18,4 @@ HEATING_LABELS = {
     "heat_pump": "pompa ciepła",
     "other": "inne",
 }
+SPLIT_LABELS = {"yes": "tak", "no": "nie", "uncertain": "niepewne"}  # CALC-11

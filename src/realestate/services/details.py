@@ -30,6 +30,7 @@ FIELD_LABELS = {
     "broker_fee_pct": "Prowizja [%]", "monthly_admin_fee": "Czynsz admin. [zł/mies.]",
     "key_money": "Odstępne [zł]", "utilities_desc": "Media (opis)", "price": "Cena [zł]",
     "monthly_rent_estimate": "Szacowany najem [zł/mies.]",
+    "split_potential": "Potencjał podziału (rzut)",
 }  # fmt: skip
 FIELD_ORDER = list(FIELD_LABELS)  # tabela „Dane (edycja)”
 COST_LABELS = {"renovation_cost": "Remont [zł]", "furnishing_cost": "Umeblowanie [zł]"}
@@ -63,6 +64,11 @@ class PropertyDetail:
     comparables: list[ComparableRow] = field(default_factory=list)
     formulas: dict[str, str] = field(default_factory=dict)  # WEB-13
     costs: dict[str, FieldView] = field(default_factory=dict)  # CALC-10, WEB-18
+
+    @property
+    def split_overridden(self) -> bool:  # CALC-11: korekta ręczna oceny rzutu
+        return has_override(self.prop, "split_potential")
+
     rcn: dict[str, Any] = field(default_factory=dict)  # RCN-04: sekcja transakcji RCN
 
     def as_dict(self) -> dict[str, Any]:
@@ -90,6 +96,17 @@ class PropertyDetail:
             "rentals": self.rentals,
             "comparables": [c.as_dict() for c in self.comparables],
             "rcn": self.rcn,
+            "split": {  # LLM-08, CALC-11
+                "potential": _plain(effective_value(self.prop, "split_potential")),
+                "model_potential": self.prop.split_potential,
+                "overridden": self.split_overridden,
+                "reason": self.prop.split_reason,
+                "checked_at": self.prop.split_checked_at.isoformat()
+                if self.prop.split_checked_at
+                else None,
+                "floorplan_url": self.prop.split_floorplan_url,
+                "raw": self.prop.split_raw,
+            },
             "llm": None
             if self.llm is None
             else {

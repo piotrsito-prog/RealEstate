@@ -73,6 +73,9 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `merge.area_tolerance_m2` | 0.5 | różnica metrażu |
 | `merge.price_tolerance_pct` | 3 | różnica ceny (% większej) |
 | `merge.max_distance_m` | 150 | odległość, gdy obie mają współrzędne (inaczej ta sama dzielnica) |
+| `split.area_min_m2` / `split.area_max_m2` | 45 / 80 | metraż mieszkań, dla których oceniany jest rzut (LLM-08) |
+| `split.floorplan_in_analyze` | true | `analyze` (CLI, `run`) ocenia też rzuty przeanalizowanych; strona zadań — checkbox |
+| `llm.floorplan_model` | `sonnet` | model oceny rzutu (z widzeniem) |
 | `merge.auto` | true | scalanie automatyczne pewnych duplikatów (DATA-12) |
 | `merge.auto_area_tolerance_m2` | 0.01 | różnica metrażu przy scalaniu automatycznym |
 | `scan.max_details_per_run` | 150 | limit stron ogłoszeń otwieranych w przebiegu (SCAN-05); do 2026-12-14 tymczasowo 10 |

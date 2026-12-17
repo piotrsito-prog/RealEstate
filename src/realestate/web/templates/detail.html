@@ -16,7 +16,8 @@
     <input name="notes" value="{{ r.notes or '' }}" placeholder="notatki" aria-label="Notatki">
     <button>Zapisz notatkę</button></form>
   <form method="post" action="/properties/{{ r.id }}/recalc" class="inline"><button>Przelicz</button></form>
-  <form method="post" action="/properties/{{ r.id }}/analyze" class="inline"><button>Wymuś analizę LLM</button></form>
+  <form method="post" action="/properties/{{ r.id }}/analyze" class="inline"><button>Wymuś analizę LLM</button>
+    <label class="inline-check" title="Ocena rzutu mieszkania modelem z widzeniem (LLM-08)"><input type="checkbox" name="floorplan" value="true"> także rzut</label></form>
   {{ map_button("/properties/" ~ r.id ~ "/map", "Pokaż lokalizację lub zmień na mapie") }}
   {% if loc %}<a class="small-link" href="https://www.openstreetmap.org/?mlat={{ loc.lat }}&amp;mlon={{ loc.lon }}#map=17/{{ loc.lat }}/{{ loc.lon }}" target="_blank" rel="noopener noreferrer">otwórz w OSM ↗</a>{% endif %}
 </div>
@@ -190,6 +191,8 @@
   {% endfor %}
   </tbody>
 </table>
+
+{% include "_split.html" %}
 
 <h2>Wynik analizy LLM</h2>
 {% if d.llm %}

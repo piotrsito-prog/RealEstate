@@ -281,7 +281,7 @@ def command_args(
 ) -> list[str]:
     """Argumenty CLI dla rodzaju zadania (bez opcji globalnych); `extra` — np. opcje analizy."""
     if kind is JobKind.ANALYZE and property_id is not None:
-        return ["analyze", "--property", str(property_id), "--force"]
+        return ["analyze", "--property", str(property_id), "--force", *extra]
     if kind is JobKind.RECALC:
         return ["recalc", "--all"]
     return [kind.value, *extra]

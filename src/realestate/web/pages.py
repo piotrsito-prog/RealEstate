@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.models import JobRun, JobState, Property, PropertyStatus
-from realestate.labels import HEATING_LABELS, MARKET_LABELS, RENOVATION_LABELS
+from realestate.labels import HEATING_LABELS, MARKET_LABELS, RENOVATION_LABELS, SPLIT_LABELS
 from realestate.services import criteria as crit
 from realestate.services import details, llm_queue
 from realestate.services import listing_query as lq
@@ -183,6 +183,7 @@ ENUM_OPTIONS = {
     "renovation": list(RENOVATION_LABELS.items()),
     "market": list(MARKET_LABELS.items()),
     "heating": list(HEATING_LABELS.items()),
+    "split_potential": list(SPLIT_LABELS.items()),
     "bool": [("true", "tak"), ("false", "nie")],
 }  # fmt: skip
 JOB_BUTTONS = [
@@ -201,6 +202,8 @@ def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> 
     return {"d": d, "a": a, "own_funds": own, "enum_options": ENUM_OPTIONS,
             "assumption_labels": ASSUMPTION_LABELS, "market_labels": MARKET_LABELS,
             "min_offer_samples": cfg.opportunity.min_offer_samples,
+            "split_labels": SPLIT_LABELS,
+            "split_range": f"{cfg.split.area_min_m2:g}–{cfg.split.area_max_m2:g}",
             "loc": _location(d.prop), **extra}  # fmt: skip
 
 
@@ -253,10 +256,12 @@ def recalc_page(property_id: int, session: SessionDep, cfg: CfgDep) -> Response:
 def analyze_page(
     request: Request, property_id: int, session: SessionDep, cfg: CfgDep,
     launch_fn: Annotated[object, Depends(launcher)],
+    floorplan: Annotated[bool, Form()] = False,
 ) -> Response:  # fmt: skip
     actions.get_property(session, property_id)
-    try:
-        run = actions.launch(launch_fn, session, cfg, "analyze", property_id)
+    try:  # „także rzut” — domyślnie niezaznaczony (LLM-08)
+        extra = ["--floorplan"] if floorplan else None
+        run = actions.launch(launch_fn, session, cfg, "analyze", property_id, extra)
     except HTTPException as e:
         return _to_detail(property_id, str(e.detail))
     return RedirectResponse(f"/jobs/{run.id}", status_code=303)
@@ -420,7 +425,7 @@ def remove_comparable_page(
 
 
 @router.get("/jobs", response_class=HTMLResponse)
-def jobs_page(request: Request, session: SessionDep, error: str = "") -> Response:
+def jobs_page(request: Request, session: SessionDep, cfg: CfgDep, error: str = "") -> Response:
     from datetime import datetime, timedelta
 
     runs = list(session.scalars(select(JobRun).order_by(JobRun.id.desc()).limit(50)))
@@ -430,6 +435,7 @@ def jobs_page(request: Request, session: SessionDep, error: str = "") -> Respons
         "runs": runs, "current": current, "buttons": JOB_BUTTONS, "error": error,
         "since_default": since.strftime("%Y-%m-%dT%H:%M"),
         "queued": llm_queue.queued_count(session),
+        "split_range": f"{cfg.split.area_min_m2:g}–{cfg.split.area_max_m2:g}",
     })  # fmt: skip
 
 
@@ -439,11 +445,12 @@ def start_job_page(
     launch_fn: Annotated[object, Depends(launcher)],
     since: Annotated[str, Form()] = "", queue_only: Annotated[bool, Form()] = False,
     include_analyzed: Annotated[bool, Form()] = False,
+    floorplan: Annotated[bool, Form()] = False,
 ) -> Response:  # fmt: skip
     try:
         extra = None
-        if kind == "analyze":
-            extra = actions.analyze_args(since or None, include_analyzed, queue_only)
+        if kind == "analyze":  # checkbox „analizuj rzut” (domyślnie zaznaczony) — LLM-08
+            extra = actions.analyze_args(since or None, include_analyzed, queue_only, floorplan)
         run = actions.launch(launch_fn, session, cfg, kind, None, extra)
     except HTTPException as e:
         return RedirectResponse(f"/jobs?{urlencode({'error': e.detail})}", status_code=303)

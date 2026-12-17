@@ -71,3 +71,6 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 - Wygląd strony wyzwania/CAPTCHA Otodom (jeszcze nie wystąpiła).
 - Ogłoszenie prywatne (pola `owner`/`contactDetails` przy `advertiserType: private`).
 - Czy pozycje z ID `9000…` w wynikach najmu to zawsze kopie (deduplikacja ofert najmu).
+
+## Rzuty mieszkań (2026-12-16, E1.12)
+- Migawka ogłoszenia: `floorPlans` — lista URL obrazków rzutu (CDN `ireland.apollo.olxcdn.com/v1/files/…/image`); `images[]` ma pole `isFloorPlan`. Rzut ma ok. 47 % aktywnych ofert 45–80 m² (136 z 289). Obrazki pobierają się zwykłym GET (`image/jpeg`). Część „rzutów” to wizualizacje 3D z meblami ([źródło](../sources/floorplan-trial-2026-12-16.md)).

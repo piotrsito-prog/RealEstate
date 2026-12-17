@@ -115,7 +115,8 @@ Koszt remontu i koszt umeblowania można nadpisać kwotą dla nieruchomości (DA
 
 ### CALC-11 — Flaga „potencjał podziału”
 Wynik LLM-08 jako flaga nieruchomości (tak / nie / niepewne / nie sprawdzono) z uzasadnieniem; ręczna korekta (nadpisanie). Flaga i filtr na liście; bez wpływu na flagę „okazja”.
-- Etap: E1.12 · Status: planned
+- Flaga „podział?” na liście przy wyniku „tak” (efektywnym — z korektą ręczną). Filtr „Podział (rzut)”: tak / niepewne / nie / nie sprawdzono (wielokrotny wybór); ocenione bez wyniku (brak rzutu) nie pasują do żadnej wartości. Korekta: nadpisanie `split_potential` w tabeli edycji i w sekcji „Potencjał podziału (rzut)” na szczegółach (miniatura rzutu z linkiem, położenie wejścia/łazienki/WC, pewność).
+- Etap: E1.12 · Status: done (2026-12-16)
 
 ### CALC-12 — Opłacalność wariantu podziału
 Dla mieszkań z RENT-06: przychód = 2 × mediana próby „podział”; koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.

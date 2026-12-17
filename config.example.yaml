@@ -115,6 +115,11 @@ merge:                      # kandydaci do scalenia (DATA-07); pewne duplikaty �
   auto: true                # scal bez potwierdzenia: ta sama cena, dzielnica, metraż, oferent/agent
   auto_area_tolerance_m2: 0.01
 
+split:                      # potencjał podziału z rzutu (LLM-08, CALC-11)
+  area_min_m2: 45
+  area_max_m2: 80
+  floorplan_in_analyze: true  # analyze ocenia też rzuty przeanalizowanych (sonnet z obrazkiem)
+
 llm:
   provider: claude_cli          # claude_cli | anthropic_api | google
   fallback_provider: null       # anthropic_api / google — etap E4

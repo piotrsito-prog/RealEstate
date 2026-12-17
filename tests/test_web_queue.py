@@ -105,13 +105,14 @@ def test_jobs_panel_analyze_form(client, launcher):
     r = client.post("/jobs", data={"kind": "analyze", "since": "2026-12-14T11:00",
                                    "include_analyzed": "true"}, follow_redirects=False)  # fmt: skip
     assert r.status_code == 303
-    assert launcher.calls[-1] == ("analyze", None, ["--since", "2026-12-14T11:00",
-                                                    "--include-analyzed"])  # fmt: skip
+    # checkbox „analizuj rzut” niezaznaczony → --no-floorplan (LLM-08)
+    expected = ["--no-floorplan", "--since", "2026-12-14T11:00", "--include-analyzed"]
+    assert launcher.calls[-1] == ("analyze", None, expected)
 
 
 def test_jobs_queue_only_and_api_validation(client, session, cfg, launcher):
     client.post("/jobs", data={"kind": "analyze", "queue_only": "true"})
-    assert launcher.calls[-1] == ("analyze", None, ["--queue-only"])
+    assert launcher.calls[-1] == ("analyze", None, ["--no-floorplan", "--queue-only"])
     run = session.scalar(jobs.select(jobs.JobRun).order_by(jobs.JobRun.id.desc()))
     jobs.finish(session, run)
     r = client.post("/api/v1/jobs", json={"kind": "analyze", "since": "wczoraj"})

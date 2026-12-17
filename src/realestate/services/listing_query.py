@@ -43,6 +43,7 @@ Flag = Literal[
     "share",
     "auction",
     "merge",  # kandydat do scalenia (DATA-07, E3.1)
+    "split",  # potencjał podziału z rzutu — „tak” (CALC-11)
 ]
 FLAGS: tuple[str, ...] = Flag.__args__  # type: ignore[attr-defined]
 
@@ -58,7 +59,9 @@ DEFAULT_STATUSES = [PropertyStatus.NEW, PropertyStatus.WATCHED, PropertyStatus.C
 
 
 # pola wielokrotnego wyboru
-LIST_FIELDS = ("districts", "markets", "heating", "statuses", "flags", "opportunity_sources")
+LIST_FIELDS = ("districts", "markets", "heating", "statuses", "flags", "opportunity_sources",
+               "split")  # fmt: skip
+SplitFilter = Literal["yes", "no", "uncertain", "unchecked"]
 OpportunitySource = Literal["offers", "rcn"]  # CALC-07: źródło okazji
 
 
@@ -73,6 +76,7 @@ class Criteria(BaseModel):
     heating: list[Heating] = Field(default_factory=list)  # DATA-09
     share: Literal["whole", "partial"] | None = None  # DATA-10: całość / udział
     auction: bool | None = None  # DATA-11: licytacja tak / nie (nieznane = nie)
+    split: list[SplitFilter] = Field(default_factory=list)  # CALC-11: ocena rzutu
     price_min: float | None = None
     price_max: float | None = None
     price_m2_min: float | None = None
@@ -139,6 +143,8 @@ class PropertyRow:
     heating: str | None = None
     share_pct: float | None = None  # None = całość
     auction: bool = False
+    split_potential: str | None = None  # CALC-11: yes/no/uncertain; None — brak oceny
+    split_checked: bool = False
     renovation_cost: float | None = None
     broker_cost: float | None = None
     pcc_cost: float | None = None
@@ -238,6 +244,8 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         heating=_enum_str(_ev(prop, "heating")),
         share_pct=share,
         auction=bool(_ev(prop, "auction")),
+        split_potential=_enum_str(_ev(prop, "split_potential")),
+        split_checked=prop.split_checked_at is not None or _ev(prop, "split_potential") is not None,
         price_m2=(price / (area * frac)) if price and area else None,  # całości (DATA-10)
         status=_enum_str(prop.status) or "new",
         notes=prop.notes,
@@ -288,6 +296,8 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         flags.append("share")  # DATA-10
     if row.auction:
         flags.append("auction")  # DATA-11
+    if row.split_potential == "yes":
+        flags.append("split")  # CALC-11
     row.flags = flags
     return row
 
@@ -370,6 +380,10 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
         return False
     if c.auction is not None and r.auction != c.auction:
         return False
+    if c.split:
+        state = r.split_potential or ("unchecked" if not r.split_checked else None)
+        if state not in c.split:
+            return False  # ocenione bez wyniku (brak rzutu) pasują tylko bez filtra
     if c.heating and r.heating not in {h.value for h in c.heating}:
         return False
     checks = [

@@ -79,6 +79,14 @@ class GeoPrecision(enum.StrEnum):
     DISTRICT = "district"
 
 
+class SplitPotential(enum.StrEnum):
+    """Potencjał podziału z rzutu (CALC-11); kolumna tekstowa bez CHECK."""
+
+    YES = "yes"
+    NO = "no"
+    UNCERTAIN = "uncertain"
+
+
 class MergeState(enum.StrEnum):
     OPEN = "open"
     MERGED = "merged"
@@ -138,6 +146,12 @@ class Property(Base):
     # LLM-07: oferent (biuro/osoba) i agent z treści ogłoszenia — gdy portal ich nie podaje
     advertiser_name: Mapped[str | None] = mapped_column(String(200))
     agent_name: Mapped[str | None] = mapped_column(String(200))
+    # LLM-08, CALC-11: potencjał podziału z rzutu (yes/no/uncertain; NULL = brak oceny)
+    split_potential: Mapped[str | None] = mapped_column(String(20))
+    split_reason: Mapped[str | None] = mapped_column(Text)
+    split_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    split_floorplan_url: Mapped[str | None] = mapped_column(String(1000))
+    split_raw: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     broker: Mapped[bool | None] = mapped_column(Boolean)
     broker_fee_pct: Mapped[float | None] = mapped_column(Float)
     monthly_admin_fee: Mapped[float | None] = mapped_column(Float)

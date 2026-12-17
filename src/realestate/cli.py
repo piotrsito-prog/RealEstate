@@ -127,6 +127,20 @@ def make_llm_providers(cfg: AppConfig) -> list[LlmProvider]:
     return make_providers(cfg, load_secrets(cfg.base_dir / ".env"))
 
 
+def make_floorplan_assessor(cfg: AppConfig):
+    """Ocena rzutów modelem z widzeniem (LLM-08; w testach podmieniana na atrapę)."""
+    from realestate.services.floorplan import make_assessor
+
+    return make_assessor(cfg, load_secrets(cfg.base_dir / ".env"))
+
+
+def make_image_fetcher(cfg: AppConfig):
+    """Pobieranie obrazków rzutów (w testach podmieniane na atrapę)."""
+    from realestate.services.floorplan import ImageFetcher
+
+    return ImageFetcher(cfg)
+
+
 def _close(*objs: object) -> None:
     for o in objs:
         close = getattr(o, "close", None)
@@ -425,8 +439,25 @@ def _describe(sel) -> str:
     return f"kolejka + {what} opublikowane od {local}"
 
 
+def _floorplan_step(session, cfg: AppConfig, ids=None, *, force: bool = False):
+    """LLM-08: ocena rzutów wskazanych nieruchomości (None = wszystkie nieocenione)."""
+    from realestate.services.floorplan import analyze_floorplans
+
+    assessor, fetcher = make_floorplan_assessor(cfg), make_image_fetcher(cfg)
+    try:
+        res = analyze_floorplans(session, cfg, assessor, fetcher, ids, force=force)
+    finally:
+        _close(fetcher)
+    typer.echo(
+        f"Rzuty (potencjał podziału) - ocenione: {res.checked}, bez rzutu: {res.no_plan}, "
+        f"metraż poza zakresem: {res.skipped_area}, błędy: {res.failed}"
+    )
+    _print_errors(res.errors)
+    return res
+
+
 def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force: bool = False,
-                  selection=None):  # fmt: skip
+                  selection=None, floorplan: bool | None = None):  # fmt: skip
     from realestate.llm.claude_cli import token_expiry_warning
     from realestate.services.analyze import analyze as do_analyze
 
@@ -456,6 +487,13 @@ def _analyze_step(session, cfg: AppConfig, property_id: int | None = None, force
     )
     if res.auto_merged:
         typer.echo(f"Scalone automatycznie: {res.auto_merged}")
+    # LLM-08: rzut — domyślnie z konfiguracji; jedna nieruchomość — tylko na żądanie
+    if floorplan is None:
+        floorplan = property_id is None and cfg.split.floorplan_in_analyze
+    if floorplan and res.analyzed_ids:
+        fp = _floorplan_step(session, cfg, sorted(res.analyzed_ids), force=property_id is not None)
+        res.floorplans_checked = fp.checked
+        res.errors += fp.errors
     for sw in res.provider_switches:
         typer.echo(f"Przełączono dostawcę LLM: {sw}")
     _print_errors(res.errors)
@@ -612,6 +650,14 @@ def analyze(
     all_pending: Annotated[
         bool, typer.Option(help="Wszystkie nieprzeanalizowane, bez okna czasowego.")
     ] = False,
+    floorplan: Annotated[
+        bool | None,
+        typer.Option(
+            "--floorplan/--no-floorplan",
+            help="Ocena rzutu przeanalizowanych (LLM-08); domyślnie split.floorplan_in_analyze, "
+            "z --property - nie.",
+        ),
+    ] = None,
 ) -> None:
     """Analiza LLM (kolejka + okno czasowe, od najnowszych), geokodowanie, przeliczenie."""
     cfg = _load()
@@ -643,8 +689,9 @@ def analyze(
         args += ["--since-hours", str(since_hours)] if since_hours is not None else []
         args += [f for f, on in (("--queue-only", queue_only), ("--all-pending", all_pending),
                                  ("--include-analyzed", include_analyzed)) if on]  # fmt: skip
+        args += [] if floorplan is None else ["--floorplan" if floorplan else "--no-floorplan"]
         with _job(cfg, factory, "analyze", args) as t, factory() as session:
-            res = _analyze_step(session, cfg, property, force, selection)
+            res = _analyze_step(session, cfg, property, force, selection, floorplan)
             t.add("analyze", res)
             t.progress(0.9)
             rec = _recalc_step(session, cfg, sorted(res.analyzed_ids))
@@ -660,6 +707,38 @@ def analyze(
         if engine is not None:
             engine.dispose()
     if res.errors or rec.errors:
+        raise typer.Exit(EXIT_ERROR)
+
+
+@app.command("analyze-floorplan")
+def analyze_floorplan(
+    property: Annotated[int | None, typer.Option("--property", help="ID nieruchomości.")] = None,
+    force: Annotated[bool, typer.Option(help="Oceń ponownie (już ocenione).")] = False,
+    all_pending: Annotated[
+        bool, typer.Option(help="Wszystkie nieocenione aktywne (limit llm.max_per_run).")
+    ] = False,
+) -> None:
+    """Potencjał podziału z rzutu mieszkania (LLM-08) bez analizy treści ogłoszenia."""
+    cfg = _load()
+    if (property is None) == (not all_pending):
+        typer.echo("Podaj --property ID albo --all-pending", err=True)
+        raise typer.Exit(EXIT_CONFIG)
+    engine = None
+    try:
+        engine, factory = _session(cfg)
+        args = ["analyze-floorplan"] + (["--property", str(property)] if property else [])
+        args += (["--force"] if force else []) + (["--all-pending"] if all_pending else [])
+        with _job(cfg, factory, "analyze", args) as t, factory() as session:
+            res = _floorplan_step(session, cfg, [property] if property else None, force=force)
+            t.add("floorplan", res)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        _fail(e)
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if res.errors:
         raise typer.Exit(EXIT_ERROR)
 
 
