@@ -52,6 +52,12 @@ Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmia
 - Zgłoszenie: dla otodom 68740809 do mediany najmu wchodziło 114 ofert z 1000 m, choć 47 było w 500 m.
 - `rental_match.radius_steps_m` (500) + `step_min_samples` (10): najmniejszy krok z wystarczającą próbą; użyty promień w `analysis.inputs.rent_radius_m`, przy medianie najmu i na mapie najmu.
 
+## 2026-12-16 — analiza pokrycia: Adresowo.pl i Oferty.net (gałąź `portal-coverage-analysis`)
+- Jednorazowa próbka (wariant A, bez zmian w `src/`): `scripts/portal_coverage.py` (fetch/parse/verify/measure), wyniki w [sources/portal-coverage-2026-12/](sources/portal-coverage-2026-12/README.md) z [kontrolą wyrywkową](sources/portal-coverage-2026-12/kontrola.md) do oceny przez użytkownika.
+- Ustalenie: baza to okno ~2 tygodni — bez korekty odsetek „nowych” ofert zawyżony kilkukrotnie; 65 % „unikalnych” z Adresowo jest na Otodom (starsze). Po korekcie: Adresowo ≈ 9 %, Oferty.net ≈ 8 % (zastępczo) nowych ofert w oknie; OLX 1,5 %.
+- Nowe strony wiedzy: [portal-coverage.md](knowledge/portal-coverage.md), [adresowo.md](knowledge/adresowo.md), [oferty-net.md](knowledge/oferty-net.md); [otodom.md](knowledge/otodom.md) — blokada AWS WAF („Human Verification”, HTTP 405) po 21 wąskich wyszukiwaniach.
+- Projekt decyzji [0011](decisions/0011-wybor-portali.md) (`proposed`): progi 10 % / 5 %, Adresowo — wtyczka zwiadowcza, Oferty.net — odłożyć do ponownej weryfikacji, E3.2 odłożyć. Bez zmian w `index.md` i `spec/` do decyzji użytkownika.
+
 ## 2026-12-16 — scalenie E2 i E3.1 do main
 - E2 scalone pierwsze; E3.1 drugie — migracja `0011_merge_phones` przenumerowana na `0012_merge_phones` (`down_revision = 0011`), obie sprawdzone na kopii prawdziwej bazy (klucze obce i integralność OK).
 - Konflikty: `web/app.py` (routery obu kroków), `list.html` (flaga okazji ze źródłem + kolor kandydata), dokumentacja (`CLAUDE.md`, `index.md`, `architecture.md`, `web-api.md`, `log.md`).

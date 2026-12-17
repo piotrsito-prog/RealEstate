@@ -2,7 +2,7 @@
 type: concept
 title: Otodom — dane i zachowanie portalu
 updated: 2026-12-16
-sources: [../sources/research-2026-12-14.md, ../sources/otodom-fixtures-2026-12-14.md, ../sources/otodom-rent-nominatim-2026-12-14.md, ../sources/olx-phones-2026-12-16.md]
+sources: [../sources/research-2026-12-14.md, ../sources/otodom-fixtures-2026-12-14.md, ../sources/otodom-rent-nominatim-2026-12-14.md, ../sources/olx-phones-2026-12-16.md, ../sources/portal-coverage-2026-12/README.md]
 ---
 
 # Otodom
@@ -14,6 +14,14 @@ Największy polski portal nieruchomości; sprzedaż i najem. Brak publicznego AP
 - Zwykły GET (httpx) z przeglądarkowym User-Agent i `Accept-Language: pl` → **HTTP 200**, bez wyzwania. W dwóch skanach testowych (2 × 1 strona wyników + 20 ogłoszeń, opóźnienia 2–5 s) — **żadnej blokady**.
 - Playwright (bezgłowe Chromium, trwały profil): strona ładuje się z `__NEXT_DATA__`, pojawia się baner **OneTrust**; przycisk `#onetrust-accept-btn-handler` działa, po kliknięciu w profilu są ciasteczka `OptanonAlertBoxClosed`, `OptanonConsent`.
 - Strony wyzwania/CAPTCHA nie widzieliśmy — znaczniki w `fetch/blocking.py` są ogólne (Cloudflare, DataDome, reCAPTCHA/hCaptcha/Turnstile, 403/429). Zwykłe strony Otodom ładują skrypty `/cdn-cgi/challenge-platform/`, dlatego strona z `__NEXT_DATA__` nigdy nie jest uznawana za blokadę (poza 403/429).
+
+- **2026-12-16 (analiza pokrycia portali):** 21 wyszukiwań z wąskimi filtrami (dzielnica,
+  `areaMin/Max` ±1 m², `priceMin/Max` ±3 %, `roomsNumber`, `limit=72`, bez `daysSinceCreated`)
+  w ~1,5 min (opóźnienia 2–5 s) → kolejne zapytanie: **HTTP 405, strona „Human Verification”
+  (AWS WAF, `window.gokuProps`)** — zwykłym HTTP bez `__NEXT_DATA__`. `Fetcher` zgłosił to jako
+  `no-data` (brak znacznika danych), nie jako CAPTCHA — znacznik `awsWafCookieDomainList` /
+  „Human Verification” warto dodać do `BLOCK_MARKERS`. Pobieranie przerwano (decyzja 0005).
+  Do sprawdzenia, czy blokada dotyczy też zwykłego skanu z tego samego adresu IP i jak długo trwa.
 
 ## Wyszukiwanie
 

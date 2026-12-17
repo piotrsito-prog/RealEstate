@@ -1,0 +1,12 @@
+{
+ "sale": {
+  "counter": 3261,
+  "pages": 30,
+  "rows": 2432
+ },
+ "rent": {
+  "counter": 1778,
+  "pages": 4,
+  "rows": 402
+ }
+}
