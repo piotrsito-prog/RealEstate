@@ -1,0 +1,25 @@
+{# Potencjał podziału z rzutu (LLM-08, CALC-11); zmienne: r (wiersz), d.prop #}
+{% set p = d.prop %}{% set raw = (p.split_raw or {}).get('result') or {} %}
+<h2 id="split">Potencjał podziału (rzut)</h2>
+<div class="split-section">
+  {% if p.split_floorplan_url %}<a href="{{ p.split_floorplan_url }}" target="_blank" rel="noopener noreferrer" title="Rzut w pełnym rozmiarze"><img class="floorplan" src="{{ p.split_floorplan_url }}" alt="Rzut mieszkania" loading="lazy" referrerpolicy="no-referrer"></a>{% endif %}
+  <div>
+    <p>Wynik: <strong>{{ split_labels.get(r.split_potential, '—') if r.split_potential else ('nie sprawdzono' if not p.split_checked_at else '—') }}</strong>
+      {% if d.split_overridden %}<span class="flag">ręcznie</span> <small class="muted">(model: {{ split_labels.get(p.split_potential, '—') if p.split_potential else '—' }})</small>{% endif %}
+      {% if p.split_checked_at %}<small class="muted"> · oceniono {{ p.split_checked_at|dt }}{% if p.split_raw and p.split_raw.get('model') %} · {{ p.split_raw['model'] }}{% endif %}</small>{% endif %}</p>
+    {% if p.split_reason %}<p>{{ p.split_reason }}</p>{% endif %}
+    {% if raw %}<ul class="muted small">
+      {% if raw.get('entrance_position') %}<li>wejście: {{ raw['entrance_position'] }}</li>{% endif %}
+      {% if raw.get('bathroom_position') %}<li>łazienka: {{ raw['bathroom_position'] }}</li>{% endif %}
+      {% if raw.get('wc_position') %}<li>WC: {{ raw['wc_position'] }}</li>{% endif %}
+      {% if raw.get('bathroom_opposite_entrance_central') %}<li>łazienka naprzeciw wejścia, centralnie: {{ split_labels.get(raw['bathroom_opposite_entrance_central'], raw['bathroom_opposite_entrance_central']) }}</li>{% endif %}
+      {% if raw.get('confidence') is not none %}<li>pewność: {{ raw['confidence']|num(2) }}</li>{% endif %}
+    </ul>{% endif %}
+    <form method="post" action="/properties/{{ r.id }}/edit" class="inline">
+      <label>Korekta ręczna <select name="split_potential">
+        <option value="">— wynik modelu —</option>
+        {% for v, label in split_labels.items() %}<option value="{{ v }}" {% if d.split_overridden and r.split_potential == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label> <button>Zapisz</button></form>
+    <p class="muted small">Ocena dla mieszkań {{ split_range }} m² z rzutem w ogłoszeniu: „Wymuś analizę LLM” z „także rzut”, analiza zbiorcza na stronie zadań albo <code>realestate analyze-floorplan --property {{ r.id }}</code>.</p>
+  </div>
+</div>

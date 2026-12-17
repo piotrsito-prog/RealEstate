@@ -70,6 +70,7 @@ class AnalyzeResult:
     analyzed_ids: set[int] = field(default_factory=set)
     queued: int = 0  # pozostało w kolejce LLM (LLM-06)
     auto_merged: int = 0  # DATA-12: scalone automatycznie po analizie (oferent/agent z LLM)
+    floorplans_checked: int = 0  # LLM-08: ocenione rzuty (krok CLI po analizie)
 
     @property
     def ok(self) -> bool:

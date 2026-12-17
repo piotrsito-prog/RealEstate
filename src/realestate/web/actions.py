@@ -153,11 +153,14 @@ def remove_comparable(session: Session, cfg: AppConfig, prop: Property, other_id
         raise HTTPException(404, str(e)) from e
 
 
-def analyze_args(since: str | None, include_analyzed: bool, queue_only: bool) -> list[str]:
-    """Opcje CLI analizy z formularza/API (LLM-06); `since` — czas lokalny RRRR-MM-DDTGG:MM."""
-    if queue_only:
-        return ["--queue-only"]
+def analyze_args(since: str | None, include_analyzed: bool, queue_only: bool,
+                 floorplan: bool | None = None) -> list[str]:  # fmt: skip
+    """Opcje CLI analizy z formularza/API (LLM-06, LLM-08); `since` — czas lokalny."""
     args: list[str] = []
+    if floorplan is not None:
+        args.append("--floorplan" if floorplan else "--no-floorplan")
+    if queue_only:
+        return [*args, "--queue-only"]
     if since:
         try:
             datetime.fromisoformat(since)

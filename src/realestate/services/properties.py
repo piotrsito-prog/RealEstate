@@ -38,6 +38,7 @@ OVERRIDABLE_FIELDS: frozenset[str] = frozenset(
         "monthly_rent_estimate",
         "renovation_cost",  # CALC-10: kwota zamiast wyliczenia ze stawek
         "furnishing_cost",
+        "split_potential",  # CALC-11: ręczna korekta oceny rzutu
     }
 )
 

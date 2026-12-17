@@ -23,6 +23,7 @@ FLAG_LABELS = {
     "share": "udział",
     "auction": "licytacja",
     "merge": "kandydat do scalenia",
+    "split": "podział?",
 }
 STATUS_LABELS = {"new": "nowa", "watched": "obserwowana", "contact": "kontakt",
                  "rejected": "odrzucona"}  # fmt: skip

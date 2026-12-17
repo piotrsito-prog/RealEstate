@@ -18,6 +18,7 @@
   <input type="datetime-local" name="since" value="{{ since_default }}" step="3600" aria-label="Opublikowane od">
   <label class="inline-check"><input type="checkbox" name="include_analyzed" value="true"> także już przeanalizowane</label>
   <label class="inline-check"><input type="checkbox" name="queue_only" value="true"> tylko kolejka</label>
+  <label class="inline-check" title="Potencjał podziału: model z widzeniem ocenia rzut mieszkań {{ split_range }} m² (LLM-08)"><input type="checkbox" name="floorplan" value="true" checked> analizuj rzut</label>
   <button {% if current %}disabled title="trwa zadanie"{% endif %}>Uruchom analizę</button>
   <span class="muted">od najnowszych, limit na przebieg z konfiguracji (llm.max_per_run)</span>
 </form>

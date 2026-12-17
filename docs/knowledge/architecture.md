@@ -97,6 +97,7 @@ src/realestate/
                       adresu, współrzędne ręczne, przeliczenie
     rentals_admin.py  (E1.7) wyklucz/przywróć, ignoruj globalnie, dodaj ofertę najmu po linku;
                       (E1.8) link_rentals (z mapy), unlink (ręczna — usuń, automatyczna — wyklucz)
+    floorplan.py      (E1.12) rzut z migawki, pobranie i pamięć podręczna, ocena, zapis split_*
     location.py       (E1.11) lokalizacja ręczna z mapy (nadpisania lat/lon), przywrócenie, obszar
     rental_map.py     (E1.8) oferty najmu w promieniu map_radius_m ze stanem względem nieruchomości;
                       (E1.9) property_point, area_map (mapa okolicy)
@@ -229,6 +230,9 @@ Zasady wprowadzone w E1.14 (CALC-10, WEB-18):
 Zasady wprowadzone w E1.10 (DATA-12, LLM-07):
 - **Scalanie automatyczne** (`merge.auto_merge`) używa tej samej funkcji `merge()` co ręczne (para `merge_candidate` ze stanem `merged`, `auto = true`) — rozdzielenie i blokada ponownego scalenia działają tak samo. Porównanie w oknie po cenie (równa cena), grupy łączone do najstarszej.
 - Oferent/agent z LLM w kolumnach `property` (tylko gdy portal nie podaje) — kontakt do porównań to suma nazw z ogłoszeń i z LLM.
+
+Zasady wprowadzone w E1.12 (LLM-08, CALC-11):
+- **Ocena rzutu** osobnym wywołaniem `claude -p` z narzędziem `Read` (jedyny plik w katalogu tymczasowym) i własnym schematem (`llm/floorplan.py`); usługa `services/floorplan.py` (URL z migawki, pamięć podręczna obrazków, zapis `property.split_*`). Krok CLI po analizie treści, przełącznik `--floorplan/--no-floorplan` przekazywany przez zadania WWW.
 
 Zasady wprowadzone w E1.11 (GEO-03, WEB-16):
 - **Lokalizacja z mapy** = nadpisania `lat`+`lon` (`services/location.py`), przeliczenie jednej nieruchomości; kolumny geokodowania zostają, więc przywrócenie nie wymaga sieci. Znacznik przeciągalny tylko w trybie edycji; zapis zwykłym formularzem (działa bez JS), API zwraca nowe dane mapy.

@@ -7,6 +7,12 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-16 — E1.12 potencjał podziału z rzutu (done)
+- LLM-08: ocena rzutu przez `claude -p` (sonnet) z narzędziem Read na kopii obrazka; rzut z migawki Otodom (`floorPlans`, `images[isFloorPlan]`), pamięć podręczna `data/floorplans/`. Uruchamianie: strona zadań — „analizuj rzut” (zaznaczony), szczegóły — „także rzut” (niezaznaczony), CLI `analyze --floorplan/--no-floorplan`, `analyze-floorplan --property ID | --all-pending [--force]`.
+- CALC-11: flaga „podział?”, filtr „Podział (rzut)”, sekcja na szczegółach z miniaturą i korektą ręczną (nadpisanie `split_potential`). Migracja 0014 (`property.split_*`) — sprawdzona na kopii prawdziwej bazy.
+- Odejście od planu: surowy wynik w `property.split_raw` zamiast `llm_result` (sekcja „Wynik analizy LLM” pokazuje ostatni wynik treści).
+- Próba na 6 ofertach ([źródło](sources/floorplan-trial-2026-12-16.md)): oceny trafne, wizualizacje 3D → „niepewne”. Strony wiedzy: `claude-headless.md`, `otodom.md`.
+
 ## 2026-12-16 — E1.10 automatyczne scalanie (done)
 - DATA-12: `merge.auto_merge` — pełna zgodność ceny, dzielnicy, metrażu, ceny/m², pokoi/piętra (gdy znane) i oferenta/agenta → scalenie do najstarszej, bez potwierdzenia; po skanie, po analizie LLM i `merge auto`; „scalono automatycznie” + „Rozdziel” w sekcji scalania; rozdzielona para nie wraca.
 - LLM-07: `advertiser_name`, `agent_name` w wyniku LLM i w `property` (gdy portal nie podaje). Migracja 0013 (`property.advertiser_name/agent_name`, `merge_candidate.auto`) — sprawdzona na kopii prawdziwej bazy (`fk []`, `integrity ok`).

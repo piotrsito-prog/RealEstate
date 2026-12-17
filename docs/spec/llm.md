@@ -81,7 +81,11 @@ Analiza LLM zwraca też `advertiser_name` (biuro lub osoba ogłaszająca) i `age
 
 ### LLM-08 — Analiza rzutu mieszkania (potencjał podziału)
 Dla mieszkań o metrażu `split.area_min_m2`–`split.area_max_m2` (domyślnie 45–80 m²) z rzutem w ogłoszeniu (Otodom: `floorPlans` / `images[].isFloorPlan`) obrazek rzutu jest pobierany (decyzja 0005) i oceniany przez model z widzeniem (`claude -p` z odczytem tylko pliku rzutu, model `llm.floorplan_model`). Wynik: położenie wejścia, łazienki i WC, czy łazienka/WC jest naprzeciw wejścia mniej więcej centralnie, potencjał podziału (tak/nie/niepewne), uzasadnienie, pewność. Uruchamianie: analiza zbiorcza ze strony zadań — checkbox „analizuj rzut”, domyślnie zaznaczony; CLI `analyze --floorplan/--no-floorplan` i `analyze-floorplan [--property ID] [--force]`; analiza z ekranu oferty — checkbox, domyślnie niezaznaczony.
-- Etap: E1.12 · Status: planned
+- Realizacja: `claude -p --tools Read --allowedTools Read` w katalogu tymczasowym z kopią obrazka (`plan.<ext>`), wynik `--json-schema`, jedno ponowienie przy niezgodnym JSON. Obraz w pamięci podręcznej `data/floorplans/{portal}/{portal_id}.{ext}`; odstęp między pobraniami jak w skanie. Obraz niebędący rzutem (wizualizacja 3D, zdjęcie) → „niepewne” z dopiskiem „to nie rzut”. Brak rzutu → ocena zapisana bez wyniku („brak rzutu w ogłoszeniu”), nie wraca przy kolejnych przebiegach (z `--force` — tak).
+- Kolejność w `analyze`: po analizie treści, tylko dla przeanalizowanych w tym przebiegu (`split.floorplan_in_analyze`, domyślnie tak; z `--property` — tylko z `--floorplan`); `run` (cron) — jak konfiguracja. `analyze-floorplan --all-pending` — nieocenione aktywne od najnowszych; limit `llm.max_per_run` wywołań modelu.
+- Zapis: `property.split_potential`, `split_reason`, `split_checked_at`, `split_floorplan_url`, `split_raw` (surowy wynik, model, liczba prób) — migracja 0014; bez wpisu w `llm_result` (sekcja „Wynik analizy LLM” zostaje dla treści).
+- Próba: [floorplan-trial-2026-12-16.md](../sources/floorplan-trial-2026-12-16.md).
+- Etap: E1.12 · Status: done (2026-12-16)
 
 ### GEO-03 — Lokalizacja poprawiona na mapie
 Na mapie oferty (przycisk „Pokaż lokalizację lub zmień na mapie”) znacznik można przeciągnąć i zapisać: współrzędne jako nadpisanie ręczne (DATA-02, lokalizacja ręczna), przeliczenie dopasowań najmu, RCN i analizy (CALC-08). „Przywróć z geokodowania” usuwa nadpisanie.

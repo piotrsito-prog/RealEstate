@@ -214,8 +214,23 @@ class Llm(_Strict):
     model: str = Field(default="haiku", min_length=1)  # claude_cli: alias lub pełna nazwa
     timeout_s: Annotated[float, Field(gt=0)] = 180
     command: str = Field(default="claude", min_length=1)  # program Claude Code
+    floorplan_model: str = Field(default="sonnet", min_length=1)  # ocena rzutu (LLM-08)
     # automat (run/cron, analyze bez opcji): kolejka + oferty z ostatnich N godzin (LLM-06)
     auto_since_hours: Annotated[int, Field(ge=1, le=24 * 365)] = 24
+
+
+class Split(_Strict):
+    """Potencjał podziału z rzutu (LLM-08, CALC-11)."""
+
+    area_min_m2: NonNeg = 45
+    area_max_m2: NonNeg = 80
+    floorplan_in_analyze: bool = True  # analyze ocenia też rzuty przeanalizowanych (CLI, zadania)
+
+    @model_validator(mode="after")
+    def _range(self) -> Self:
+        if self.area_min_m2 > self.area_max_m2:
+            raise ValueError("area_min_m2 > area_max_m2")
+        return self
 
 
 class Geocode(_Strict):
@@ -296,6 +311,7 @@ class AppConfig(_Strict):
     scan: Scan = Field(default_factory=Scan)
     merge: Merge = Field(default_factory=Merge)
     llm: Llm = Field(default_factory=Llm)
+    split: Split = Field(default_factory=Split)
     geocode: Geocode = Field(default_factory=Geocode)
     ui: Ui = Field(default_factory=Ui)
     web: Web = Field(default_factory=Web)

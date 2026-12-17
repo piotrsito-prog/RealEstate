@@ -185,6 +185,7 @@ class JobBody(BaseModel):
     since: str | None = None
     queue_only: bool = False
     include_analyzed: bool = False
+    floorplan: bool | None = None  # LLM-08: ocena rzutu (None — domyślnie z konfiguracji)
 
 
 class QueueAdd(BaseModel):
@@ -409,7 +410,10 @@ def start_job(
 ) -> dict[str, Any]:
     extra = None
     if body.kind == "analyze" and body.property_id is None:
-        extra = actions.analyze_args(body.since, body.include_analyzed, body.queue_only)
+        extra = actions.analyze_args(body.since, body.include_analyzed, body.queue_only,
+                                     body.floorplan)  # fmt: skip
+    elif body.kind == "analyze" and body.floorplan:
+        extra = ["--floorplan"]
     run = actions.launch(launch_fn, session, cfg, body.kind, body.property_id, extra)
     return actions.job_dict(run)
 

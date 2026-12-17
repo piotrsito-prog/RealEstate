@@ -17,7 +17,14 @@ from sqlalchemy.orm import Session
 
 from realestate.config import AppConfig
 from realestate.db.base import utcnow
-from realestate.db.models import Analysis, Heating, Market, Property, Renovation
+from realestate.db.models import (
+    Analysis,
+    Heating,
+    Market,
+    Property,
+    Renovation,
+    SplitPotential,
+)
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 
 from .analyze import geocode_property
@@ -39,7 +46,7 @@ FIELD_TYPES: dict[str, Any] = {
     "heating": Heating, "share_pct": float, "auction": bool,
     "broker": bool, "broker_fee_pct": float, "monthly_admin_fee": float, "key_money": float,
     "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
-    "renovation_cost": float, "furnishing_cost": float,
+    "renovation_cost": float, "furnishing_cost": float, "split_potential": SplitPotential,
 }  # fmt: skip
 assert set(FIELD_TYPES) == OVERRIDABLE_FIELDS
 ADDRESS_FIELDS = {"street", "building_no", "district", "city"}

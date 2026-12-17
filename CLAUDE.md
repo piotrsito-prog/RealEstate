@@ -54,7 +54,8 @@ uv run realestate db refresh-details      # ogrzewanie/stan wykończenia z migaw
 uv run realestate scan [--profile NAME]   # skan sprzedaży i najmu (sieć!)
 uv run realestate analyze [--since "RRRR-MM-DD GG:MM" | --since-hours N | --queue-only | --all-pending] [--include-analyzed]
                                           # analiza LLM: kolejka + okno czasowe (domyślnie 24 h), od najnowszych
-uv run realestate analyze --property ID [--force]   # jedna nieruchomość
+uv run realestate analyze --property ID [--force] [--floorplan]   # jedna nieruchomość (rzut: LLM-08)
+uv run realestate analyze-floorplan --property ID | --all-pending [--force]   # potencjał podziału z rzutu
 uv run realestate recalc [--property ID | --all]      # dopasowanie najmu, ROI, okazje
 uv run realestate rcn-sync [--teryt 1465] [--file PACZKA.gpkg] [--no-geocode]
                                           # RCN: transakcje z WFS (sieć!) lub pliku + recalc wszystkich
