@@ -51,7 +51,7 @@ SortKey = Literal[
     "id", "address", "district", "area_m2", "rooms", "price", "price_m2", "renovation_cost",
     "broker_cost", "pcc_cost", "final_price_m2", "total_investment", "annual_rent_net",
     "roi_pct", "cash_on_cash_pct", "discount_pct", "first_seen_at", "status",
-    "discount_rcn_pct",
+    "discount_rcn_pct", "roi_split",
 ]  # fmt: skip
 SORT_KEYS: tuple[str, ...] = SortKey.__args__  # type: ignore[attr-defined]
 
@@ -87,6 +87,8 @@ class Criteria(BaseModel):
     rooms_max: int | None = None
     roi_min: float | None = None
     roi_max: float | None = None
+    roi_split_min: float | None = None  # CALC-12: ROI wariantu po podziale
+    roi_split_max: float | None = None
     discount_min: float | None = None
     discount_max: float | None = None
     discount_rcn_min: float | None = None  # rabat vs RCN (CALC-07, RCN-03)
@@ -153,6 +155,7 @@ class PropertyRow:
     annual_rent_net: float | None = None
     monthly_rent: float | None = None
     roi_pct: float | None = None
+    roi_split: float | None = None  # CALC-12
     cash_on_cash_pct: float | None = None
     discount_pct: float | None = None  # rabat vs oferty (CALC-06)
     discount_source: str | None = None
@@ -264,6 +267,7 @@ def build_row(prop: Property, a: Analysis | None, cfg: AppConfig, now: datetime)
         row.annual_rent_net = a.annual_rent_net
         row.monthly_rent = a.monthly_rent
         row.roi_pct = a.roi_pct
+        row.roi_split = a.roi_split
         row.cash_on_cash_pct = a.cash_on_cash_pct
         row.rent_sample_size = a.rent_sample_size
         if a.discount_vs_offers_pct is not None:
@@ -392,6 +396,7 @@ def matches(c: Criteria, r: PropertyRow, profile: SearchProfile | None = None) -
         (r.area_m2, c.area_min, c.area_max),
         (r.rooms, c.rooms_min, c.rooms_max),
         (r.roi_pct, c.roi_min, c.roi_max),
+        (r.roi_split, c.roi_split_min, c.roi_split_max),
         (r.discount_pct, c.discount_min, c.discount_max),
         (r.discount_rcn_pct, c.discount_rcn_min, c.discount_rcn_max),
     ]

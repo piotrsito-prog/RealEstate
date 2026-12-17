@@ -225,6 +225,11 @@ class Split(_Strict):
     area_min_m2: NonNeg = 45
     area_max_m2: NonNeg = 80
     floorplan_in_analyze: bool = True  # analyze ocenia też rzuty przeanalizowanych (CLI, zadania)
+    # RENT-06, CALC-12: przychód po podziale na dwa lokale
+    rent_min_area_m2: NonNeg = 45  # wariant liczony dla metrażu powyżej progu
+    adaptation_cost: Furnishing = Field(
+        default_factory=lambda: Furnishing(fixed=40000, per_m2=0)
+    )  # kwota stała + zł/m² (nadpisywana dla nieruchomości)
 
     @model_validator(mode="after")
     def _range(self) -> Self:

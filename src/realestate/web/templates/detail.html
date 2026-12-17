@@ -53,6 +53,18 @@
     <tr><th>Rabat vs RCN</th><td>{{ a.discount_vs_rcn_pct|pct }}{{ f('discount_vs_rcn_pct') }}
       · <a href="#rcn">transakcji {{ a.rcn_sample_size if a.rcn_sample_size is not none else '—' }}</a>{% if a.is_opportunity_rcn %} — <strong>okazja</strong>{% endif %}</td></tr>
   </table>
+  {% if a.inputs.get('split') is not none %}
+  <h3>Przychód z najmu: całe mieszkanie i po podziale</h3>
+  <table class="kv two-cols">
+    <thead><tr><th></th><th>Całe mieszkanie</th><th>Po podziale na dwa</th></tr></thead>
+    <tr><th>Najem miesięcznie</th><td>{{ a.monthly_rent|money }} zł</td><td>{{ (2 * a.rent_split)|money if a.rent_split is not none else '—' }} zł{{ f('rent_split') }}{% if (a.split_sample_size or 0) < split_info.min_samples %} — mało danych{% endif %}</td></tr>
+    <tr><th>Adaptacja</th><td>—</td><td>{{ a.split_adaptation_cost|money }} zł{{ f('split_adaptation_cost') }}{{ cost_edit('split_adaptation_cost') }}</td></tr>
+    <tr><th>Inwestycja</th><td>{{ a.total_investment|money }} zł</td><td>{{ a.split_total_investment|money }} zł</td></tr>
+    <tr><th>Przychód netto</th><td>{{ a.annual_rent_net|money }} zł/rok</td><td>{{ a.split_annual_rent_net|money }} zł/rok</td></tr>
+    <tr class="total"><th>ROI</th><td>{{ a.roi_pct|pct }}</td><td>{{ a.roi_split|pct }}{{ f('roi_split') }}</td></tr>
+  </table>
+  <p class="muted"><a href="#split-rentals">Próba najmu po podziale</a> · flaga „okazja” liczona tylko dla całego mieszkania.</p>
+  {% endif %}
   <h3>Kredyt</h3>
   <table class="kv">
     <tr><th>Kredyt</th><td>{{ a.loan_amount|money }} zł{{ f('loan_amount') }}</td></tr>
@@ -120,6 +132,7 @@
 </table>
 {% include "_merge.html" %}
 
+
 <h2 id="rentals">Oferty najmu ({{ d.rentals|length }})
   {{ map_button("/properties/" ~ r.id ~ "/rentals/map", "Dodaj oferty najmu z mapy", loc) }}</h2>
 <form method="post" action="/properties/{{ r.id }}/rentals" class="criteria">
@@ -155,6 +168,8 @@
   {% endfor %}
   </tbody>
 </table>
+
+{% include "_split_rent.html" %}
 
 <h2 id="comparables">Oferty sprzedaży do rabatu ({{ d.comparables|selectattr('state', 'ne', 'excluded')|list|length }}){% if a and a.inputs.get('offers_median_m2') %} — mediana {{ a.inputs['offers_median_m2']|money }} zł/m²{% endif %}
   {{ map_button("/properties/" ~ r.id ~ "/comparables/map", "Edytuj próbę z mapy", loc) }}</h2>

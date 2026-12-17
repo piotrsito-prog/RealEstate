@@ -184,6 +184,10 @@ class Property(Base):
     rental_links: Mapped[list[PropertyRental]] = relationship(
         back_populates="property", cascade="all, delete-orphan"
     )
+    # RENT-06: próba najmu wariantu „po podziale” (oferty ok. połowy metrażu)
+    split_rental_links: Mapped[list[PropertyRentalSplit]] = relationship(
+        back_populates="property", cascade="all, delete-orphan"
+    )
     analyses: Mapped[list[Analysis]] = relationship(
         back_populates="property", cascade="all, delete-orphan"
     )
@@ -318,6 +322,7 @@ class Rental(Base):
     ignored: Mapped[bool] = mapped_column(Boolean, default=False)
 
     property_links: Mapped[list[PropertyRental]] = relationship(back_populates="rental")
+    split_links: Mapped[list[PropertyRentalSplit]] = relationship(back_populates="rental")
 
 
 class PropertyRental(Base):
@@ -334,6 +339,25 @@ class PropertyRental(Base):
 
     property: Mapped[Property] = relationship(back_populates="rental_links")
     rental: Mapped[Rental] = relationship(back_populates="property_links")
+
+
+class PropertyRentalSplit(Base):
+    """Powiązanie z ofertą najmu w wariancie „po podziale” (RENT-06) — jak `PropertyRental`.
+
+    Osobna tabela zamiast kolumny `variant` w kluczu `property_rental` (bez przebudowy tabeli
+    i bez zmian w ścieżce „całe mieszkanie”)."""
+
+    __tablename__ = "property_rental_split"
+
+    property_id: Mapped[int] = mapped_column(ForeignKey("property.id"), primary_key=True)
+    rental_id: Mapped[int] = mapped_column(ForeignKey("rental.id"), primary_key=True)
+    distance_m: Mapped[float | None] = mapped_column(Float)
+    auto: Mapped[bool] = mapped_column(Boolean, default=True)
+    excluded: Mapped[bool] = mapped_column(Boolean, default=False)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    property: Mapped[Property] = relationship(back_populates="split_rental_links")
+    rental: Mapped[Rental] = relationship(back_populates="split_links")
 
 
 class PropertyComparable(Base):
@@ -397,6 +421,13 @@ class Analysis(Base):
     is_opportunity: Mapped[bool] = mapped_column(Boolean, default=False)
     opportunity_source: Mapped[str | None] = mapped_column(String(20))  # offers / rcn / offers+rcn
     has_assumptions: Mapped[bool] = mapped_column(Boolean, default=False)
+    # CALC-12: wariant „po podziale na dwa” (NULL — mieszkanie poniżej split.rent_min_area_m2)
+    rent_split: Mapped[float | None] = mapped_column(Float)  # mediana próby podziału (1 lokal)
+    split_sample_size: Mapped[int | None] = mapped_column(Integer)
+    split_adaptation_cost: Mapped[float | None] = mapped_column(Float)
+    split_total_investment: Mapped[float | None] = mapped_column(Float)
+    split_annual_rent_net: Mapped[float | None] = mapped_column(Float)
+    roi_split: Mapped[float | None] = mapped_column(Float)
 
     property: Mapped[Property] = relationship(back_populates="analyses")
 

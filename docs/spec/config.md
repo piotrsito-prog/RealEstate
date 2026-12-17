@@ -74,6 +74,8 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `merge.price_tolerance_pct` | 3 | różnica ceny (% większej) |
 | `merge.max_distance_m` | 150 | odległość, gdy obie mają współrzędne (inaczej ta sama dzielnica) |
 | `split.area_min_m2` / `split.area_max_m2` | 45 / 80 | metraż mieszkań, dla których oceniany jest rzut (LLM-08) |
+| `split.rent_min_area_m2` | 45 | wariant „po podziale” dla metrażu powyżej progu (RENT-06) |
+| `split.adaptation_cost.fixed` / `.per_m2` | 40 000 / 0 | koszt adaptacji do podziału (CALC-12), nadpisywany dla nieruchomości |
 | `split.floorplan_in_analyze` | true | `analyze` (CLI, `run`) ocenia też rzuty przeanalizowanych; strona zadań — checkbox |
 | `llm.floorplan_model` | `sonnet` | model oceny rzutu (z widzeniem) |
 | `merge.auto` | true | scalanie automatyczne pewnych duplikatów (DATA-12) |

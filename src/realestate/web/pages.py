@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import parse_qs, quote, unquote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
@@ -24,6 +24,9 @@ from . import actions
 from .deps import get_cfg, get_session, killer, launcher
 from .format import criteria_query
 
+Variant = Literal["whole", "split"]  # RENT-06: próba najmu całego mieszkania / po podziale
+_ANCHOR = {"whole": "rentals", "split": "split-rentals"}
+
 router = APIRouter(include_in_schema=False)
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -33,7 +36,8 @@ COLUMNS = [  # (klucz sortowania, nagłówek)
     ("address", "Adres"), ("area_m2", "m²"), ("price", "Cena"), ("price_m2", "zł/m²"),
     ("renovation_cost", "Remont"), ("broker_cost", "Pośrednik"), ("pcc_cost", "PCC"),
     ("final_price_m2", "Końcowa zł/m²"), ("total_investment", "Inwestycja"),
-    ("annual_rent_net", "Najem netto/rok"), ("roi_pct", "ROI"), ("cash_on_cash_pct", "CoC"),
+    ("annual_rent_net", "Najem netto/rok"), ("roi_pct", "ROI"), ("roi_split", "ROI podział"),
+    ("cash_on_cash_pct", "CoC"),
     ("discount_pct", "Rabat (oferty)"), ("discount_rcn_pct", "Rabat RCN"),
     ("first_seen_at", "Od"), ("status", "Status"),
 ]  # fmt: skip
@@ -203,6 +207,8 @@ def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> 
             "assumption_labels": ASSUMPTION_LABELS, "market_labels": MARKET_LABELS,
             "min_offer_samples": cfg.opportunity.min_offer_samples,
             "split_labels": SPLIT_LABELS,
+            "split_info": {"area_tolerance_pct": cfg.rental_match.area_tolerance_pct,
+                           "min_samples": cfg.rental_match.min_samples},
             "split_range": f"{cfg.split.area_min_m2:g}–{cfg.split.area_max_m2:g}",
             "loc": _location(d.prop), **extra}  # fmt: skip
 
@@ -270,25 +276,26 @@ def analyze_page(
 @router.post("/properties/{property_id}/rentals", response_class=HTMLResponse)
 def add_rental_page(
     request: Request, property_id: int, session: SessionDep, cfg: CfgDep,
-    url: Annotated[str, Form()],
+    url: Annotated[str, Form()], variant: Variant = "whole",
 ) -> Response:  # fmt: skip
     prop = actions.get_property(session, property_id)
     try:
-        r, _ = actions.add_rental(request, session, cfg, prop, url)
+        r, _ = actions.add_rental(request, session, cfg, prop, url, variant)
     except HTTPException as e:
-        return _to_detail(property_id, f"Nie dodano oferty: {e.detail}")
-    return _to_detail(property_id, f"Dodano ofertę najmu {r.portal_id}. Przeliczono.")
+        return _to_detail(property_id, f"Nie dodano oferty: {e.detail}", _ANCHOR[variant])
+    msg = f"Dodano ofertę najmu {r.portal_id}. Przeliczono."
+    return _to_detail(property_id, msg, _ANCHOR[variant])
 
 
 @router.post("/properties/{property_id}/rentals/{rental_id}/exclude")
 def exclude_page(
     property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep,
-    excluded: Annotated[bool, Form()],
+    excluded: Annotated[bool, Form()], variant: Variant = "whole",
 ) -> Response:  # fmt: skip
     prop = actions.get_property(session, property_id)
-    actions.set_excluded(session, cfg, prop, rental_id, excluded)
+    actions.set_excluded(session, cfg, prop, rental_id, excluded, variant)
     what = "Wykluczono" if excluded else "Przywrócono"
-    return _to_detail(property_id, f"{what} ofertę. Przeliczono.")
+    return _to_detail(property_id, f"{what} ofertę. Przeliczono.", _ANCHOR[variant])
 
 
 @router.post("/rentals/{rental_id}/ignore")
@@ -308,11 +315,12 @@ def ignore_page(
 
 @router.get("/properties/{property_id}/rentals/map", response_class=HTMLResponse)
 def rental_map_page(
-    request: Request, property_id: int, session: SessionDep, cfg: CfgDep, msg: str = ""
-) -> Response:
+    request: Request, property_id: int, session: SessionDep, cfg: CfgDep, msg: str = "",
+    variant: Variant = "whole",
+) -> Response:  # fmt: skip
     prop = actions.get_property(session, property_id)
     try:
-        data = actions.rental_map(session, cfg, prop)
+        data = actions.rental_map(session, cfg, prop, variant)
     except HTTPException as e:
         return _to_detail(property_id, str(e.detail))
     return _render(request, "rental_map.html", {"m": data, "msg": msg})
@@ -369,22 +377,30 @@ def sale_map_page(request: Request, property_id: int, session: SessionDep, cfg: 
 @router.post("/properties/{property_id}/rentals/link")
 def link_rentals_page(
     property_id: int, session: SessionDep, cfg: CfgDep,
-    rental_ids: Annotated[list[int], Form()],
+    rental_ids: Annotated[list[int], Form()], variant: Variant = "whole",
 ) -> Response:  # fmt: skip
     prop = actions.get_property(session, property_id)
-    actions.link_rentals(session, cfg, prop, rental_ids)
-    msg = urlencode({"msg": f"Dodano do porównania: {len(set(rental_ids))}. Przeliczono."})
-    return RedirectResponse(f"/properties/{property_id}/rentals/map?{msg}", status_code=303)
+    actions.link_rentals(session, cfg, prop, rental_ids, variant)
+    msg = {"msg": f"Dodano do porównania: {len(set(rental_ids))}. Przeliczono."}
+    return _to_rental_map(property_id, msg, variant)
 
 
 @router.post("/properties/{property_id}/rentals/{rental_id}/unlink")
 def unlink_rental_page(
-    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep
-) -> Response:
+    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep,
+    variant: Variant = "whole",
+) -> Response:  # fmt: skip
     prop = actions.get_property(session, property_id)
-    actions.unlink_rental(session, cfg, prop, rental_id)
-    msg = urlencode({"msg": f"Usunięto ofertę {rental_id} z porównania. Przeliczono."})
-    return RedirectResponse(f"/properties/{property_id}/rentals/map?{msg}", status_code=303)
+    actions.unlink_rental(session, cfg, prop, rental_id, variant)
+    msg = {"msg": f"Usunięto ofertę {rental_id} z porównania. Przeliczono."}
+    return _to_rental_map(property_id, msg, variant)
+
+
+def _to_rental_map(property_id: int, params: dict[str, str], variant: str) -> RedirectResponse:
+    if variant == "split":
+        params = {**params, "variant": "split"}
+    url = f"/properties/{property_id}/rentals/map?{urlencode(params)}"
+    return RedirectResponse(url, status_code=303)
 
 
 # --- E1.8: próba rabatu (CALC-09) ---------------------------------------------------------

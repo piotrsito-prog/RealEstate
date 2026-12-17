@@ -26,7 +26,7 @@ from realestate.portals.base import fold
 
 from . import calc
 from .jobs import checkpoint
-from .matching import match_property, rent_sample
+from .matching import match_property, rent_sample, split_applies
 from .properties import current_price, effective_value, has_location
 from .rcn_match import RcnContext, build_context
 from .rcn_match import match_property as match_rcn
@@ -146,6 +146,7 @@ def recalc_property(
     stats = match_property(session, cfg, prop, now)
     res.links_added += stats.added
     res.links_removed += stats.removed
+    split_stats = match_property(session, cfg, prop, now, "split")  # RENT-06
     rcn = match_rcn(session, cfg, rcn_ctx or build_context(session, cfg, now.date()), prop)
     res.rcn_links_added += rcn.added
     res.rcn_links_removed += rcn.removed
@@ -161,6 +162,15 @@ def recalc_property(
         res.skipped += 1
         return None
     r = calc.compute(inputs, cfg)
+    # CALC-12: wariant po podziale — mieszkanie > split.rent_min_area_m2 z próbą najmu
+    split_rents = rent_sample(session, cfg, prop, now, "split") if split_applies(cfg, prop) else []
+    split_median = calc.median(split_rents)
+    split_override = effective_value(prop, "split_adaptation_cost")
+    sp = (
+        calc.compute_split(inputs, split_median, cfg, split_override)
+        if split_median is not None
+        else None
+    )
     assumptions = list(r.assumptions)
     if not has_location(prop):
         assumptions.append(calc.A_NO_LOCATION)
@@ -187,6 +197,15 @@ def recalc_property(
             "rent_median": rent_median,
             "rent_radius_m": stats.radius_m,
             "rent_override": override_rent,
+            "split": None  # CALC-12
+            if not split_applies(cfg, prop)
+            else {
+                "rent_sample": sorted(split_rents),
+                "rent_median": split_median,
+                "radius_m": split_stats.radius_m,
+                "target_area_m2": inputs.area_m2 / 2,
+                "adaptation_override": split_override,
+            },
             "offers_median_m2": med[0] if med else None,
             "offers_sample": sorted(offers),  # CALC-09: ID nieruchomości w próbie rabatu
             "rcn_median_m2": rcn.median_m2,
@@ -197,6 +216,7 @@ def recalc_property(
                 "costs": cfg.costs.model_dump(),
                 "income": cfg.income.model_dump(),
                 "loan": cfg.loan.model_dump(),
+                "split": cfg.split.model_dump(include={"rent_min_area_m2", "adaptation_cost"}),
                 "rental_match": cfg.rental_match.model_dump(),
                 "opportunity": cfg.opportunity.model_dump(),
                 "rcn": cfg.rcn.model_dump(
@@ -233,6 +253,12 @@ def recalc_property(
         is_opportunity=opp.any,
         opportunity_source=opp.source,
         has_assumptions=bool(assumptions),
+        rent_split=split_median,
+        split_sample_size=len(split_rents) if split_applies(cfg, prop) else None,
+        split_adaptation_cost=sp.adaptation_cost if sp else None,
+        split_total_investment=sp.total_investment if sp else None,
+        split_annual_rent_net=sp.annual_rent_net if sp else None,
+        roi_split=sp.roi_pct if sp else None,
     )
     session.add(a)
     res.computed += 1

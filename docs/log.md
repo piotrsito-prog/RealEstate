@@ -7,6 +7,11 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — E1.13 przychód po podziale (done)
+- RENT-06: próba najmu ok. połowy metrażu (pokoje dowolne, kroki promienia) dla mieszkań > 45 m², w osobnej tabeli `property_rental_split` (odejście od planu: zamiast `variant` w kluczu `property_rental` — bez przebudowy tabeli). Wykluczanie, dodawanie po linku i z mapy (`?variant=split`) niezależne od próby całego mieszkania.
+- CALC-12: przychód 2 × mediana, adaptacja z `split.adaptation_cost` (domyślnie 40 000 zł — propozycja z planu, do potwierdzenia) lub nadpisania, ROI podziału; okazja bez zmian. Wzory w WEB-13.
+- WEB-17: tabela „całe | po podziale” na szczegółach, sekcja próby podziału, mapa wariantu, kolumna/sortowanie/filtr „ROI podział” na liście; nowy DATA-13. Migracja 0015 — sprawdzona na kopii prawdziwej bazy; po przeliczeniu ROI podziału ma 62 ze 154 analiz (61 wyższe niż całe; część prób 1–2 oferty — „mało danych”).
+
 ## 2026-12-16 — E1.12 potencjał podziału z rzutu (done)
 - LLM-08: ocena rzutu przez `claude -p` (sonnet) z narzędziem Read na kopii obrazka; rzut z migawki Otodom (`floorPlans`, `images[isFloorPlan]`), pamięć podręczna `data/floorplans/`. Uruchamianie: strona zadań — „analizuj rzut” (zaznaczony), szczegóły — „także rzut” (niezaznaczony), CLI `analyze --floorplan/--no-floorplan`, `analyze-floorplan --property ID | --all-pending [--force]`.
 - CALC-11: flaga „podział?”, filtr „Podział (rzut)”, sekcja na szczegółach z miniaturą i korektą ręczną (nadpisanie `split_potential`). Migracja 0014 (`property.split_*`) — sprawdzona na kopii prawdziwej bazy.

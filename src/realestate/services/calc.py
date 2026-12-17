@@ -165,6 +165,42 @@ def compute(inp: CalcInputs, cfg: AppConfig) -> CalcResult:
     return res
 
 
+@dataclass
+class SplitResult:
+    """CALC-12: wariant „po podziale na dwa lokale”."""
+
+    monthly_rent: float  # przychód miesięczny = 2 × mediana próby podziału
+    adaptation_cost: float
+    total_investment: float  # inwestycja (CALC-01) + adaptacja
+    annual_rent_gross: float
+    annual_rent_net: float
+    roi_pct: float | None
+
+
+def adaptation_cost(area_m2: float, cfg: AppConfig, override: float | None = None) -> float:
+    """Koszt adaptacji do podziału: nadpisanie albo `split.adaptation_cost` (stała + zł/m²)."""
+    if override is not None:
+        return float(override)
+    a = cfg.split.adaptation_cost
+    return a.fixed + a.per_m2 * area_m2
+
+
+def compute_split(inp: CalcInputs, median_rent: float, cfg: AppConfig,
+                  adaptation_override: float | None = None) -> SplitResult:  # fmt: skip
+    """CALC-12: te same koszty zakupu co „całe”, przychód 2 × mediana, plus adaptacja."""
+    from dataclasses import replace
+
+    base = compute(replace(inp, monthly_rent=2 * median_rent), cfg)
+    adapt = adaptation_cost(inp.area_m2, cfg, adaptation_override)
+    total = base.total_investment + adapt
+    net = base.annual_rent_net or 0.0
+    return SplitResult(
+        monthly_rent=2 * median_rent, adaptation_cost=adapt, total_investment=total,
+        annual_rent_gross=base.annual_rent_gross or 0.0, annual_rent_net=net,
+        roi_pct=net / total * 100 if total else None,
+    )  # fmt: skip
+
+
 def discount_pct(price_m2: float | None, median_m2: float | None) -> float | None:
     """Rabat względem mediany (CALC-06): 1 − cena_m2 / mediana, w procentach."""
     if price_m2 is None or not median_m2:

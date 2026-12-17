@@ -47,11 +47,12 @@ FIELD_TYPES: dict[str, Any] = {
     "broker": bool, "broker_fee_pct": float, "monthly_admin_fee": float, "key_money": float,
     "utilities_desc": str, "price": float, "monthly_rent_estimate": float,
     "renovation_cost": float, "furnishing_cost": float, "split_potential": SplitPotential,
+    "split_adaptation_cost": float,
 }  # fmt: skip
 assert set(FIELD_TYPES) == OVERRIDABLE_FIELDS
 ADDRESS_FIELDS = {"street", "building_no", "district", "city"}
 # CALC-10: kwoty kosztów — bez nadpisania wartość bieżąca pochodzi z wyliczenia (analysis)
-COST_FIELDS = ("renovation_cost", "furnishing_cost")
+COST_FIELDS = ("renovation_cost", "furnishing_cost", "split_adaptation_cost")
 _TRUE = {"true", "1", "tak", "t", "yes", "y", "on"}
 _FALSE = {"false", "0", "nie", "n", "no", "off"}
 

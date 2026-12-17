@@ -120,4 +120,5 @@ Wynik LLM-08 jako flaga nieruchomości (tak / nie / niepewne / nie sprawdzono) z
 
 ### CALC-12 — Opłacalność wariantu podziału
 Dla mieszkań z RENT-06: przychód = 2 × mediana próby „podział”; koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.
-- Etap: E1.13 · Status: planned
+- Wzór: przychód = 2 × mediana × udział × 12 × (52 − pustostan)/52 − ryczałt (jak CALC-02); inwestycja podziału = inwestycja (CALC-01) + adaptacja; ROI podziału = netto / inwestycja podziału. Kolumny `analysis.rent_split`, `split_sample_size`, `split_adaptation_cost`, `split_total_investment`, `split_annual_rent_net`, `roi_split`; wejścia w `analysis.inputs.split`. Domyślna adaptacja: 40 000 zł + 0 zł/m² (propozycja z planu — do potwierdzenia przez użytkownika). Nadpisanie `split_adaptation_cost` jak koszty CALC-10.
+- Etap: E1.13 · Status: done (2026-12-17)

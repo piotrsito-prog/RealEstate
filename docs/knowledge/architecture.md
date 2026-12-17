@@ -231,6 +231,9 @@ Zasady wprowadzone w E1.10 (DATA-12, LLM-07):
 - **Scalanie automatyczne** (`merge.auto_merge`) używa tej samej funkcji `merge()` co ręczne (para `merge_candidate` ze stanem `merged`, `auto = true`) — rozdzielenie i blokada ponownego scalenia działają tak samo. Porównanie w oknie po cenie (równa cena), grupy łączone do najstarszej.
 - Oferent/agent z LLM w kolumnach `property` (tylko gdy portal nie podaje) — kontakt do porównań to suma nazw z ogłoszeń i z LLM.
 
+Zasady wprowadzone w E1.13 (RENT-06, CALC-12, WEB-17):
+- **Wariant próby najmu** jako parametr `variant` (`whole`/`split`) w dopasowaniu, akcjach RENT-05, mapie najmu, stronach i API; powiązania „split” w osobnej tabeli `property_rental_split` — kod ścieżki „całe” nie filtruje po wariancie. Obliczenie podziału (`calc.compute_split`) obok głównego, bez wpływu na okazję.
+
 Zasady wprowadzone w E1.12 (LLM-08, CALC-11):
 - **Ocena rzutu** osobnym wywołaniem `claude -p` z narzędziem `Read` (jedyny plik w katalogu tymczasowym) i własnym schematem (`llm/floorplan.py`); usługa `services/floorplan.py` (URL z migawki, pamięć podręczna obrazków, zapis `property.split_*`). Krok CLI po analizie treści, przełącznik `--floorplan/--no-floorplan` przekazywany przez zadania WWW.
 
