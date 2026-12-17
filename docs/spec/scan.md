@@ -2,7 +2,7 @@
 type: spec
 title: Skanowanie portali
 area: SCAN
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Skanowanie portali
@@ -64,3 +64,12 @@ Playwright używa **trwałego profilu przeglądarki** (zapamiętane ciasteczka).
 Wtyczka OLX (sprzedaż i najem) wg SCAN-01..09. Dane z `window.__PRERENDERED_STATE__`; wyniki wyszukiwania zawierają pełne dane ogłoszenia, więc strona ogłoszenia nie jest otwierana. Ogłoszenia OLX będące kopią Otodom (`partner.code = otodom_pl`, link `externalUrl`) nie tworzą nowej nieruchomości: gdy ogłoszenie Otodom jest w bazie — ogłoszenie OLX jest dołączane do jego nieruchomości (to samo ogłoszenie, nie zgadywanie — DATA-07 nie dotyczy); gdy nie — pozycja jest pomijana (złapie ją skan Otodom). Kopie Otodom wśród ofert najmu są pomijane. Pozycje promowane to zwykłe ogłoszenia (stałe ID) — przechodzą przez filtr lokalny.
 - Akceptacja: test na zapisanych stronach OLX (wyniki sprzedaży i najmu, ogłoszenie, kopia Otodom).
 - Etap: E3.1 · Status: done (2026-12-16; bezgłowa przeglądarka blokowana na OLX — skan tylko przez HTTP; kopie rozpoznawane po kluczu `ID…` z linku Otodom)
+
+### SCAN-11 — Statystyka skanu per portal
+Każdy skan zapisuje wiersz `scan_stat` na każdą parę (profil, portal): czasy (start, koniec, sekundy stron wyników, sekundy szczegółów i telefonów — najem: map ofert), strony (pobrane, zgłoszone przez portal, flaga limitu `max_pages`), liczniki, parametry (okno `max_age_days`, okno wysłane do portalu — hook wtyczki `sent_max_age_days`, `max_pages`), `published_at` najstarszego i najnowszego przyjętego ogłoszenia oraz najstarszego nowego, błędy, blokada; `job_run_id` przebiegu (NULL poza zadaniem).
+- Liczniki: **N** pobrane ze stron wyników (wszystkie pozycje); **F** odrzucone filtrem profilu; **D** znane z tego samego portalu — D1 to samo ogłoszenie (`portal_id`, także drugie wystąpienie w tym skanie), D2 ponowne wystawienie scalone automatycznie (DATA-12) z ogłoszeniem tego samego portalu; **S** nieruchomość już z innego portalu — S1 kopia dołączona do oryginału (SCAN-10), S2 scalona automatycznie z ogłoszeniem innego portalu; S? — otwarty kandydat do scalenia z ogłoszeniem innego portalu (wliczony w W); **K** kopie bez oryginału (pominięte); **W** nowe nieruchomości; **P** ogłoszenia ze zmianą ceny (z wyników i ze stron ogłoszeń). Bilans **N = F + D + S + K + W**.
+- Najem: D2, S2, S? puste (najem nie jest scalany); S = kopie z innego portalu pominięte; P = zmiany czynszu.
+- Szczegóły, telefony i mapy ofert są per portal — liczone w wierszu pierwszego profilu z tym portalem. Przy kilku profilach z tym samym portalem ogłoszenie liczy się w każdym wierszu (w drugim jako D1).
+- Przerwanie przebiegu (JOB-03) zapisuje wiersze do ostatniego punktu kontrolnego. Wycofanie przebiegu nie usuwa wierszy (ekran: „wycofany”, poza wnioskami). Wiersze są migawką z chwili skanu — późniejsze ręczne scal/rozdziel ich nie zmienia. `job_run.summary["scan"]` zostaje zbiorczy.
+- Akceptacja: testy serwisu skanu na fixtures (dwa portale z kopią OLX, ponowny skan ze zmianą ceny, D2, S2, S?, limit stron, przerwanie, bilans).
+- Etap: E1.16 · Status: done (2026-12-17)

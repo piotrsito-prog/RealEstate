@@ -2,7 +2,7 @@
 type: spec
 title: Konfiguracja i wartości domyślne
 area: CFG
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Konfiguracja
@@ -68,6 +68,13 @@ Wiele nazwanych profili (`search_profiles`), każdy: portal(e), typ transakcji, 
 | `scan.delay_s` | [2, 5] | losowe opóźnienie między zapytaniami |
 | `scan.fetch_phones` | true | „pokaż numer” portalu dla nowych ogłoszeń sprzedaży — tylko wtyczki z `fetch_phone` (Otodom/OLX nie: decyzja 0010) |
 | `scan.phones_from_description` | true | numer komórkowy z opisu ogłoszenia (SCAN-06) |
+| `scan_stats.lookback_runs` | 5 | ostatnie skany pary (profil, portal) brane do wniosków (WEB-20) |
+| `scan_stats.known_share_high_pct` | 90 | D/(N-F) — „okno za długie” |
+| `scan_stats.filtered_share_high_pct` | 90 | F/N — „filtr portalu nieskuteczny” |
+| `scan_stats.cross_share_high_pct` | 90 | S/(S+W) — „portal powiela inne” |
+| `scan_stats.no_new_runs` | 5 | skany sprzedaży bez nowych — „portal nic nie wnosi” |
+| `scan_stats.no_price_change_runs` | 10 | skany bez zmian cen — możliwa regresja parsera ceny |
+| `scan_stats.min_known_for_price_check` | 100 | … gdy znanych (D1) łącznie co najmniej tyle |
 | `merge.enabled` | true | wyszukiwanie kandydatów do scalenia po skanie (DATA-07) |
 | `merge.require_contact` | true | wymagany wspólny telefon lub biuro/agent |
 | `merge.area_tolerance_m2` | 0.5 | różnica metrażu |

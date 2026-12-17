@@ -7,6 +7,13 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — E1.16 statystyki skanów (done)
+- SCAN-11: tabela `scan_stat` (migracja 0016) — wiersz na parę (profil, portal) w każdym skanie: czasy, strony (pobrane / zgłoszone / limit), liczniki N F D1 D2 S1 S2 S? K W P, okno profilu i wysłane do portalu, `published_at`, błędy, blokada, `job_run_id`. Pytania otwarte rozstrzygnięte wg planu: nowe = **W**; D = D1 + D2; N liczy wszystkie pozycje, F osobno; bilans N = F + D + S + K + W.
+- WEB-20: `/stats/scans` (link ze „Statystyk”) — przebiegi z wierszami per portal, filtry, legenda, 9 reguł wniosków (progi `scan_stats:`); przebiegi sprzed E1.16 jako jeden wiersz zbiorczy. WEB-21: lista zmian cen ze skanu. API `GET /api/v1/stats/scans[/{id}/price-changes]`.
+- Odejścia od planu: dodatkowa kolumna `oldest_new_published_at` (reguła „nowe na brzegu okna” potrzebuje najstarszego **nowego**, nie przyjętego); dodatkowy próg `scan_stats.min_known_for_price_check` (100, z planu „D1 ≥ 100”); P liczy różne ogłoszenia (cena z wyników i ze strony ogłoszenia w jednym skanie = 1); drugie wystąpienie ogłoszenia w tym samym skanie liczy się jako D1; lista zmian cen tylko dla sprzedaży (najem nie ma historii czynszów); zaokrąglenie propozycji okna z hooka wtyczki `sent_max_age_days` zamiast stałej Otodom (portale bez hooka — „portal nie dostaje okna”); propozycja reguły 5 wskazuje refaktoryzację wtyczek E3.4 (po przenumerowaniu etapów E3).
+- Migracja 0016 sprawdzona na kopiach: bieżącej bazy (0016 → 0015 → 0016) i kopii zapasowej sprzed 0012 (0012 → 0016) — `foreign_key_check` pusty, `integrity_check ok`. Uwaga: prawdziwa baza została podniesiona do 0016 już w trakcie kroku przez serwer `serve --lan` uruchomiony (11:04) z drzewa roboczego gałęzi — tabela pusta, zmiana addytywna.
+- Prawdziwe dane: 7 przebiegów skanu sprzed E1.16 (tylko zbiorcze) — wnioski pojawią się po pierwszym skanie z nowym kodem. Ze zbiorczych widać: ostatni skan (#28) — 1415 odrzuconych filtrem (wcześniej 3–312; prawdopodobnie OLX bez filtra dzielnicy/wieku), P = 0 w sprzedaży w 4 ostatnich skanach przy 31–258 znanych; okazje tylko w jednym portalu: Otodom 70, OLX 1.
+
 ## 2026-12-17 — sortowanie wielopoziomowe listy (WEB-02)
 - Lista ofert: drugi i trzeci poziom sortowania (`sort2`/`order2`, `sort3`/`order3`) — formularz „Sortuj po / następnie po”, znacznik poziomu w nagłówku (▲2, ▼3), parametry adresu i API, pliki kryteriów (pola opcjonalne, tylko gdy ustawione). Klik w nagłówek zmienia pierwszy poziom; powtórzony klucz na niższym poziomie jest pomijany. Remisy na końcu rozstrzyga ID rosnąco (wcześniej przy malejącym — ID malejąco).
 

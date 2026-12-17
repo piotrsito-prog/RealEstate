@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Stos technologiczny
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Stos technologiczny
@@ -43,6 +43,8 @@ updated: 2026-12-16
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
 | pyproj (E2) | 3.8.0 |
+
+E1.16 bez nowych zależności (czasy: `time.monotonic`; nowa tabela `scan_stat`, migracja 0016).
 
 E3.1 bez nowych zależności: OLX przez httpx (stan strony `window.__PRERENDERED_STATE__`, parser `json`). Bezgłowe Chromium Playwright jest na OLX blokowane (403 CloudFront) — dla OLX przeglądarka nie jest zapasem; „pokaż numer” Otodom/OLX wymaga reCAPTCHA lub widocznej przeglądarki, więc telefonów z portali nie pobieramy ([decyzja 0010](../decisions/0010-telefony-bez-obchodzenia-zabezpieczen.md)).
 
