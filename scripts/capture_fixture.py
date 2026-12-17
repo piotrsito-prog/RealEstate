@@ -15,11 +15,17 @@ nazwiskami osób kontaktowych.
 OLX (`--portal olx`): `tests/fixtures/olx/NAZWA.html` z samym `window.__PRERENDERED_STATE__`
 (wyniki — wybrane `--ids` albo pierwsze N pozycji, ogłoszenie — `ad.ad`); bez zdjęć, osoby
 prywatne i numery telefonów w opisach zastąpione fikcyjnymi.
+
+Adresowo (`--portal adresowo [--from-html PLIK] [--ids …]`): `tests/fixtures/adresowo/NAZWA.html`
+— wyniki: `canonical`, licznik `re.totalOffers`, wybrane karty (bez zdjęć, opis skrócony),
+link `pagination-next`; ogłoszenie: JSON-LD (opis skrócony), nagłówek `#offer-navigation`,
+bloki „Opłaty/Kaucja/Oferta dodana”, nazwa biura. Zawsze z ukrytym `g-recaptcha` (jak portal).
 """
 
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import json
 import re
 import sys
@@ -136,18 +142,98 @@ def olx_main(a: argparse.Namespace) -> int:
     return 0
 
 
+# --- Adresowo -------------------------------------------------------------------------
+
+ADRESOWO_OUT = ROOT / "tests" / "fixtures" / "adresowo"
+RECAPTCHA = '<div class="g-recaptcha" data-sitekey="fixture" data-badge="inline"></div>'
+
+
+def _short(text: str, n: int = 300) -> str:
+    text = PHONE_RE.sub(FAKE_PHONE, text)
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + "…"
+
+
+def adresowo_trim(html: str, items: int, ids: set[str]) -> str:
+    from selectolax.lexbor import LexborHTMLParser
+
+    t = LexborHTMLParser(html)
+    for n in t.css("svg, picture source, style"):
+        n.decompose()
+    canon = t.css_first('link[rel="canonical"]')
+    head = canon.html if canon is not None else ""
+    cards = t.css("div[data-offer-card]")
+    detail = canon is not None and "/o/" in (canon.attributes.get("href") or "")
+    if not detail:
+        keep = [c for c in cards if c.attributes.get("data-id") in ids] if ids else cards[:items]
+
+        def short_p(m: re.Match[str]) -> str:
+            text = html_lib.escape(_short(html_lib.unescape(m.group(2)).strip()), quote=False)
+            return f"{m.group(1)}{text}{m.group(3)}"
+
+        total = re.search(r"re\.totalOffers\s*=\s*\d+;", html)
+        nxt = t.css_first('a[data-track="pagination-next"]')
+        body = "\n".join([
+            f"<script>{total.group(0) if total else ''}</script>", RECAPTCHA,
+            *(re.sub(r"(<p[^>]*>)([^<]{200,})(</p>)", short_p, c.html or "") for c in keep),
+            nxt.html if nxt is not None else "",
+        ])  # fmt: skip
+        return f"<!DOCTYPE html><html><head>{head}</head><body>\n{body}\n</body></html>\n"
+    lds = []
+    for sc in t.css('script[type="application/ld+json"]'):
+        data = json.loads(sc.text())
+        for node in data.get("@graph") or []:
+            if node.get("@type") == "Place" and node.get("description"):
+                node["description"] = _short(node["description"], 400)
+        lds.append(json.dumps(data, ensure_ascii=False, indent=1))
+    hdr = t.css_first("header#offer-navigation")
+    facts = [
+        li.html or "" for li in t.css("li")
+        if re.match(r"^\s*(Opłaty|Kaucja|Oferta)", li.text(separator=" ", strip=True))
+        and len(li.text()) < 200
+    ]  # fmt: skip
+    link = t.css_first('a[href^="/biuro-nieruchomosci/firma/"]')
+    agency = f"<p>Twoja wiadomość trafi do biura nieruchomości: {link.html}</p>" if link else ""
+    seller = ""
+    for marker in ("Ogłoszenie biura nieruchomości", "Oferta bezpośrednio od właściciela"):
+        if marker in t.body.text():
+            seller = f"<p>{marker}</p>"
+    body = "\n".join([
+        *(f'<script type="application/ld+json">{x}</script>' for x in lds),
+        hdr.html if hdr is not None else "", RECAPTCHA, "<ul>", *facts, "</ul>", seller, agency,
+    ])  # fmt: skip
+    return f"<!DOCTYPE html><html><head>{head}</head><body>\n{body}\n</body></html>\n"
+
+
+def adresowo_main(a: argparse.Namespace) -> int:
+    if a.from_html is not None:
+        html = a.from_html.read_text(encoding="utf-8")
+    else:
+        detail = "/o/" in a.url
+        with Fetcher(Scan()) as f:
+            html = f.get(a.url, portal="adresowo",
+                         expect="GeoCoordinates" if detail else "data-offer-card")  # fmt: skip
+    ids = set(a.ids.split(",")) if a.ids else set()
+    ADRESOWO_OUT.mkdir(parents=True, exist_ok=True)
+    out = ADRESOWO_OUT / f"{a.name}.html"
+    out.write_text(adresowo_trim(html, a.items, ids), encoding="utf-8", newline="\n")
+    print(f"{out} ({out.stat().st_size} B)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("url", nargs="?")
     ap.add_argument("name")
     ap.add_argument("--items", type=int, default=5)
     ap.add_argument("--from-json", type=Path, help="zapisany __NEXT_DATA__ zamiast pobierania")
-    ap.add_argument("--portal", choices=["otodom", "olx"], default="otodom")
-    ap.add_argument("--from-html", type=Path, help="OLX: zapisana strona zamiast pobierania")
-    ap.add_argument("--ids", help="OLX: ID ogłoszeń z wyników (po przecinku)")
+    ap.add_argument("--portal", choices=["otodom", "olx", "adresowo"], default="otodom")
+    ap.add_argument("--from-html", type=Path, help="OLX/Adresowo: zapisana strona")
+    ap.add_argument("--ids", help="OLX/Adresowo: ID ogłoszeń z wyników (po przecinku)")
     a = ap.parse_args()
     if a.portal == "olx":
         return olx_main(a)
+    if a.portal == "adresowo":
+        return adresowo_main(a)
     if a.from_json is not None:
         raw = a.from_json.read_text(encoding="utf-8")
     else:

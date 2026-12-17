@@ -49,7 +49,7 @@ class Paths(_Strict):
 
 class SearchProfile(_Strict):
     name: str = Field(min_length=1)
-    portals: list[Literal["otodom", "olx"]] = Field(default_factory=lambda: ["otodom"])
+    portals: list[Literal["otodom", "olx", "adresowo"]] = Field(default_factory=lambda: ["otodom"])
     transaction: Literal["sale", "rent"]
     city: str = "Warszawa"
     districts: list[str] = Field(default_factory=list)

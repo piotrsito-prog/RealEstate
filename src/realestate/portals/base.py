@@ -41,6 +41,8 @@ class ListingSummary:
     agency_name: str | None = None
     is_business: bool | None = None
     published_at: datetime | None = None
+    #: `published_at` oszacowane (Adresowo: z numeru ID — SCAN-02), nie podane przez portal
+    published_at_estimated: bool = False
     market: Market | None = None
     promoted: bool = False
     #: promień przybliżenia pinezki na mapie portalu (m); 0 = dokładna
@@ -81,6 +83,10 @@ class ListingDetail:
     agency_name: str | None = None
     agent_name: str | None = None
     is_business: bool | None = None
+    #: data dodania ze strony ogłoszenia (Adresowo: „dodana wczoraj”, dokładna do 7 dni)
+    published_at: datetime | None = None
+    #: górna granica daty, gdy strona podaje tylko „ponad tydzień/miesiąc temu”
+    published_before: datetime | None = None
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
 
@@ -89,6 +95,8 @@ class SearchPage:
     items: list[ListingSummary]
     current_page: int
     total_pages: int
+    #: licznik portalu przekracza limit stron — część ofert poza zasięgiem listy (SCAN-11)
+    truncated: bool = False
 
 
 class Portal(Protocol):
@@ -125,6 +133,11 @@ class PhonePortal(Protocol):
     def fetch_phone(self, portal_id: str, url: str, fetcher: PageFetcher) -> str | None: ...
 
 
+def detail_marker(portal: Portal) -> str:
+    """Znacznik zwykłej strony ogłoszenia (`detail_marker`, domyślnie `page_marker`)."""
+    return getattr(portal, "detail_marker", None) or portal.page_marker
+
+
 def supports_phone(portal: object) -> bool:
     return callable(getattr(portal, "fetch_phone", None))
 
@@ -138,8 +151,8 @@ def register(portal: Portal) -> Portal:
 
 
 def get_portal(name: str) -> Portal | None:
-    if not _REGISTRY:
-        from . import olx, otodom  # noqa: F401 — rejestracja przy imporcie
+    if name not in _REGISTRY:
+        from . import adresowo, olx, otodom  # noqa: F401 — rejestracja przy imporcie
     return _REGISTRY.get(name)
 
 
