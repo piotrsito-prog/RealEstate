@@ -134,7 +134,8 @@ Przycisk na szczegółach: „Pokaż lokalizację lub zmień na mapie”; mapa z
 
 ### WEB-17 — Przychód z najmu: całe mieszkanie i po podziale
 Dla mieszkań z RENT-06 sekcja przychodu z najmu w dwóch kolumnach: „całe mieszkanie” (jak dotąd) i „po podziale (2 × …)” z kosztem adaptacji i ROI (CALC-12); pod nią próba najmu wariantu podziału z edycją jak dla całego mieszkania (tabela, „edytuj z mapy”).
-- Etap: E1.13 · Status: planned
+- Szczegóły: tabela „całe mieszkanie | po podziale na dwa” (najem, adaptacja z edycją, inwestycja, netto, ROI, „mało danych” przy próbie < `rental_match.min_samples`), sekcja `_split_rent.html` z próbą (wyklucz/przywróć, dodanie po linku), mapa `/properties/{id}/rentals/map?variant=split`. Lista: kolumna „ROI podział”, sortowanie `roi_split`, filtr `roi_split_min/max`. API: `?variant=split` przy `rental-map`, `rentals/link`, `DELETE`/`PATCH …/rentals/{id}`, `POST …/rentals`; szczegóły — `split_rentals`.
+- Etap: E1.13 · Status: done (2026-12-17)
 
 ### WEB-18 — Edycja kosztu remontu i umeblowania
 W sekcji kosztów na szczegółach pola edycji kwot remontu i umeblowania z wartością bieżącą i „przywróć wyliczenie” (CALC-10); API.

@@ -9,11 +9,13 @@
 {% block content %}
 <p><a href="/properties/{{ p.id }}">‹ szczegóły nieruchomości</a>
   {{ map_button("/properties/" ~ p.id ~ "/comparables/map", "Próba rabatu na mapie") }}
-  {{ map_button("/properties/" ~ p.id ~ "/map", "Okolica") }}</p>
-<h1>Oferty najmu z mapy: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
+  {{ map_button("/properties/" ~ p.id ~ "/map", "Okolica") }}
+  {% if m.variant == 'split' %}{{ map_button("/properties/" ~ p.id ~ "/rentals/map", "Najem całego mieszkania") }}{% endif %}</p>
+{% set vq = '?variant=split' if m.variant == 'split' else '' %}
+<h1>{% if m.variant == 'split' %}Najem po podziale (lokale ok. {{ m.target_area_m2|num }} m²){% else %}Oferty najmu{% endif %} z mapy: {{ p.address }}{% if p.district %}, {{ p.district }}{% endif %}</h1>
 {% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
 <p id="map-summary">
-  {{ p.area_m2|num }} m²{% if p.rooms %}, {{ p.rooms }} pok.{% endif %} ·
+  {{ p.area_m2|num }} m²{% if p.rooms %}, {{ p.rooms }} pok.{% endif %}{% if m.variant == 'split' %} → 2 lokale ok. {{ m.target_area_m2|num }} m² (pokoje dowolne){% endif %} ·
   {% if m.analysis %}najem (mediana) <strong data-k="monthly_rent">{{ m.analysis.monthly_rent|money }}</strong> zł/mies.
   z <span data-k="rent_sample_size">{{ m.analysis.rent_sample_size }}</span> ofert · ROI <strong data-k="roi_pct">{{ m.analysis.roi_pct|pct }}</strong>{% else %}brak analizy{% endif %}
 </p>
@@ -33,7 +35,7 @@
 <p class="muted" id="poi-status"></p>
 <script type="application/json" id="map-data">{{ m|tojson }}</script>
 
-<form id="link-form" method="post" action="/properties/{{ p.id }}/rentals/link">
+<form id="link-form" method="post" action="/properties/{{ p.id }}/rentals/link{{ vq }}">
   <button type="submit">Dodaj zaznaczone do porównania</button>
 </form>
 <table class="list" id="rental-table">
@@ -52,9 +54,9 @@
     <td><span class="dot st-{{ x.state }}"></span> {{ STATE_LABELS[x.state] }}{% if x.manual %} · ręczna{% endif %}</td>
     <td>
       {% if x.state == 'compared' %}
-      <form method="post" action="/properties/{{ p.id }}/rentals/{{ x.id }}/unlink" class="inline"><button data-act="unlink" data-id="{{ x.id }}">Usuń z porównania</button></form>
+      <form method="post" action="/properties/{{ p.id }}/rentals/{{ x.id }}/unlink{{ vq }}" class="inline"><button data-act="unlink" data-id="{{ x.id }}">Usuń z porównania</button></form>
       {% else %}
-      <form method="post" action="/properties/{{ p.id }}/rentals/link" class="inline"><input type="hidden" name="rental_ids" value="{{ x.id }}"><button data-act="link" data-id="{{ x.id }}">Dodaj</button></form>
+      <form method="post" action="/properties/{{ p.id }}/rentals/link{{ vq }}" class="inline"><input type="hidden" name="rental_ids" value="{{ x.id }}"><button data-act="link" data-id="{{ x.id }}">Dodaj</button></form>
       {% endif %}
     </td>
   </tr>

@@ -36,7 +36,7 @@
       <select name="heating" multiple size="4">
         {% for v, label in heating_labels.items() %}<option value="{{ v }}" {% if v in c.heating %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select></label>
-    {% for key, label in [("price", "Cena"), ("price_m2", "zł/m²"), ("area", "Metraż"), ("rooms", "Pokoje"), ("roi", "ROI %"), ("discount", "Rabat vs oferty %"), ("discount_rcn", "Rabat vs RCN %")] %}
+    {% for key, label in [("price", "Cena"), ("price_m2", "zł/m²"), ("area", "Metraż"), ("rooms", "Pokoje"), ("roi", "ROI %"), ("roi_split", "ROI podział %"), ("discount", "Rabat vs oferty %"), ("discount_rcn", "Rabat vs RCN %")] %}
     <label>{{ label }}
       <span class="range">
         <input type="number" step="any" name="{{ key }}_min" value="{{ c[key ~ '_min'] if c[key ~ '_min'] is not none else '' }}" placeholder="od">
@@ -136,6 +136,7 @@
     <td class="n">{{ r.total_investment|money }}</td>
     <td class="n">{{ r.annual_rent_net|money }}</td>
     <td class="n strong">{{ r.roi_pct|pct }}</td>
+    <td class="n">{{ r.roi_split|pct }}</td>
     <td class="n">{{ r.cash_on_cash_pct|pct }}</td>
     <td class="n">{{ r.discount_pct|pct }}</td>
     <td class="n">{{ r.discount_rcn_pct|pct }}{% if r.rcn_sample_size is not none and r.discount_rcn_pct is none %}<br><small title="za mało transakcji RCN">n={{ r.rcn_sample_size }}</small>{% endif %}</td>

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -23,6 +23,8 @@ from . import actions
 from .deps import get_cfg, get_session, killer, launcher
 
 router = APIRouter(prefix="/api/v1", tags=["api"])
+# RENT-06: próba najmu „whole” (całe mieszkanie) albo „split” (po podziale na dwa)
+VariantQ = Annotated[Literal["whole", "split"], Query(description="wariant próby najmu")]
 
 SessionDep = Annotated[Session, Depends(get_session)]
 CfgDep = Annotated[AppConfig, Depends(get_cfg)]
@@ -261,20 +263,22 @@ def analyze_property(
 
 @router.post("/properties/{property_id}/rentals", summary="Dodaj ofertę najmu po linku (RENT-05)")
 def add_rental(
-    property_id: int, body: RentalUrl, request: Request, session: SessionDep, cfg: CfgDep
-) -> dict[str, Any]:
+    property_id: int, body: RentalUrl, request: Request, session: SessionDep, cfg: CfgDep,
+    variant: VariantQ = "whole",
+) -> dict[str, Any]:  # fmt: skip
     prop = actions.get_property(session, property_id)
-    actions.add_rental(request, session, cfg, prop, body.url)
+    actions.add_rental(request, session, cfg, prop, body.url, variant)
     return _detail(session, cfg, property_id)
 
 
 @router.patch("/properties/{property_id}/rentals/{rental_id}",
               summary="Wyklucz/przywróć ofertę dla nieruchomości (RENT-05)")  # fmt: skip
 def patch_property_rental(
-    property_id: int, rental_id: int, body: ExcludedBody, session: SessionDep, cfg: CfgDep
-) -> dict[str, Any]:
+    property_id: int, rental_id: int, body: ExcludedBody, session: SessionDep, cfg: CfgDep,
+    variant: VariantQ = "whole",
+) -> dict[str, Any]:  # fmt: skip
     prop = actions.get_property(session, property_id)
-    actions.set_excluded(session, cfg, prop, rental_id, body.excluded)
+    actions.set_excluded(session, cfg, prop, rental_id, body.excluded, variant)
     return _detail(session, cfg, property_id)
 
 
@@ -294,9 +298,11 @@ class RentalIds(BaseModel):
 
 @router.get("/properties/{property_id}/rental-map",
             summary="Oferty najmu na mapie wokół nieruchomości (WEB-12)")  # fmt: skip
-def get_rental_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str, Any]:
+def get_rental_map(
+    property_id: int, session: SessionDep, cfg: CfgDep, variant: VariantQ = "whole"
+) -> dict[str, Any]:
     prop = actions.get_property(session, property_id)
-    return actions.rental_map(session, cfg, prop)
+    return actions.rental_map(session, cfg, prop, variant)
 
 
 @router.get("/properties/{property_id}/area-map", summary="Mapa okolicy (WEB-14)")
@@ -338,21 +344,23 @@ def get_sale_map(property_id: int, session: SessionDep, cfg: CfgDep) -> dict[str
 @router.post("/properties/{property_id}/rentals/link",
              summary="Dodaj oferty najmu z bazy do porównania (WEB-12, RENT-05)")  # fmt: skip
 def link_rentals(
-    property_id: int, body: RentalIds, session: SessionDep, cfg: CfgDep
-) -> dict[str, Any]:
+    property_id: int, body: RentalIds, session: SessionDep, cfg: CfgDep,
+    variant: VariantQ = "whole",
+) -> dict[str, Any]:  # fmt: skip
     prop = actions.get_property(session, property_id)
-    actions.link_rentals(session, cfg, prop, body.rental_ids)
-    return actions.rental_map(session, cfg, prop)
+    actions.link_rentals(session, cfg, prop, body.rental_ids, variant)
+    return actions.rental_map(session, cfg, prop, variant)
 
 
 @router.delete("/properties/{property_id}/rentals/{rental_id}",
                summary="Usuń ofertę najmu z porównania (WEB-12, RENT-05)")  # fmt: skip
 def unlink_rental(
-    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep
-) -> dict[str, Any]:
+    property_id: int, rental_id: int, session: SessionDep, cfg: CfgDep,
+    variant: VariantQ = "whole",
+) -> dict[str, Any]:  # fmt: skip
     prop = actions.get_property(session, property_id)
-    actions.unlink_rental(session, cfg, prop, rental_id)
-    return actions.rental_map(session, cfg, prop)
+    actions.unlink_rental(session, cfg, prop, rental_id, variant)
+    return actions.rental_map(session, cfg, prop, variant)
 
 
 class ComparableRef(BaseModel):

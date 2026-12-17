@@ -31,3 +31,7 @@ Wartości liczbowe są w konfiguracji ([config.md](../spec/config.md)); tu — z
 Prowizja podana w ogłoszeniu (LLM) jest traktowana jako kwota końcowa (bez doliczania VAT).
 
 **Rabat vs oferty** (CALC-06) liczony z ogłoszeń w bazie — są to oferty przefiltrowane profilami skanu (np. maks. cena/m²), więc mediana bywa zaniżona, a rabaty mniejsze niż rynkowe. Decyzja użytkownika 2026-12-14: akceptujemy, docelowe źródło porównania — RCN (E2).
+
+## Adaptacja mieszkania do podziału (E1.13, 2026-12-17)
+- Koszt podziału na dwa lokale (ścianka, drugie wejście/korytarz, druga łazienka i aneks na tym samym pionie, instalacje) przyjęty ryczałtowo: `split.adaptation_cost` = 40 000 zł + 0 zł/m² — wartość robocza z planu E1.13, bez źródła rynkowego; do potwierdzenia/zmiany przez użytkownika, edytowalna dla oferty.
+- Podział może wymagać zgody wspólnoty/spółdzielni i zmian w księdze wieczystej (wyodrębnienie lokali) — koszty formalne nie są liczone.

@@ -119,6 +119,10 @@ split:                      # potencjał podziału z rzutu (LLM-08, CALC-11)
   area_min_m2: 45
   area_max_m2: 80
   floorplan_in_analyze: true  # analyze ocenia też rzuty przeanalizowanych (sonnet z obrazkiem)
+  rent_min_area_m2: 45        # przychód po podziale na dwa lokale dla większych (RENT-06, CALC-12)
+  adaptation_cost:            # koszt adaptacji: stała + zł/m² (edytowalny dla oferty)
+    fixed: 40000
+    per_m2: 0
 
 llm:
   provider: claude_cli          # claude_cli | anthropic_api | google

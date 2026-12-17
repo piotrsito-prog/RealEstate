@@ -99,6 +99,28 @@ def formulas(a: Analysis | None) -> dict[str, str]:
             f", {num(a.rcn_radius_m or 0, 0)} m"
         )
 
+    sp = inputs.get("split") or {}  # CALC-12
+    if a.rent_split is not None and sp:
+        n = len(sp.get("rent_sample") or [])
+        out["rent_split"] = (
+            f"2{M}mediana z {n} ofert ok. {num(sp.get('target_area_m2') or 0)}\u00a0m²"
+            + (f" w promieniu {sp['radius_m']} m" if sp.get("radius_m") else "")
+        )
+    if a.split_adaptation_cost is not None:
+        if sp.get("adaptation_override") is not None:
+            out["split_adaptation_cost"] = MANUAL
+        else:
+            ac = ((conf.get("split") or {}).get("adaptation_cost")) or {}
+            out["split_adaptation_cost"] = (
+                f"{money(ac.get('fixed', 0))} + {money(ac.get('per_m2', 0))}\u00a0zł/m²"
+                f"{M}{num(area)}\u00a0m²"
+            )
+    if a.roi_split is not None:
+        out["roi_split"] = (
+            f"netto {money(a.split_annual_rent_net)} / (inwestycja + adaptacja) "
+            f"{money(a.split_total_investment)}"
+        )
+
     out["loan_amount"] = f"cena{M}(100 − {num(loan.down_payment_pct)}) %"
     out["loan_monthly_payment"] = f"rata równa: {_pct(loan.interest_pct)} rocznie, {loan.years} lat"
     out["own_funds"] = "inwestycja − kredyt"

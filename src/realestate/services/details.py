@@ -33,7 +33,8 @@ FIELD_LABELS = {
     "split_potential": "Potencjał podziału (rzut)",
 }  # fmt: skip
 FIELD_ORDER = list(FIELD_LABELS)  # tabela „Dane (edycja)”
-COST_LABELS = {"renovation_cost": "Remont [zł]", "furnishing_cost": "Umeblowanie [zł]"}
+COST_LABELS = {"renovation_cost": "Remont [zł]", "furnishing_cost": "Umeblowanie [zł]",
+               "split_adaptation_cost": "Adaptacja do podziału [zł]"}  # fmt: skip
 assert set(FIELD_ORDER) | set(COST_FIELDS) == set(FIELD_TYPES)
 
 
@@ -61,6 +62,7 @@ class PropertyDetail:
     llm: LlmResult | None
     listings: list[dict[str, Any]] = field(default_factory=list)
     rentals: list[dict[str, Any]] = field(default_factory=list)
+    split_rentals: list[dict[str, Any]] = field(default_factory=list)  # RENT-06
     comparables: list[ComparableRow] = field(default_factory=list)
     formulas: dict[str, str] = field(default_factory=dict)  # WEB-13
     costs: dict[str, FieldView] = field(default_factory=dict)  # CALC-10, WEB-18
@@ -94,6 +96,7 @@ class PropertyDetail:
             | {"computed_at": a.computed_at.isoformat(), "formulas": self.formulas},
             "listings": self.listings,
             "rentals": self.rentals,
+            "split_rentals": self.split_rentals,
             "comparables": [c.as_dict() for c in self.comparables],
             "rcn": self.rcn,
             "split": {  # LLM-08, CALC-11
@@ -171,8 +174,19 @@ def property_detail(
                 for h in sorted(lst.price_history, key=lambda h: (h.observed_at, h.id))
             ],
         })  # fmt: skip
+    rentals = _rental_rows(prop.rental_links)
+    return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
+                          listings=listings, rentals=rentals,
+                          split_rentals=_rental_rows(prop.split_rental_links),
+                          comparables=sample_rows(session, prop, a),
+                          formulas=formulas(a), costs=costs,
+                          rcn=rcn_section(session, cfg, prop, a))  # fmt: skip
+
+
+def _rental_rows(links_in) -> list[dict[str, Any]]:
+    """Powiązane oferty najmu (wariant „całe” albo „po podziale”) od najbliższych."""
     rentals = []
-    links = sorted(prop.rental_links, key=lambda x: (x.distance_m is None, x.distance_m or 0))
+    links = sorted(links_in, key=lambda x: (x.distance_m is None, x.distance_m or 0))
     for link in links:
         r = link.rental
         rentals.append({
@@ -183,8 +197,4 @@ def property_detail(
             "precision": _plain(r.geo_precision), "active": r.active, "ignored": r.ignored,
             "excluded": link.excluded, "manual": link.manual, "auto": link.auto,
         })  # fmt: skip
-    return PropertyDetail(row=row, prop=prop, fields=fields, analysis=a, llm=llm,
-                          listings=listings, rentals=rentals,
-                          comparables=sample_rows(session, prop, a),
-                          formulas=formulas(a), costs=costs,
-                          rcn=rcn_section(session, cfg, prop, a))  # fmt: skip
+    return rentals

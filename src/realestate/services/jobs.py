@@ -436,8 +436,9 @@ def rollback_run(session: Session, cfg: AppConfig, run: JobRun) -> dict[str, int
             session.delete(lst)  # z historią cen (cascade)
             out["listings"] += 1
         for r in session.scalars(select(Rental).where(Rental.first_seen_at >= since)):
-            affected |= {link.property_id for link in r.property_links}
-            for link in list(r.property_links):
+            links = [*r.property_links, *r.split_links]  # RENT-06: także próba podziału
+            affected |= {link.property_id for link in links}
+            for link in links:
                 session.delete(link)
             session.delete(r)
             out["rentals"] += 1

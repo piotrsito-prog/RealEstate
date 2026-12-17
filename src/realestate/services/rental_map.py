@@ -21,7 +21,7 @@ from realestate.db.models import Analysis, Property, Rental
 from realestate.geo import haversine_m
 from realestate.geo.distance import bbox
 
-from .matching import MATCHABLE_PRECISION, fits
+from .matching import MATCHABLE_PRECISION, Variant, fits, links_of, target
 from .properties import effective_value, has_override
 from .scan import rentals_for_average
 
@@ -97,14 +97,16 @@ def _plain(v: Any) -> Any:
 
 
 def rental_map(
-    session: Session, cfg: AppConfig, prop: Property, now: datetime | None = None
-) -> dict[str, Any]:
+    session: Session, cfg: AppConfig, prop: Property, now: datetime | None = None,
+    variant: Variant = "whole",
+) -> dict[str, Any]:  # fmt: skip
+    """`variant="split"` — próba „po podziale” (RENT-06): metraż ok. połowy, pokoje dowolne."""
     now = now or utcnow()
     point = property_point(prop)
     lat, lon = point["lat"], point["lon"]
     radius = cfg.rental_match.map_radius_m
-    area, rooms = effective_value(prop, "area_m2"), effective_value(prop, "rooms")
-    links = {link.rental_id: link for link in prop.rental_links}
+    area, rooms = target(prop, variant)
+    links = {link.rental_id: link for link in links_of(prop, variant)}
     lat0, lat1, lon0, lon1 = bbox(lat, lon, radius)
     q = select(Rental).where(
         rentals_for_average(cfg, now),
@@ -139,22 +141,30 @@ def rental_map(
     a = session.scalar(
         select(Analysis).where(Analysis.property_id == prop.id).order_by(Analysis.id.desc())
     )
+    inputs = (a.inputs or {}) if a is not None else {}
+    if variant == "split":
+        used = (inputs.get("split") or {}).get("radius_m")
+        summary = None if a is None else {
+            "monthly_rent": a.rent_split, "rent_sample_size": a.split_sample_size,
+            "roi_pct": a.roi_split, "low_data": (a.split_sample_size or 0)
+            < cfg.rental_match.min_samples,
+        }  # fmt: skip
+    else:
+        used = inputs.get("rent_radius_m")
+        summary = None if a is None else {
+            "monthly_rent": a.monthly_rent, "rent_sample_size": a.rent_sample_size,
+            "roi_pct": a.roi_pct, "low_data": a.low_data,
+        }  # fmt: skip
     return {
+        "variant": variant,
+        "target_area_m2": area,
         "property": point,
         "rings_m": [x for x in RINGS_M if x < radius],
         "max_radius_m": radius,
         "poi_radius_m": cfg.map.poi_radius_m,
-        "match_radius_m": ((a.inputs or {}).get("rent_radius_m") if a is not None else None)
-        or cfg.rental_match.radius_m,
+        "match_radius_m": used or cfg.rental_match.radius_m,
         "rentals": rentals,
         "district_only": district_only,
         "counts": {s: sum(1 for x in rentals if x["state"] == s) for s in STATE_ORDER},
-        "analysis": None
-        if a is None
-        else {
-            "monthly_rent": a.monthly_rent,
-            "rent_sample_size": a.rent_sample_size,
-            "roi_pct": a.roi_pct,
-            "low_data": a.low_data,
-        },
+        "analysis": summary,
     }  # fmt: skip

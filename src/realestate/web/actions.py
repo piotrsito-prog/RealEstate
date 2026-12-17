@@ -49,9 +49,10 @@ def recalc_one(session: Session, cfg: AppConfig, prop: Property):
     return recalc(session, cfg, [prop.id], any_state=True)
 
 
-def set_excluded(session: Session, cfg: AppConfig, prop: Property, rental_id: int, value: bool):
+def set_excluded(session: Session, cfg: AppConfig, prop: Property, rental_id: int, value: bool,
+                 variant: str = "whole"):  # fmt: skip
     try:
-        return ra.set_excluded(session, cfg, prop, rental_id, value)
+        return ra.set_excluded(session, cfg, prop, rental_id, value, variant=variant)
     except ra.RentalAdminError as e:
         raise HTTPException(404, str(e)) from e
 
@@ -63,11 +64,12 @@ def set_ignored(session: Session, cfg: AppConfig, rental_id: int, value: bool):
         raise HTTPException(404, str(e)) from e
 
 
-def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Property, url: str):
+def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Property, url: str,
+               variant: str = "whole"):  # fmt: skip
     fetcher = request.app.state.make_fetcher(cfg)
     geocoder = request.app.state.make_geocoder(cfg)
     try:
-        return ra.add_by_url(session, cfg, prop, url.strip(), fetcher, geocoder)
+        return ra.add_by_url(session, cfg, prop, url.strip(), fetcher, geocoder, variant=variant)
     except ra.RentalAdminError as e:
         session.rollback()
         raise HTTPException(422, str(e)) from e
@@ -76,9 +78,10 @@ def add_rental(request: Request, session: Session, cfg: AppConfig, prop: Propert
         _close(geocoder)
 
 
-def rental_map(session: Session, cfg: AppConfig, prop: Property) -> dict[str, Any]:
+def rental_map(session: Session, cfg: AppConfig, prop: Property,
+               variant: str = "whole") -> dict[str, Any]:  # fmt: skip
     try:
-        return rmap.rental_map(session, cfg, prop)
+        return rmap.rental_map(session, cfg, prop, variant=variant)
     except rmap.NoLocation as e:
         raise HTTPException(409, str(e)) from e
 
@@ -109,17 +112,19 @@ def sale_map(session: Session, cfg: AppConfig, prop: Property) -> dict[str, Any]
         raise HTTPException(409, str(e)) from e
 
 
-def link_rentals(session: Session, cfg: AppConfig, prop: Property, ids: list[int]):
+def link_rentals(session: Session, cfg: AppConfig, prop: Property, ids: list[int],
+                 variant: str = "whole"):  # fmt: skip
     try:
-        return ra.link_rentals(session, cfg, prop, ids)
+        return ra.link_rentals(session, cfg, prop, ids, variant=variant)
     except ra.RentalAdminError as e:
         session.rollback()
         raise HTTPException(404, str(e)) from e
 
 
-def unlink_rental(session: Session, cfg: AppConfig, prop: Property, rental_id: int):
+def unlink_rental(session: Session, cfg: AppConfig, prop: Property, rental_id: int,
+                  variant: str = "whole"):  # fmt: skip
     try:
-        return ra.unlink(session, cfg, prop, rental_id)
+        return ra.unlink(session, cfg, prop, rental_id, variant=variant)
     except ra.RentalAdminError as e:
         raise HTTPException(404, str(e)) from e
 

@@ -132,9 +132,10 @@
   function act(kind, ids) {
     if (!ids.length) return;
     var base = "/api/v1/properties/" + pid + "/rentals/";
+    var q = data.variant === "split" ? "?variant=split" : "";  // RENT-06: próba „po podziale”
     var req = kind === "link"
-      ? M.api(base + "link", M.jsonBody("POST", { rental_ids: ids }))
-      : M.api(base + ids[0], { method: "DELETE" });
+      ? M.api(base + "link" + q, M.jsonBody("POST", { rental_ids: ids }))
+      : M.api(base + ids[0] + q, { method: "DELETE" });
     req.then(function (j) { data = j; map.closePopup(); render(); })
       .catch(function (e) { alert("Nie udało się: " + e.message); });
   }

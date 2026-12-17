@@ -93,3 +93,7 @@ Para aktywnych, niescalonych nieruchomości jest scalana automatycznie (bez potw
 - Zapis: para w `merge_candidate` ze stanem `merged` i `auto = true`, powody zaczynają się od „scalono automatycznie”. Grupa > 2: każda młodsza do najstarszej; para z najstarszą odrzucona — zostaje osobno. Wywołanie po `find_candidates` w skanie, na końcu `analyze` (gdy coś przeanalizowano) i ręcznie `merge auto`; liczba w wyniku przebiegu (`auto_merged`).
 - Akceptacja: test — para spełniająca wszystkie warunki scalona, różnica ceny 1 zł — nie; po rozdzieleniu kolejny przebieg nie scala.
 - Etap: E1.10 · Status: done (2026-12-16)
+
+### DATA-13 — Próba najmu wariantu podziału
+Tabela `property_rental_split` (jak `property_rental`: `distance_m`, `auto`, `excluded`, `manual`) — powiązania z ofertami najmu dla wariantu „po podziale” (RENT-06); kolumny wyniku w `analysis` (CALC-12). Migracja 0015.
+- Etap: E1.13 · Status: done (2026-12-17)
