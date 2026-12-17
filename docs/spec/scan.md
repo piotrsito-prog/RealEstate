@@ -7,7 +7,7 @@ updated: 2026-12-16
 
 # Skanowanie portali
 
-Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wtyczki po refaktoryzacji pod łatwe dodawanie portali (E3.2): Oferty.net (E3.3), Nieruchomosci-online.pl (E3.4), Adresowo.pl (E3.5), Morizon (E3.6), Gratka.pl (E3.7), Domiporta.pl (E3.8), RynekPierwotny.pl (E3.9). Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md).
+Portale: **Otodom** (E1 — sprzedaż i najem), **OLX** (E3.1), kolejne jako wtyczki wg [planu E3](../plans/E3.md): Adresowo.pl (E3.2), Oferty.net (E3.3), refaktoryzacja wtyczek (E3.4), Gratka.pl (E3.5), Morizon (E3.6), Nieruchomosci-online.pl (E3.7), Domiporta.pl (E3.8), RynekPierwotny.pl (E3.9). Wiedza o portalach: [otodom.md](../knowledge/otodom.md), [olx.md](../knowledge/olx.md).
 
 ### SCAN-01 — Interfejs wtyczki portalu
 Każdy portal to wtyczka o wspólnym interfejsie (`realestate.portals.base.Portal`): `search_urls(profile) -> list[str]`, `page_url(url, page)`, `parse_search(html) -> SearchPage[ListingSummary]`, `parse_detail(html) -> ListingDetail` oraz `page_marker` (znacznik strony z danymi). Wtyczka nie pobiera stron sama — robi to wspólny `Fetcher` (opóźnienia, ponowienia, blokady, Playwright), więc parsowanie testujemy na zapisanych stronach. Opcjonalnie `fetch_phone(listing, fetcher) -> str | None` — telefon z portalu (SCAN-06). Dodanie portalu nie wymaga zmian poza wtyczką i rejestracją (`register()`).
