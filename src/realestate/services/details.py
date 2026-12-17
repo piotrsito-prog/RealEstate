@@ -166,6 +166,7 @@ def property_detail(
             "id": lst.id, "portal": lst.portal, "portal_id": lst.portal_id, "url": lst.url,
             "title": lst.title, "price": lst.price, "active": lst.active,
             "published_at": lst.published_at.isoformat() if lst.published_at else None,
+            "published_at_estimated": lst.published_at_estimated,
             "first_seen_at": lst.first_seen_at.isoformat(), "agency_name": lst.agency_name,
             "agent_name": lst.agent_name, "phone": lst.phone, "is_business": lst.is_business,
             "phone_source": lst.phone_source,

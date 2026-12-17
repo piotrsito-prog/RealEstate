@@ -55,3 +55,5 @@ weryfikacja rozłożona na dni.
 - Oferty.net nie jest odkładane — integrowane po Adresowo; ponowna weryfikacja na Otodom zbędna.
 - „Wtyczkę zwiadowczą” zastępuje pełna wtyczka + **statystyki skanów per portal** (E1.16, SCAN-11/WEB-20): udział nowych, kopii, okazje tylko z portalu. Progi z pkt 1 stosowane po 2 tygodniach dziennych skanów; poniżej 5 % i bez okazji — portal usuwany z profili (wtyczka zostaje).
 - Pkt 5 bez zmian co do istoty: refaktoryzacja po dwóch nowych portalach (E3.4).
+
+**Uzupełnienie 2026-12-17 (E3.2).** Adresowo zintegrowane jako wtyczka (SCAN-12). Ocena wkładu po 2 tygodniach wg [E3](../plans/E3.md) pkt 4 na statystykach skanów (E1.16). Scalanie z metrażem zaokrąglonym: [0013](0013-scalanie-przy-metrazu-zaokraglonym.md).

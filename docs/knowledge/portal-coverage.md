@@ -1,7 +1,7 @@
 ---
 type: concept
 title: Pokrycie portali — ile nowych ofert wnoszą kolejne portale
-updated: 2026-12-16
+updated: 2026-12-17
 sources: [../sources/portal-coverage-2026-12/README.md, ../sources/e31-check-2026-12-16.md]
 ---
 
@@ -64,3 +64,12 @@ Mała próba w oknie (Adresowo 30), weryfikacja na Otodom przerwana po 21 zapyta
 AWS WAF — [otodom.md](otodom.md)), daty Adresowo szacowane z numeru ogłoszenia, okazje bez LLM
 i RCN (rabat wobec mediany ofert z bazy, zaniżonej filtrami profili). Wyniki to jedna próbka
 z 2026-12-16 — do potwierdzenia wtyczką zwiadowczą (decyzja 0011).
+
+## Wdrożenie Adresowo (E3.2, 2026-12-17)
+
+Adresowo zintegrowane (SCAN-12). Wkład oceniany na statystykach skanów (E1.16) po 2 tygodniach wg
+[E3](../plans/E3.md) pkt 4. Uwaga dla oceny: F/N będzie wysokie z założenia (portal nie przyjmuje
+filtrów w adresie — wniosek „filtered” ma poziom informacji z dopiskiem). Duplikaty z Otodom
+przy metrażu zaokrąglonym: [decyzja 0013](../decisions/0013-scalanie-przy-metrazu-zaokraglonym.md);
+po pobraniu szczegółów metraż jest dokładny. Pierwszy skan profilu Ochota (14 dni): 2 nowe z 111
+([e32-check](../sources/e32-check-2026-12-17.md)).

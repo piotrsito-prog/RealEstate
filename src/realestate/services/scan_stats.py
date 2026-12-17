@@ -258,6 +258,13 @@ def _gaps(rows: list[Row]) -> list[float]:
 SentWindow = Callable[[str, int], "int | bool | None"]
 
 
+def local_filters_only(portal: str) -> bool:
+    """Wtyczka nie wysyła filtrów w adresie (Adresowo) — cecha `local_filters_only`."""
+    from realestate.portals import get_portal
+
+    return bool(getattr(get_portal(portal), "local_filters_only", False))
+
+
 def sent_window(portal: str, days: int) -> int | bool | None:
     """Okno, które portal dostałby dla `max_age_days = days` — opcjonalny hook wtyczki
     `sent_max_age_days(profile)` (Otodom: zaokrąglenie w górę do 1/3/7/14/30).
@@ -411,15 +418,26 @@ def rule_filtered(rows: list[Row], cfg: ScanStats) -> list[dict[str, Any]]:
     n, f = sum(r.fetched for r in rows), sum(r.filtered for r in rows)
     share = _pct(f, n)
     if share is not None and share >= cfg.filtered_share_high_pct:
-        out.append(_insight(
-            INFO, "filtered", rows,
-            f"Filtr portalu nieskuteczny: {share:g}% pobranych odrzuca filtr lokalny.",
-            "Portal zwraca głównie oferty spoza profilu (np. OLX nie filtruje po wieku "
-            "ani dzielnicy).",
-            "Przenieś filtry do adresu wyszukiwania (refaktoryzacja wtyczek, E3.4) albo zmniejsz "
-            "max_pages.",
-            filtered_share_pct=share,
-        ))  # fmt: skip
+        if local_filters_only(rows[-1].portal):
+            out.append(_insight(
+                INFO, "filtered", rows,
+                f"Filtr lokalny odrzuca {share:g}% pobranych - portal nie przyjmuje filtrów "
+                "w adresie.",
+                "Wtyczka czyta pełne listy (dzielnice) i filtruje lokalnie; wysoki udział F "
+                "jest tu oczekiwany.",
+                "Bez zmian; koszt to liczba stron list (pages).",
+                filtered_share_pct=share, local_filters_only=True,
+            ))  # fmt: skip
+        else:
+            out.append(_insight(
+                INFO, "filtered", rows,
+                f"Filtr portalu nieskuteczny: {share:g}% pobranych odrzuca filtr lokalny.",
+                "Portal zwraca głównie oferty spoza profilu (np. OLX nie filtruje po wieku "
+                "ani dzielnicy).",
+                "Przenieś filtry do adresu wyszukiwania (refaktoryzacja wtyczek, E3.4) albo "
+                "zmniejsz max_pages.",
+                filtered_share_pct=share,
+            ))  # fmt: skip
     last = rows[-1]
     if (last.portal_max_age_days is not None and last.max_age_days is not None
             and last.portal_max_age_days > last.max_age_days):  # fmt: skip

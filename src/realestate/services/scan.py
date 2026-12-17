@@ -46,7 +46,15 @@ from realestate.db.models import (
 from realestate.fetch import FetchError, NotFound, PortalBlocked
 from realestate.geo import GeocodeBudgetExceeded, Geocoder, GeocodeUnavailable
 from realestate.portals import ListingDetail, ListingSummary, Portal, get_portal
-from realestate.portals.base import ParseError, extract_phone, fold, normalize_phone, supports_phone
+from realestate.portals.base import (
+    ParseError,
+    detail_marker,
+    extract_phone,
+    fold,
+    normalize_phone,
+    supports_phone,
+)
+from realestate.services.id_dates import IdDateScale, scale_for
 from realestate.services.jobs import checkpoint
 
 log = logging.getLogger(__name__)
@@ -278,6 +286,7 @@ def upsert_summary(
             title=s.title,
             price_m2=s.price_m2,
             published_at=s.published_at,
+            published_at_estimated=s.published_at_estimated,
             first_seen_at=now,
             last_seen_at=now,
             active=True,
@@ -347,6 +356,7 @@ def apply_detail(lst: Listing, d: ListingDetail, now: datetime, snapshot_dir: Pa
     lst.agent_name = d.agent_name or lst.agent_name
     if d.is_business is not None:
         lst.is_business = d.is_business
+    _apply_detail_date(lst, d)
     changed = _set_price(lst, d.price, now)
     if snapshot_dir is not None and d.raw:
         rel = Path(lst.portal) / f"{lst.portal_id}.json"
@@ -356,6 +366,17 @@ def apply_detail(lst: Listing, d: ListingDetail, now: datetime, snapshot_dir: Pa
         lst.raw_snapshot_ref = rel.as_posix()
     lst.details_fetched_at = now
     return changed
+
+
+def _apply_detail_date(lst: Listing, d: ListingDetail) -> None:
+    """Data ze strony ogłoszenia (Adresowo, SCAN-02): dokładna zastępuje szacunek z ID;
+    „ponad tydzień/miesiąc temu” tylko ogranicza szacunek z góry."""
+    if d.published_at is not None:
+        lst.published_at, lst.published_at_estimated = d.published_at, False
+    elif d.published_before is not None and (
+        lst.published_at is None or lst.published_at > d.published_before
+    ):
+        lst.published_at, lst.published_at_estimated = d.published_before, True
 
 
 def set_phone_from_description(lst: Listing) -> bool:
@@ -467,6 +488,7 @@ def _scan(
     scanned: dict[str, set[str]] = {"sale": set(), "rent": set()}
     sale_portals: dict[str, Portal] = {}
     rent_portals: dict[str, Portal] = {}
+    scales: dict[str, IdDateScale | None] = {}  # SCAN-02: data z numeru ID (Adresowo)
 
     for prof in _profiles(cfg, profile):
         for pname in prof.portals:
@@ -485,8 +507,11 @@ def _scan(
             )  # fmt: skip
             if prof.transaction == "sale":
                 sale_portals[pname] = portal
+                if pname not in scales and getattr(portal, "id_dated", False):
+                    scales[pname] = scale_for(session, pname, fallback=portal)
 
                 def store(items, prof=prof, pname=pname, st=st):
+                    _estimate_dates(items, scales.get(pname), now)
                     _store_page(session, cfg, prof, pname, items, now, res, seen, st)
             else:
                 rent_portals[pname] = portal
@@ -631,6 +656,7 @@ def _scan_profile(
     except ValueError as e:
         res.errors.append(f"{prof.name}: {e}")
         return False
+    seen_ids: set[str] = set()  # ID z poprzednich stron tego profilu i portalu
     for base in urls:
         reported: int | None = None
         for page in range(1, prof.max_pages + 1):
@@ -648,11 +674,19 @@ def _scan_profile(
                 log.error("strona wyników %s: %s", url, e)
                 break
             any_ok = True
+            ids = {s.portal_id for s in sp.items}
+            if page > 1 and ids and ids <= seen_ids:
+                # strona poza zakresem: portal zwraca znów stronę 1 (Adresowo) — koniec listy
+                log.info("strona %s powtarza wcześniejsze pozycje — koniec listy", url)
+                break
+            seen_ids |= ids
             res.pages += 1
             st.pages += 1
             if reported is None:
                 reported = sp.total_pages
                 st.pages_reported += reported
+                if sp.truncated:
+                    st.page_limit_hit = True  # licznik portalu ponad limit jego stron
             store(sp.items)
             session.commit()  # przerwanie skanu nie traci zapisanych stron
             checkpoint()  # JOB-03
@@ -661,6 +695,17 @@ def _scan_profile(
         else:
             st.page_limit_hit = True  # `max_pages` stron, a portal ma kolejne
     return any_ok
+
+
+def _estimate_dates(items: list[ListingSummary], scale: IdDateScale | None, now: datetime) -> None:
+    """SCAN-02: pozycje bez daty (Adresowo) dostają szacunek z numeru ID — filtr wieku
+    działa przed pobraniem szczegółów. Bez kalibracji (pierwszy skan) daty brak."""
+    if scale is None:
+        return
+    for s in items:
+        if s.published_at is None and s.portal_id.isdigit():
+            s.published_at = scale.estimate(int(s.portal_id), now)
+            s.published_at_estimated = True
 
 
 def _store_page(
@@ -755,14 +800,14 @@ def _fetch_details(
     limit = cfg.scan.max_details_per_run - res.details_fetched
     if limit <= 0:
         return
-    queue = session.scalars(
-        _queue(portal.name)
-        .order_by(Listing.first_seen_at.desc(), Listing.published_at.desc(), Listing.id.desc())
-        .limit(limit)
-    ).all()
+    order = [Listing.first_seen_at.desc(), Listing.published_at.desc(), Listing.id.desc()]
+    if getattr(portal, "id_dated", False):
+        # numer ID rośnie w czasie (Adresowo) — najpierw najnowsze ogłoszenia
+        order[1:1] = [func.length(Listing.portal_id).desc(), Listing.portal_id.desc()]
+    queue = session.scalars(_queue(portal.name).order_by(*order).limit(limit)).all()
     for lst in queue:
         try:
-            html = fetcher.get(lst.url, portal=portal.name, expect=portal.page_marker)
+            html = fetcher.get(lst.url, portal=portal.name, expect=detail_marker(portal))
             detail = portal.parse_detail(html)
         except NotFound:
             log.info("ogłoszenie usunięte: %s", lst.url)
@@ -1112,7 +1157,7 @@ def _fetch_rental_maps(
         if res.rentals_map_fetched >= budget:
             break
         try:
-            html = fetcher.get(r.url, portal=pname, expect=portal.page_marker)
+            html = fetcher.get(r.url, portal=pname, expect=detail_marker(portal))
             d = portal.parse_detail(html)
         except NotFound:
             r.active = False

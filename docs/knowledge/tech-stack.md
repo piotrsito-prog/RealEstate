@@ -15,6 +15,7 @@ updated: 2026-12-17
 | HTTP | httpx (synchronicznie) | proste testy z `MockTransport`; async możliwe później | requests — brak podstawianego transportu |
 | Przeglądarka | Playwright, własne Chromium (`playwright install chromium`), tylko przy blokadzie/JS, trwały profil na portal | cookies, JS, ręczne `browser-login`; bez wtyczek „stealth” (decyzja 0005) | Selenium — cięższy; systemowy Chrome — zależność od instalacji; pełny headless dla wszystkiego — wolniej, łatwiej o blokadę |
 | WWW + API | FastAPI + szablony Jinja2 | jedno źródło dla WWW i REST, automatyczny OpenAPI pod Androida | SPA (React) — więcej pracy dla jednej osoby |
+| Parser HTML (E3.2) | selectolax 1.0 (silnik lexbor: `selectolax.lexbor.LexborHTMLParser`) | szybki, selektory CSS, koła dla Windows bez kompilacji; dla portali z HTML renderowanym na serwerze (Adresowo, Oferty.net) | BeautifulSoup + lxml — wolniejszy, dwie zależności; wyrażenia regularne (`scripts/portal_coverage.py`) — kruche; `html.parser` — bez selektorów |
 | Geokodowanie | Nominatim (OSM) | darmowe, wymagane w planie | Google Geocoding — płatne |
 | Geo-obliczenia | pyproj (EPSG:2180 → WGS84), haversine | RCN w układzie PL-1992 | PostGIS — przerost formy przy SQLite |
 | RCN | WFS `mapy.geoportal.gov.pl/wss/service/rcn` (GML 3.2, filtr FES 2.0, ElementTree); zapas: GeoPackage (sqlite3 + własny parser WKB) | oficjalne, darmowe od 13.02.2026 | scraping portali Warszawy; GeoParquet — wymagałby pyarrow (~100 MB), te same dane |
@@ -43,6 +44,9 @@ updated: 2026-12-17
 | httpx (E1.2) | 0.29.0 |
 | Playwright (E1.2) | 1.66.0 (Chromium 160, build 1259) |
 | pyproj (E2) | 3.8.0 |
+| selectolax (E3.2) | 1.0.2 |
+
+E3.2: **selectolax 1.0.2**. Od 1.0 stary silnik Modest zgłasza `ImportError` przy `from selectolax.parser import HTMLParser` — tylko `selectolax.lexbor`. Pułapka lexbor: `node.css()` / `css_first()` dopasowują także sam węzeł, więc „czy ma dziecko `span`” sprawdzać przez bezpośrednie dzieci (`node.iter()`), nie `css_first("span")` (2026-12-17).
 
 E1.16 bez nowych zależności (czasy: `time.monotonic`; nowa tabela `scan_stat`, migracja 0016).
 

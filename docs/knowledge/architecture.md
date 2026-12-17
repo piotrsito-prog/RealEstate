@@ -9,7 +9,7 @@ status: E2 (RCN — synchronizacja WFS/GeoPackage, porównanie transakcyjne, dwa
 
 > Strona utrzymywana przez Claude Code. Sekcja „Stan faktyczny” opisuje kod; „Docelowo” — projekt z planu.
 
-## Stan faktyczny (po E2 i E3.1)
+## Stan faktyczny (po E2 i E3.2)
 
 ```
 src/realestate/
@@ -29,7 +29,8 @@ src/realestate/
     versions/0001_initial.py, 0002_listing_details.py, 0003_rental_location.py, 0004_llm_result_details.py,
                       0005_analysis_breakdown.py, 0006_job_run_process.py,
                       0007_job_cancel.py, 0008_llm_queue.py, 0009_comparables_heating.py,
-                      0010_share_auction.py, 0011_rcn_sample.py (E2), 0012_merge_phones.py (E3.1)
+                      0010_share_auction.py, 0011_rcn_sample.py (E2), 0012_merge_phones.py (E3.1), …,
+                      0016_scan_stat.py (E1.16), 0017_listing_published_at_estimated.py (E3.2)
   fetch/              (E1.2)
     http.py           Fetcher: httpx, opóźnienie delay_s przed każdym zapytaniem poza pierwszym,
                       ponowienia (5xx, błąd połączenia), przy blokadzie/braku danych → przeglądarka
@@ -40,13 +41,24 @@ src/realestate/
     base.py           Portal (Protocol), ListingSummary, ListingDetail, SearchPage, rejestr,
                       fold/slugify, split_street (ulica bez „ul.”, numer budynku z nazwy);
                       E3.1: PhonePortal.fetch_phone (opcjonalne), extract_phone / normalize_phone,
-                      ListingSummary.detail (pełne dane z wyników), external_url (kopia), lat/lon
+                      ListingSummary.detail (pełne dane z wyników), external_url (kopia), lat/lon;
+                      E3.2: detail_marker(), SearchPage.truncated, ListingSummary.published_at_estimated,
+                      ListingDetail.published_at/published_before; rejestr importuje wtyczki, gdy
+                      nazwy brak (nie tylko przy pustym rejestrze)
     otodom.py         adresy wyszukiwania (sprzedaż/najem), parsowanie __NEXT_DATA__ (wyniki, ogłoszenie,
                       promień pinezki mapDetails.radius); parse_raw — obiekt `ad` (też z migawki);
                       E1.8: heating, construction_status → renovation
     olx.py            (E3.1) adresy wyszukiwania (sprzedaż/najem, district_id), parsowanie
                       window.__PRERENDERED_STATE__ (wyniki = pełne dane ogłoszenia), kopie Otodom
                       (otodom_key), ulica z tytułu/opisu najmu
+    adresowo.py       (E3.2) listy dzielnic (sprzedaż bez dzielnic: 18 list; najem: lista miasta),
+                      `_l{n}`, karty `div[data-offer-card]` (selectolax/lexbor), licznik re.totalOffers
+                      → stron (40 + 120, maks. 21), canonical → bieżąca strona; strona ogłoszenia:
+                      nagłówek #offer-navigation (dokładny metraż, piętro, rok budowy, opłaty),
+                      JSON-LD Place, biuro, data względna → raw (migawka) → parse_raw; cechy:
+                      detail_marker, local_filters_only, area_precision_m2, geo_error_m, id_dated
+                      (+ id_anchor/id_per_day — skala zapasowa)
+    warsaw_areas.py   (E3.2) osiedla/obszary MSI → dzielnica (district_of, district_of_slug)
   geo/                (E1.3)
     distance.py       haversine_m, bbox (filtr wstępny w SQL)
     crs.py            (E2) puwg92_to_wgs84: EPSG:2180 → WGS84 (pyproj, always_xy)
@@ -123,7 +135,11 @@ src/realestate/
                       → rabat vs RCN → dwa wskaźniki okazji (calc.Opportunity). E1.8: offer_groups (dzielnica,
                       rynek) + offer_sample (bez siebie, − usunięte, + ręczne) per nieruchomość
     merge.py          (E3.1) find_candidates (okno po metrażu, kryteria DATA-07, grupy i kolory),
-                      merge / split / dismiss / reopen, set_phone (ręczny), property_info, open_colors
+                      merge / split / dismiss / reopen, set_phone (ręczny), property_info, open_colors;
+                      E1.10: auto_merge (DATA-12); E3.2: area_slack (metraż zaokrąglony przed
+                      szczegółami), geo_error (współrzędne przybliżone) — decyzja 0013
+    id_dates.py       (E3.2) IdDateScale: data z numeru ID (interpolacja po punktach z bazy,
+                      ekstrapolacja tempem, skala zapasowa wtyczki) — SCAN-02
     backup.py         kopia przez sqlite3 backup API + rotacja (dzienne/miesięczne)
     rcn.py            (E2) WfsClient (FES 2.0, SORTBY gid, STARTINDEX, ponowienia, opóźnienie), parse_page
                       (GML), record_from_props (ID, adres, udział, rynek), assign_unit_prices, upsert
@@ -141,11 +157,16 @@ src/realestate/
                       E3.1: kopie (find_original → ogłoszenie przy nieruchomości oryginału),
                       szczegóły z wyników, telefony (opis, _fetch_phones), kandydaci po skanie;
                       E1.16: PortalStat per (profil, portal) w ScanResult.portal_stats, classify_new
-                      po scaleniu (D2/S2/S?), save_stats → scan_stat (także przy przerwaniu)
+                      po scaleniu (D2/S2/S?), save_stats → scan_stat (także przy przerwaniu);
+                      E3.2: _estimate_dates (portale id_dated), koniec listy przy powtórzeniu ID,
+                      truncated → page_limit_hit, _apply_detail_date, kolejka szczegółów wg ID,
+                      detail_marker przy stronach ogłoszeń (też comparables, rentals_admin)
     scan_stats.py     (E1.16) runs (przebiegi z wierszami scan_stat + zbiorcze sprzed E1.16),
-                      reguły wniosków jako czyste funkcje na Row (evaluate), price_changes (WEB-21)
+                      reguły wniosków jako czyste funkcje na Row (evaluate), price_changes (WEB-21);
+                      E3.2: wniosek „filtered” dla portali local_filters_only bez rady o filtrach
 scripts/windows/register-tasks.ps1   Harmonogram zadań: run i backup codziennie, rcn-sync miesięcznie
-scripts/capture_fixture.py           zapis przyciętej strony portalu do tests/fixtures/
+scripts/capture_fixture.py           zapis przyciętej strony portalu do tests/fixtures/ (otodom, olx,
+                                    adresowo — E3.2)
 tests/                              pytest; baza tymczasowa na migracjach (conftest.write_config)
 ```
 

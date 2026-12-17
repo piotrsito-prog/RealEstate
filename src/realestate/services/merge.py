@@ -67,6 +67,30 @@ class _Facts:
     district: str | None
     phones: set[str]
     contacts: set[str]  # biura i agenci (bez polskich znaków, małe litery)
+    area_slack: float = 0.0  # metraż zaokrąglony (Adresowo bez szczegółów) — decyzja 0013
+    geo_error: float = 0.0  # współrzędne przybliżone (tylko z portali z `geo_error_m`)
+
+
+def _portal_attr(name: str, attr: str) -> float:
+    from realestate.portals import get_portal
+
+    return float(getattr(get_portal(name), attr, 0) or 0)
+
+
+def area_slack(p: Property) -> float:
+    """Połowa kroku zaokrąglenia metrażu, gdy metraż pochodzi z wyników portalu, który go
+    zaokrągla (`area_precision_m2`), a strony ogłoszenia jeszcze nie pobrano (DATA-12)."""
+    if p.overrides and any(o.field == "area_m2" for o in p.overrides):
+        return 0.0
+    if any(x.details_fetched_at is not None for x in p.listings):
+        return 0.0
+    return max((_portal_attr(x.portal, "area_precision_m2") / 2 for x in p.listings), default=0.0)
+
+
+def geo_error(p: Property) -> float:
+    """Błąd położenia, gdy wszystkie ogłoszenia są z portali z przybliżonymi współrzędnymi."""
+    errs = [_portal_attr(x.portal, "geo_error_m") for x in p.listings]
+    return min(errs) if errs and all(errs) else 0.0
 
 
 def _facts(p: Property) -> _Facts | None:
@@ -87,6 +111,7 @@ def _facts(p: Property) -> _Facts | None:
         rooms=effective_value(p, "rooms"), floor=effective_value(p, "floor"),
         lat=None if lat is None else float(lat), lon=None if lon is None else float(lon),
         district=fold(district) if district else None, phones=phones, contacts=contacts,
+        area_slack=area_slack(p), geo_error=geo_error(p),
     )  # fmt: skip
 
 
@@ -106,9 +131,10 @@ def compare(a: _Facts, b: _Facts, cfg: AppConfig) -> tuple[float, list[str]] | N
     if m.require_contact and not (phone or contact):
         return None
     da = abs(a.area - b.area)
-    if da > m.area_tolerance_m2 + 1e-9:
+    slack = max(a.area_slack, b.area_slack)
+    if da > m.area_tolerance_m2 + slack + 1e-9:
         return None
-    reasons.append(f"metraż {a.area:g} / {b.area:g} m²")
+    reasons.append(f"metraż {a.area:g} / {b.area:g} m²" + (" (zaokrąglony)" if slack else ""))
     dp = abs(a.price - b.price) / max(a.price, b.price) * 100
     if dp > m.price_tolerance_pct + 1e-9:
         return None
@@ -121,7 +147,7 @@ def compare(a: _Facts, b: _Facts, cfg: AppConfig) -> tuple[float, list[str]] | N
             score += 0.5
     if None not in (a.lat, a.lon, b.lat, b.lon):
         dist = haversine_m(a.lat, a.lon, b.lat, b.lon)  # type: ignore[arg-type]
-        if dist > m.max_distance_m:
+        if dist > m.max_distance_m + max(a.geo_error, b.geo_error):
             return None
         reasons.append(f"odległość {dist:.0f} m")
         score += 1
@@ -152,7 +178,7 @@ def find_candidates(session: Session, cfg: AppConfig, now: datetime | None = Non
         (f for p in session.scalars(_candidates_query()) if (f := _facts(p)) is not None),
         key=lambda f: f.area,
     )
-    tol = cfg.merge.area_tolerance_m2
+    tol = cfg.merge.area_tolerance_m2 + max((f.area_slack for f in facts), default=0.0)
     found: dict[tuple[int, int], tuple[float, list[str]]] = {}
     for i, a in enumerate(facts):  # okno po metrażu — bez porównywania wszystkich par
         for b in facts[i + 1 :]:
@@ -239,6 +265,8 @@ class _Exact:
     rooms: int | None
     floor: int | None
     contacts: set[str]
+    area_slack: float = 0.0
+    primary: bool = False
 
 
 def _norm(name: str | None) -> str | None:
@@ -260,7 +288,8 @@ def _exact(p: Property) -> _Exact | None:
     return _Exact(
         id=p.id, first_seen_at=p.first_seen_at, price=float(price), area=float(area),
         district=fold(district).strip(), rooms=effective_value(p, "rooms"),
-        floor=effective_value(p, "floor"), contacts=contacts,
+        floor=effective_value(p, "floor"), contacts=contacts, area_slack=area_slack(p),
+        primary=str(effective_value(p, "market") or "") == "primary",
     )  # fmt: skip
 
 
@@ -268,11 +297,16 @@ def exact_match(a: _Exact, b: _Exact, cfg: AppConfig) -> list[str] | None:
     """DATA-12: powody, gdy para jest pewnym duplikatem; inaczej None."""
     if a.price != b.price or a.district != b.district:
         return None
-    if abs(a.area - b.area) > cfg.merge.auto_area_tolerance_m2 + 1e-9:
+    slack = max(a.area_slack, b.area_slack)  # metraż zaokrąglony — decyzja 0013
+    if abs(a.area - b.area) > cfg.merge.auto_area_tolerance_m2 + slack + 1e-9:
         return None
-    if round(a.price / a.area) != round(b.price / b.area):
+    if slack and (a.primary or b.primary):
+        return None  # rynek pierwotny: lokale o tej samej cenie i metrażu — tylko kandydat
+    if not slack and round(a.price / a.area) != round(b.price / b.area):
         return None
-    reasons = [f"cena {a.price:,.0f} zł".replace(",", " "), f"metraż {a.area:g} m²",
+    area = f"metraż {a.area:g} m²" if a.area == b.area else f"metraż {a.area:g} / {b.area:g} m²"
+    reasons = [f"cena {a.price:,.0f} zł".replace(",", " "),
+               area + (" (zaokrąglony)" if slack else ""),
                f"dzielnica {a.district}"]  # fmt: skip
     for name, x, y in (("pokoje", a.rooms, b.rooms), ("piętro", a.floor, b.floor)):
         if x is not None and y is not None:

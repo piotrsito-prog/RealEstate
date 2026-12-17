@@ -10,7 +10,7 @@ paths:
 
 search_profiles:
   - name: warszawa-sprzedaz-2-3-pokoje
-    portals: [otodom, olx]
+    portals: [otodom, olx, adresowo]
     transaction: sale
     city: Warszawa
     districts: [Mokotów, Wola, Ochota]
@@ -24,7 +24,7 @@ search_profiles:
     max_pages: 5
     enabled: true
   - name: warszawa-najem
-    portals: [otodom, olx]
+    portals: [otodom, olx, adresowo]
     transaction: rent
     city: Warszawa
     districts: []          # pusta lista = całe miasto

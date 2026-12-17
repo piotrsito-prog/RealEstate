@@ -21,7 +21,7 @@ from realestate.db.base import utcnow
 from realestate.db.models import Analysis, Listing, Property, PropertyComparable
 from realestate.fetch import FetchError, NotFound, PortalBlocked
 from realestate.portals import ListingSummary, get_portal
-from realestate.portals.base import ParseError
+from realestate.portals.base import ParseError, detail_marker
 
 from .properties import effective_value
 from .recalc import RecalcResult, offer_key, offer_price_m2, recalc
@@ -111,7 +111,7 @@ def _fetch_new(
         raise ComparableError(f"Nie można pobrać oferty z portalu {pname}")
     clean = url.strip().split("?")[0].split("#")[0]
     try:
-        d = portal.parse_detail(fetcher.get(clean, portal=pname, expect=portal.page_marker))
+        d = portal.parse_detail(fetcher.get(clean, portal=pname, expect=detail_marker(portal)))
     except NotFound as e:
         raise ComparableError("Oferta nie istnieje (404)") from e
     except (PortalBlocked, FetchError, ParseError) as e:
