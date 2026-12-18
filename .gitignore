@@ -8,7 +8,7 @@ backups/
 logs/
 browser-profile/
 reports/
-criteria/.last.yaml
+criteria/
 
 # worktree agentów Claude Code (praca równoległa)
 .claude/worktrees/

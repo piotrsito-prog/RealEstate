@@ -28,7 +28,10 @@ def test_reference_formulas(session, cfg):
     assert fx["broker_cost"] == "cena × 1,845 % = 1,5 % + 23 % VAT"
     assert fx["pcc_cost"] == "cena × 2 %" and fx["notary_cost"] == "cena × 1,5 %"
     assert fx["furnishing_cost"] == "30 000 + 300 zł/m² × 50 m²"
-    assert fx["monthly_rent"] == "mediana z 4 ofert najmu w promieniu 1000 m"
+    assert fx["monthly_rent"] == (
+        "mediana najmu z czynszem 4 350 zł z 4 ofert w promieniu 1000 m, w tym 4 z czynszem "
+        "szacowanym − czynsz 900 zł (brak w ofercie, szacowany: 50 m² × 18 zł/m²)"
+    )
     assert fx["annual_rent_gross"] == "3 450 × 12 × (52 − 1) / 52 tyg."
     assert fx["annual_rent_net"] == "brutto − 8,5 % ryczałtu"
     assert fx["roi_pct"].startswith("netto 37 ") and "/ inwestycja 737 070" in fx["roi_pct"]
@@ -47,7 +50,7 @@ def test_primary_direct_furnished_override(session, cfg):
     assert fx["broker_cost"] == "sprzedaż bezpośrednia — bez prowizji"
     assert fx["pcc_cost"] == "rynek pierwotny — bez PCC"
     assert fx["furnishing_cost"] == "umeblowane — bez kosztu"
-    assert fx["monthly_rent"] == "wpisany ręcznie"
+    assert fx["monthly_rent"].startswith("wpisany ręcznie najem z czynszem 4 000 zł − czynsz 900")
 
 
 def test_discount_formula_and_detail_page(session, cfg):

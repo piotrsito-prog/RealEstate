@@ -33,9 +33,9 @@ Dla nieruchomości z ustalonymi współrzędnymi system wiąże (`property_renta
 - Etap: E1.5 · Status: done (2026-12-14; nieznany metraż oferty — nie pasuje, nieznane pokoje — nie odrzucają; odświeżanie przy każdym `recalc`)
 
 ### RENT-04 — Szacowany najem
-Szacowany miesięczny najem nieruchomości = **mediana** cen najmu (bez czynszu administracyjnego) dopasowanych, niewykluczonych ofert. Gdy próbka < `min_samples` (3), analiza ma flagę „mało danych” (nadal jest liczona, jeśli próbka > 0). Wartość można nadpisać ręcznie (DATA-02).
-- Akceptacja: test — mediana z [3000, 3400, 3500, 9000] = 3450; próbka 2 → `low_data = true`.
-- Etap: E1.5 · Status: done (2026-12-14; nadpisanie `monthly_rent_estimate`)
+Szacowany miesięczny najem nieruchomości = **mediana najmu z czynszem** (najem + czynsz administracyjny) dopasowanych, niewykluczonych ofert, pomniejszona o czynsz analizowanej nieruchomości (CALC-02; do 2026-12-17: mediana samego najmu). Oferta najmu bez czynszu, z czynszem 0 zł albo nierealnym (> `income.admin_fee_max_per_m2` zł/m²) dostaje czynsz szacowany: metraż × stawka zł/m² z próby (CALC-02). W tabelach ofert najmu (strona oferty, próba podziału, mapa) kolumny „Czynsz” i „Z czynszem”; czynsz szacowany jest oznaczony „~… szac.” z podpowiedzią „brak czynszu w ofercie”. Gdy próbka < `min_samples` (3), analiza ma flagę „mało danych” (nadal jest liczona, jeśli próbka > 0). Wartość można nadpisać ręcznie (DATA-02) jako najem z czynszem.
+- Akceptacja: test — próba [3000, 3400, 3500, 9000] z czynszem 700 i czynsz nieruchomości 600 → mediana z czynszem 4150, najem 3550; próbka 2 → `low_data = true`; oferta bez czynszu → „szac.”.
+- Etap: E1.5 · Status: done (2026-12-14; nadpisanie `monthly_rent_estimate`; czynsz 2026-12-17)
 
 ### RENT-05 — Wykluczanie ofert najmu
 Na ekranie edycji nieruchomości użytkownik może:

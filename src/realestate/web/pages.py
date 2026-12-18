@@ -15,7 +15,7 @@ from realestate.config import AppConfig
 from realestate.db.models import JobRun, JobState, Property, PropertyStatus
 from realestate.labels import HEATING_LABELS, MARKET_LABELS, RENOVATION_LABELS, SPLIT_LABELS
 from realestate.services import criteria as crit
-from realestate.services import details, llm_queue
+from realestate.services import details, llm_queue, loan_settings
 from realestate.services import listing_query as lq
 from realestate.services import stats as stats_svc
 from realestate.services.properties import effective_value, set_notes, set_status
@@ -54,6 +54,7 @@ ASSUMPTION_LABELS = {
     "no_location": "brak lokalizacji — brak dopasowań najmu",
     "no_rent_data": "brak danych o najmie — brak ROI",
     "share_partial": "zakup udziału — remont, umeblowanie i najem proporcjonalnie do udziału",
+    "admin_fee_estimated": "brak czynszu w ofercie — czynsz szacowany z metrażu (można wpisać)",
 }
 
 
@@ -205,8 +206,14 @@ def _detail_ctx(session: Session, cfg: AppConfig, property_id: int, **extra) -> 
     if d is None:
         raise HTTPException(404, f"Brak nieruchomości {property_id}")
     a = d.analysis
-    own = (a.total_investment - a.loan_amount) if a and a.total_investment is not None else None
+    own = None
+    if a is not None:  # analiza sprzed CALC-04 (prowizja) nie ma kolumny `own_funds`
+        own = a.own_funds
+        if own is None and a.total_investment is not None and a.loan_amount is not None:
+            own = a.total_investment - a.loan_amount
     return {"d": d, "a": a, "own_funds": own, "enum_options": ENUM_OPTIONS,
+            "loan_defaults": cfg.loan,
+            "fee_field": next((f for f in d.fields if f.name == "monthly_admin_fee"), None),
             "assumption_labels": ASSUMPTION_LABELS, "market_labels": MARKET_LABELS,
             "min_offer_samples": cfg.opportunity.min_offer_samples,
             "split_labels": SPLIT_LABELS,
@@ -241,7 +248,7 @@ async def edit_property(
     request: Request, property_id: int, session: SessionDep, cfg: CfgDep
 ) -> Response:
     form = await request.form()
-    names = [*details.FIELD_ORDER, *details.COST_FIELDS]
+    names = [*details.FIELD_ORDER, *details.COST_FIELDS, *details.LOAN_FIELDS]
     values = {name: form.get(name, "") for name in names if name in form}
     prop = actions.get_property(session, property_id)
     try:
@@ -253,6 +260,34 @@ async def edit_property(
     if res.warnings:
         msg += " — " + "; ".join(res.warnings)
     return _to_detail(property_id, msg + ". Przeliczono.")
+
+
+@router.post("/settings/loan")
+async def save_loan_defaults_page(
+    request: Request, session: SessionDep, cfg: CfgDep,
+    launch_fn: Annotated[object, Depends(launcher)],
+) -> Response:  # fmt: skip
+    """WEB-22: domyślne parametry kredytu dla wszystkich ofert + „Przelicz wszystko”."""
+    form = await request.form()
+    back = str(form.get("back") or "/jobs")
+    if not back.startswith("/") or back.startswith("//"):
+        back = "/jobs"
+    values = {k: form.get(k) for k in loan_settings.KEYS if str(form.get(k) or "").strip()}
+    values = {k: str(v).strip().replace(",", ".") for k, v in values.items()}
+    try:
+        _, run, why = actions.save_loan_defaults(launch_fn, session, cfg, values)
+    except HTTPException as e:
+        return RedirectResponse(_with_msg(back, f"Błąd: {e.detail}"), status_code=303)
+    if run is not None:
+        return RedirectResponse(f"/jobs/{run.id}", status_code=303)
+    msg = f"Zapisano domyślne parametry kredytu; przeliczenie nie wystartowało: {why}"
+    return RedirectResponse(_with_msg(back, msg), status_code=303)
+
+
+def _with_msg(url: str, msg: str) -> str:
+    path, _, anchor = url.partition("#")
+    sep = "&" if "?" in path else "?"
+    return f"{path}{sep}{urlencode({'msg': msg})}" + (f"#{anchor}" if anchor else "")
 
 
 @router.post("/properties/{property_id}/recalc")
@@ -444,14 +479,16 @@ def remove_comparable_page(
 
 
 @router.get("/jobs", response_class=HTMLResponse)
-def jobs_page(request: Request, session: SessionDep, cfg: CfgDep, error: str = "") -> Response:
+def jobs_page(
+    request: Request, session: SessionDep, cfg: CfgDep, error: str = "", msg: str = ""
+) -> Response:
     from datetime import datetime, timedelta
 
     runs = list(session.scalars(select(JobRun).order_by(JobRun.id.desc()).limit(50)))
     current = [r for r in runs if r.state is JobState.RUNNING]
     since = (datetime.now() - timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
     return _render(request, "jobs.html", {
-        "runs": runs, "current": current, "buttons": JOB_BUTTONS, "error": error,
+        "runs": runs, "current": current, "buttons": JOB_BUTTONS, "error": error, "msg": msg,
         "since_default": since.strftime("%Y-%m-%dT%H:%M"),
         "queued": llm_queue.queued_count(session),
         "split_range": f"{cfg.split.area_min_m2:g}–{cfg.split.area_max_m2:g}",

@@ -49,11 +49,14 @@ costs:
 income:
   vacancy_weeks: 1
   rental_tax_pct: 8.5
+  admin_fee_per_m2_default: 18   # czynsz szacowany z metrażu, gdy oferta go nie podaje (zł/m²)
+  admin_fee_max_per_m2: 60       # czynsz powyżej tej stawki (zł/m²) = błąd w ogłoszeniu, traktowany jak brak
 
 loan:
   down_payment_pct: 20
   interest_pct: 7.0
   years: 25
+  commission_pct: 0          # prowizja banku za udzielenie kredytu (% kwoty kredytu)
 
 rental_match:
   radius_m: 1000             # promień maksymalny (ostatni krok)

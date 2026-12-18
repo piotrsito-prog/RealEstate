@@ -31,13 +31,15 @@ Stan wykończenia — kolejność: nadpisanie ręczne > LLM > stan z portalu (SC
 ### CALC-02 — Roczny przychód z najmu
 
 ```
+najem_mies      = mediana(najem + czynsz ofert najmu) − czynsz nieruchomości   # RENT-04; od 2026-12-17
 przychód_brutto = najem_mies × udział × 12 × (52 − pustostan_tyg) / 52   # pustostan domyślnie 1 tydzień; udział — DATA-10
 podatek         = przychód_brutto × 8,5 %                          # ryczałt, konfigurowalny
 przychód_netto  = przychód_brutto − podatek
 ```
 
-Założenie: czynsz administracyjny i media płaci najemca ponad najem (nie obniżają przychodu).
-- Etap: E1.5 · Status: done (2026-12-14)
+Założenie (od 2026-12-17, [decyzja 0015](../decisions/0015-najem-z-czynszem.md)): najemca płaci właścicielowi najem + czynsz z ogłoszenia, a właściciel opłaca czynsz administracyjny analizowanej nieruchomości. Do porównania służy więc mediana najmu **z czynszem**, a od niej odejmowany jest czynsz analizowanej nieruchomości. Czynsz nieruchomości: nadpisanie ręczne (`monthly_admin_fee`), w przeciwnym razie wartość z ogłoszenia/LLM. Gdy brak, ≤ 0 albo powyżej `income.admin_fee_max_per_m2` (60 zł/m²), czynsz jest szacowany: metraż × stawka zł/m² (mediana czynsz/metraż ofert najmu próby ze znanym czynszem, co najmniej 3; inaczej `income.admin_fee_per_m2_default`, 18 zł/m²). Szacunek ustawia założenie `admin_fee_estimated` („brak czynszu w ofercie — szacowany”), a na stronie oferty jest pole do wpisania czynszu. Nadpisanie `monthly_rent_estimate` oznacza najem z czynszem (też pomniejszany o czynsz). Media (prąd, gaz) nadal płaci najemca ponad czynsz.
+- Wejścia w `analysis.inputs`: `rent_sample` (najem z czynszem), `rent_sample_estimated`, `rent_median`, `admin_fee`, `admin_fee_estimated`, `admin_fee_rate_m2`; `analysis.monthly_rent` = najem_mies (po odjęciu czynszu).
+- Etap: E1.5, poprawka 2026-12-17 (czynsz) · Status: done (2026-12-14; czynsz 2026-12-17)
 
 ### CALC-03 — ROI
 
@@ -51,10 +53,13 @@ roi = przychód_netto / inwestycja
 ```
 kredyt          = cena × (1 − wkład_własny_pct)
 rata            = kredyt × r / (1 − (1 + r)^−n)     # r = oprocentowanie/12, n = lata × 12; raty równe
+prowizja        = kredyt × prowizja_pct               # prowizja banku, domyślnie 0 %
 cash_flow_rok   = przychód_netto − 12 × rata
-środki_własne   = inwestycja − kredyt
+środki_własne   = inwestycja − kredyt + prowizja
 cash_on_cash    = cash_flow_rok / środki_własne
 ```
+
+Parametry kredytu (wkład własny, oprocentowanie, okres, prowizja banku) — domyślne `loan.*` z konfiguracji, zmieniane z WWW dla wszystkich ofert, albo nadpisane dla jednej nieruchomości (`loan_down_payment_pct`, `loan_interest_pct`, `loan_years`, `loan_commission_pct` w `property_override`; WEB-22; zgłoszenie użytkownika 2026-12-17). Prowizja banku jest płacona z góry ze środków własnych (nie kredytowana): zwiększa środki własne, nie wchodzi do inwestycji ani ROI (ROI = zakup za gotówkę). Kolumny `analysis.loan_commission`, `analysis.own_funds`; użyte parametry w `analysis.inputs.calc.loan_*` (None = migawka `inputs.config.loan`).
 
 Logika kredytowa będzie rozbudowana w E6 (np. kilka scenariuszy, nadpłaty, koszty kredytu, odsetki w czasie).
 - Etap: E1.5 (podstawa), E6 (rozbudowa) · Status: in-progress (podstawa: E1.5; rozbudowa: E6)
@@ -119,6 +124,18 @@ Wynik LLM-08 jako flaga nieruchomości (tak / nie / niepewne / nie sprawdzono) z
 - Etap: E1.12 · Status: done (2026-12-16)
 
 ### CALC-12 — Opłacalność wariantu podziału
-Dla mieszkań z RENT-06: przychód = 2 × mediana próby „podział”; koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.
-- Wzór: przychód = 2 × mediana × udział × 12 × (52 − pustostan)/52 − ryczałt (jak CALC-02); inwestycja podziału = inwestycja (CALC-01) + adaptacja; ROI podziału = netto / inwestycja podziału. Kolumny `analysis.rent_split`, `split_sample_size`, `split_adaptation_cost`, `split_total_investment`, `split_annual_rent_net`, `roi_split`; wejścia w `analysis.inputs.split`. Domyślna adaptacja: 40 000 zł + 0 zł/m² (propozycja z planu — do potwierdzenia przez użytkownika). Nadpisanie `split_adaptation_cost` jak koszty CALC-10.
+Dla mieszkań z RENT-06: przychód = 2 × mediana najmu z czynszem próby „podział” − czynsz całego mieszkania (CALC-02, od 2026-12-17); koszt adaptacji = `split.adaptation_cost.fixed` + `per_m2` × metraż (nadpisywany dla nieruchomości); osobny ROI podziału w analizie, kolumna i filtr na liście. Flaga „okazja” liczona jak dotąd.
+- Wzór: przychód = (2 × mediana z czynszem − czynsz) × udział × 12 × (52 − pustostan)/52 − ryczałt (jak CALC-02); inwestycja podziału = inwestycja (CALC-01) + adaptacja; ROI podziału = netto / inwestycja podziału. Kolumny `analysis.rent_split` (mediana z czynszem), `split_sample_size`, `split_adaptation_cost`, `split_total_investment`, `split_annual_rent_net`, `roi_split`; wejścia w `analysis.inputs.split`. Domyślna adaptacja: 40 000 zł + 0 zł/m² (propozycja z planu — do potwierdzenia przez użytkownika). Nadpisanie `split_adaptation_cost` jak koszty CALC-10.
 - Etap: E1.13 · Status: done (2026-12-17)
+
+### CALC-13 — Kredyt po podziale
+Dla mieszkań z wariantem CALC-12 scenariusz kredytowy także „po podziale”: kredyt, rata i prowizja jak dla całego mieszkania (ta sama cena i parametry CALC-04).
+
+```
+środki_własne_podział = inwestycja_podziału − kredyt + prowizja    # inwestycja_podziału = inwestycja + adaptacja
+cash_flow_podział     = przychód_netto_podziału − 12 × rata
+cash_on_cash_podział  = cash_flow_podział / środki_własne_podział
+```
+Kolumny `analysis.split_own_funds`, `split_annual_cash_flow`, `split_cash_on_cash_pct` (NULL bez wariantu podziału). Na stronie oferty sekcja „Kredyt” ma wtedy dwie kolumny: całe mieszkanie i po podziale.
+- Akceptacja: testy — wzory powyżej na wejściu CALC-05 z prowizją; brak wartości dla mieszkania bez wariantu podziału.
+- Etap: poprawka po E3.3 (2026-12-17) · Status: done (2026-12-17)

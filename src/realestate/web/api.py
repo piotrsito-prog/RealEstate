@@ -430,6 +430,31 @@ def start_job(
     return actions.job_dict(run)
 
 
+class LoanBody(BaseModel):
+    """Domyślne parametry kredytu (WEB-22); pominięte pole — bez zmian."""
+
+    model_config = ConfigDict(extra="forbid")
+    down_payment_pct: float | None = None
+    interest_pct: float | None = None
+    years: int | None = None
+    commission_pct: float | None = None
+
+
+@router.get("/settings/loan", summary="Domyślne parametry kredytu (WEB-22)")
+def get_loan_defaults(cfg: CfgDep) -> dict[str, Any]:
+    return cfg.loan.model_dump()
+
+
+@router.put("/settings/loan", summary="Zmień domyślne parametry kredytu i przelicz (WEB-22)")
+def put_loan_defaults(
+    body: LoanBody, session: SessionDep, cfg: CfgDep, launch_fn: LaunchDep
+) -> dict[str, Any]:
+    values = body.model_dump(exclude_none=True)
+    loan, run, why = actions.save_loan_defaults(launch_fn, session, cfg, values)
+    return {"loan": loan.model_dump(), "job": actions.job_dict(run) if run else None,
+            "recalc_not_started": why}  # fmt: skip
+
+
 @router.get("/jobs", summary="Historia przebiegów (JOB-01)")
 def list_jobs(session: SessionDep, limit: int = 50) -> list[dict[str, Any]]:
     q = select(JobRun).order_by(JobRun.id.desc()).limit(max(1, min(limit, 500)))

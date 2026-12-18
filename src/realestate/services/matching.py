@@ -141,12 +141,22 @@ def match_property(session: Session, cfg: AppConfig, prop: Property, now: dateti
     return stats
 
 
-def rent_sample(session: Session, cfg: AppConfig, prop: Property, now: datetime,
-                variant: Variant = "whole") -> list[float]:  # fmt: skip
-    """Ceny najmu (bez czynszu) dopasowanych, niewykluczonych ofert liczących się do średniej."""
+@dataclass(frozen=True)
+class RentRow:
+    """Oferta najmu w próbie: cena najmu, czynsz z ogłoszenia i metraż (CALC-02, RENT-04)."""
+
+    rental_id: int
+    rent: float
+    admin_fee: float | None
+    area_m2: float | None
+
+
+def rent_rows(session: Session, cfg: AppConfig, prop: Property, now: datetime,
+              variant: Variant = "whole") -> list[RentRow]:  # fmt: skip
+    """Dopasowane, niewykluczone oferty najmu liczące się do średniej (z ceną najmu)."""
     cls = link_class(variant)
     q = (
-        select(Rental.rent)
+        select(Rental.id, Rental.rent, Rental.admin_fee, Rental.area_m2)
         .join(cls, cls.rental_id == Rental.id)
         .where(
             cls.property_id == prop.id,
@@ -155,4 +165,17 @@ def rent_sample(session: Session, cfg: AppConfig, prop: Property, now: datetime,
             Rental.rent.is_not(None),
         )
     )
-    return [float(x) for x in session.scalars(q)]
+    return [
+        RentRow(rid, float(rent), _opt(fee), _opt(area))
+        for rid, rent, fee, area in session.execute(q)
+    ]
+
+
+def _opt(x: float | None) -> float | None:
+    return None if x is None else float(x)
+
+
+def rent_sample(session: Session, cfg: AppConfig, prop: Property, now: datetime,
+                variant: Variant = "whole") -> list[float]:  # fmt: skip
+    """Ceny najmu (bez czynszu) dopasowanych, niewykluczonych ofert liczących się do średniej."""
+    return [r.rent for r in rent_rows(session, cfg, prop, now, variant)]

@@ -25,6 +25,8 @@ Portale: `otodom`, `olx`, `adresowo` (E3.2), `oferty_net` (E3.3). `exclude_owner
 
 ## Wartości domyślne (do zmiany w `config.yaml`)
 
+Parametry `loan.*` można też zmienić ze strony oferty (WEB-22) — zapis do `config.yaml` z zachowaniem komentarzy.
+
 | Klucz | Domyślnie | Opis |
 |---|---|---|
 | `costs.renovation_per_m2.full` | 3000 zł | remont pełny |
@@ -39,9 +41,12 @@ Portale: `otodom`, `olx`, `adresowo` (E3.2), `oferty_net` (E3.3). `exclude_owner
 | `costs.notary_pct` | 1,5 % | notariusz + opłaty sądowe |
 | `income.vacancy_weeks` | 1 | pustostan w roku |
 | `income.rental_tax_pct` | 8,5 % | ryczałt od najmu |
+| `income.admin_fee_per_m2_default` | 18 zł/m² | stawka zapasowa szacunku czynszu, gdy próba najmu ma mniej niż 3 oferty ze znanym czynszem (CALC-02) |
+| `income.admin_fee_max_per_m2` | 60 zł/m² | czynsz powyżej tej stawki to błąd w ogłoszeniu, traktowany jak brak; limit przy edycji (CALC-02) |
 | `loan.down_payment_pct` | 20 % | wkład własny (od ceny) |
 | `loan.interest_pct` | 7,0 % | oprocentowanie roczne |
 | `loan.years` | 25 | okres kredytu, raty równe |
+| `loan.commission_pct` | 0 % | prowizja banku za udzielenie kredytu (% kredytu), płacona ze środków własnych |
 | `rental_match.radius_m` | 1000 | promień dopasowania najmu — maksymalny (ostatni krok) |
 | `rental_match.radius_steps_m` | [500] | mniejsze kroki promienia (RENT-03): bierzemy najmniejszy z co najmniej `step_min_samples` ofertami |
 | `rental_match.step_min_samples` | 10 | ofert w kroku, by nie rozszerzać promienia |

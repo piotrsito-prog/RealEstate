@@ -7,6 +7,12 @@ title: Dziennik zmian dokumentacji
 
 Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmian.
 
+## 2026-12-17 — czynsz w przychodzie z najmu
+- CALC-02, RENT-04 ([decyzja 0015](decisions/0015-najem-z-czynszem.md)): przychód = mediana najmu z czynszem − czynsz nieruchomości; brak/0/nierealny czynsz (> 60 zł/m²) → szacunek metraż × stawka zł/m² z próby (mediana, min. 3 oferty) albo `income.admin_fee_per_m2_default` (18); założenie `admin_fee_estimated`, pole czynszu na stronie oferty, walidacja przy edycji.
+- CALC-12: podział = 2 × mediana z czynszem − czynsz całego mieszkania.
+- WWW: kolumna „Z czynszem” i oznaczenie „~… szac.” w tabelach najmu (strona oferty, próba podziału, mapa najmu); wzory z medianą z czynszem i czynszem; nadpisanie „Szacowany najem z czynszem”.
+- Konfiguracja: `income.admin_fee_per_m2_default`, `income.admin_fee_max_per_m2`. Bez migracji (wejścia w `analysis.inputs`).
+
 ## 2026-12-17 — E3.3 Oferty.net (done)
 - Krok 0 (22 zapytania, [e33-recon](sources/e33-recon-2026-12-17.md)): filtr dzielnic `text_queue[]` (lista), wyróżnione tylko na stronie 1, 19 ofert/stronę, `ps[owner][]` łączone przez OR; kod `NET-gratka-…` tylko u ofert prywatnych, biura — numery CRM (niejednoznaczne), konto biura w adresie miniatury (domy.pl, base64); „dodano” = import do Oferty.net; współrzędne wg `data-prc` (0 dokładne, −1 Gratka, 3 dzielnica); telefon oferenta w HTML; deweloperzy 38 % (inwestycja 30+ lokali jednego dnia) → decyzja użytkownika: `exclude_owner`.
 - SCAN-13: wtyczka `portals/oferty_net.py` (sprzedaż i najem, filtry w adresie, okno 1/7/30/90/180/360, dzielnice listą, sortowanie wg daty, szczegóły ze strony, czas Warszawy → UTC), fixtures `tests/fixtures/oferty_net/` (`capture_fixture.py --portal oferty_net`).
@@ -15,6 +21,12 @@ Najnowsze na górze. Format: `## RRRR-MM-DD — krok/kontekst`, potem lista zmia
 - Telefon oferenta ze strony ogłoszenia (`phone_source = portal`, dopisek w decyzji 0010); `agent_name` biura/dewelopera.
 - Odejścia od planu: zob. [plan E3.3](plans/E3.3.md#odejścia-od-planu-wykonanie).
 - Skan na kopii bazy ([e33-check](sources/e33-check-2026-12-17.md)): sprzedaż 5 z 17 stron (wczesny koniec przy oknie 2 dni), 34 nowe, 2 scalone automatycznie z Otodom (agent z karty oferenta), telefony 12/12; najem 18 nowych. Wpis skanu #37 w prawdziwej bazie ma stan `running`, ale jego proces nie działa.
+
+## 2026-12-17 — kredyt po podziale i parametry kredytu
+- CALC-13: scenariusz kredytowy dla wariantu „po podziale” — środki własne (z adaptacją), cash flow, cash-on-cash; kolumny `analysis.split_own_funds`, `split_annual_cash_flow`, `split_cash_on_cash_pct`; sekcja „Kredyt” w dwóch kolumnach.
+- CALC-04: prowizja banku `loan.commission_pct` (domyślnie 0 %), płacona ze środków własnych — nie zmienia inwestycji ani ROI; kolumny `analysis.loan_commission`, `analysis.own_funds`. Migracja 0019 (sprawdzona na kopii prawdziwej bazy).
+- WEB-22: parametry kredytu (wkład, oprocentowanie, okres, prowizja) nadpisywane dla oferty (`loan_*` w `property_override`) i domyślne zmieniane z WWW — zapis bloku `loan:` w `config.yaml` z zachowaniem komentarzy + zadanie „Przelicz wszystko”; API `GET/PUT /api/v1/settings/loan`. Strona `/jobs` pokazuje komunikat `msg`.
+- Źródło domyślnych parametrów kredytu (20 %, 7 %, 25 lat): wartości przyjęte przy E1.5, bez źródła rynkowego.
 
 ## 2026-12-17 — poprawka: analiza jednej oferty bez szczegółów
 - LLM-03: `analyze --property ID` (także przycisk w UI) dla oferty, której ogłoszenia nie mają jeszcze pobranych szczegółów, pobiera najpierw ich strony (`services.scan.fetch_property_details`) zamiast kończyć błędem „brak opisu ogłoszenia (szczegóły w skanie)”. Zgłoszenie: Otodom 68744282 — skan pobiera szczegóły z limitem `scan.max_details_per_run`, świeże oferty czekały na kolejny skan.

@@ -15,10 +15,19 @@
   var map = ctx.map;
   var markers = L.layerGroup().addTo(map);
 
+  // RENT-04: czynsz szacowany z metrażu, gdy oferta go nie podaje
+  function feeText(x) {
+    return x.fee_estimated ? "~" + fmt(x.admin_fee_used) + " szac." : fmt(x.admin_fee_used);
+  }
+  function feeTitle(x) {
+    return x.fee_estimated ? "brak czynszu w ofercie — szacowany: metraż × " + M.num(x.fee_rate_m2) + " zł/m²" : "";
+  }
+
   function popup(x) {
     var box = el("div");
     box.appendChild(el("strong", fmt(x.rent, " zł") + " / mies."));
-    box.appendChild(el("div", "czynsz " + fmt(x.admin_fee, " zł") + " · " + M.num(x.area_m2) + " m² · " +
+    box.appendChild(el("div", "czynsz " + feeText(x) + " · z czynszem " + fmt(x.rent_total, " zł")));
+    box.appendChild(el("div", M.num(x.area_m2) + " m² · " +
       (x.rooms || "—") + " pok."));
     box.appendChild(el("div", (x.street || "—") + (x.district ? ", " + x.district : "")));
     box.appendChild(el("div", fmt(x.distance_m, " m") + " · " + LABELS[x.state] + (x.manual ? " · ręczna" : "")));
@@ -68,7 +77,8 @@
     if (x.district) { td.appendChild(el("br")); td.appendChild(el("small", x.district)); }
     tr.appendChild(td);
     tr.appendChild(el("td", fmt(x.rent), { class: "n" }));
-    tr.appendChild(el("td", fmt(x.admin_fee), { class: "n" }));
+    tr.appendChild(el("td", feeText(x), { class: "n", title: feeTitle(x) }));
+    tr.appendChild(el("td", fmt(x.rent_total), { class: "n" }));
     tr.appendChild(el("td", M.num(x.area_m2), { class: "n" }));
     tr.appendChild(el("td", x.rooms || "—", { class: "n" }));
     tr.appendChild(el("td", fmt(x.distance_m, " m"), { class: "n" }));

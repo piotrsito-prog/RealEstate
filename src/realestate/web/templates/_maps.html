@@ -7,3 +7,9 @@
 <button type="button" class="btn-map" disabled title="{{ title }}">{{ map_icon() }} {{ text }}</button>
 {%- endif -%}
 {% endmacro %}
+{# Czynsz oferty najmu (RENT-04): szacowany z metrażu, gdy ogłoszenie go nie podaje. #}
+{% macro fee_cell(x) -%}
+{%- if x.fee_estimated -%}
+<span class="fee-est" title="brak czynszu w ofercie — szacowany: metraż × {{ x.fee_rate_m2|num }} zł/m²">~{{ x.admin_fee_used|money }} <small>szac.</small></span>
+{%- else -%}{{ x.admin_fee_used|money }}{%- endif -%}
+{%- endmacro %}

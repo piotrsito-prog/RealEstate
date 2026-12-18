@@ -179,6 +179,7 @@ def test_every_page_action_has_api_endpoint(client):
         ("GET", "/stats"): ("get", "/api/v1/stats"),
         ("POST", "/queue"): ("post", "/api/v1/llm-queue"),
         ("GET", "/stats/status"): ("get", "/api/v1/stats"),
+        ("POST", "/settings/loan"): ("put", "/api/v1/settings/loan"),  # WEB-22
         # E1.9
         ("GET", "/properties/{property_id}/map"):
             ("get", "/api/v1/properties/{property_id}/area-map"),

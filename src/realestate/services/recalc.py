@@ -1,6 +1,7 @@
 """Przeliczanie analizy opłacalności (CALC-06..08, RENT-03, RENT-04, RCN-03, DATA-03).
 
-Dla każdej nieruchomości: dopasowanie ofert najmu → mediana najmu → `compute` → rabat
+Dla każdej nieruchomości: dopasowanie ofert najmu → mediana najmu z czynszem − czynsz
+nieruchomości (CALC-02) → `compute` → rabat
 względem mediany ceny/m² aktywnych ofert w dzielnicy i względem mediany transakcji RCN
 w okolicy → dwa wskaźniki okazji (CALC-07). Wynik zastępuje
 poprzedni wiersz `analysis` (jedna bieżąca analiza na nieruchomość; wejścia w `inputs`).
@@ -26,7 +27,7 @@ from realestate.portals.base import fold
 
 from . import calc
 from .jobs import checkpoint
-from .matching import match_property, rent_sample, split_applies
+from .matching import RentRow, match_property, rent_rows, split_applies, target
 from .properties import current_price, effective_value, has_location
 from .rcn_match import RcnContext, build_context
 from .rcn_match import match_property as match_rcn
@@ -114,6 +115,17 @@ def offer_sample(session: Session, prop: Property, groups: OfferGroups) -> dict[
     return sample
 
 
+def rent_totals(rows: list[RentRow], target_area: float | None, rate: float,
+                cfg: AppConfig) -> tuple[list[float], int]:  # fmt: skip
+    """(najem z czynszem każdej oferty, ile czynszów szacowanych) — CALC-02, RENT-04."""
+    totals, estimated = [], 0
+    for x in rows:
+        fee, est = calc.fee_or_estimate(x.admin_fee, x.area_m2 or target_area, rate, cfg)
+        totals.append(x.rent + fee)
+        estimated += est
+    return totals, estimated
+
+
 def build_inputs(prop: Property, monthly_rent: float | None) -> calc.CalcInputs | None:
     price = effective_value(prop, "price")
     area = effective_value(prop, "area_m2")
@@ -131,6 +143,10 @@ def build_inputs(prop: Property, monthly_rent: float | None) -> calc.CalcInputs 
         share=share_fraction(prop),
         renovation_cost_override=effective_value(prop, "renovation_cost"),  # CALC-10
         furnishing_cost_override=effective_value(prop, "furnishing_cost"),
+        loan_down_payment_pct=effective_value(prop, "loan_down_payment_pct"),  # CALC-04
+        loan_interest_pct=effective_value(prop, "loan_interest_pct"),
+        loan_years=effective_value(prop, "loan_years"),
+        loan_commission_pct=effective_value(prop, "loan_commission_pct"),
     )
 
 
@@ -151,10 +167,23 @@ def recalc_property(
     res.rcn_links_added += rcn.added
     res.rcn_links_removed += rcn.removed
 
-    sample = rent_sample(session, cfg, prop, now)
+    # CALC-02, RENT-04: najem z czynszem (czynsz oferty albo szacunek metraż × stawka z próby)
+    rows = rent_rows(session, cfg, prop, now)
+    split_on = split_applies(cfg, prop)
+    split_rows = rent_rows(session, cfg, prop, now, "split") if split_on else []
+    rate = calc.admin_fee_rate(((x.admin_fee, x.area_m2) for x in rows + split_rows), cfg)
+    sample, sample_est = rent_totals(rows, target(prop, "whole")[0], rate, cfg)
     rent_median = calc.median(sample)
-    override_rent = effective_value(prop, "monthly_rent_estimate")
-    monthly_rent = override_rent if override_rent is not None else rent_median
+    override_rent = effective_value(prop, "monthly_rent_estimate")  # najem z czynszem
+    rent_base = override_rent if override_rent is not None else rent_median
+    area = effective_value(prop, "area_m2")
+    admin_fee, fee_est = calc.fee_or_estimate(
+        effective_value(prop, "monthly_admin_fee"),
+        None if area is None else float(area),
+        rate,
+        cfg,
+    )
+    monthly_rent = None if rent_base is None else rent_base - admin_fee
 
     inputs = build_inputs(prop, monthly_rent)
     session.execute(delete(Analysis).where(Analysis.property_id == prop.id))
@@ -163,11 +192,11 @@ def recalc_property(
         return None
     r = calc.compute(inputs, cfg)
     # CALC-12: wariant po podziale — mieszkanie > split.rent_min_area_m2 z próbą najmu
-    split_rents = rent_sample(session, cfg, prop, now, "split") if split_applies(cfg, prop) else []
+    split_rents, split_est = rent_totals(split_rows, target(prop, "split")[0], rate, cfg)
     split_median = calc.median(split_rents)
     split_override = effective_value(prop, "split_adaptation_cost")
     sp = (
-        calc.compute_split(inputs, split_median, cfg, split_override)
+        calc.compute_split(inputs, split_median, cfg, split_override, admin_fee=admin_fee)
         if split_median is not None
         else None
     )
@@ -176,6 +205,8 @@ def recalc_property(
         assumptions.append(calc.A_NO_LOCATION)
     if monthly_rent is None:
         assumptions.append(calc.A_NO_RENT)
+    elif fee_est:
+        assumptions.append(calc.A_ADMIN_FEE)
 
     price_m2 = inputs.price / (inputs.area_m2 * inputs.share)  # cena/m² całości (DATA-10)
     offers = offer_sample(session, prop, groups)
@@ -193,14 +224,19 @@ def recalc_property(
         computed_at=now,
         inputs={
             "calc": asdict(inputs),
-            "rent_sample": sorted(sample),
+            "rent_sample": sorted(sample),  # najem z czynszem (CALC-02)
+            "rent_sample_estimated": sample_est,  # ile z czynszem szacowanym
             "rent_median": rent_median,
             "rent_radius_m": stats.radius_m,
             "rent_override": override_rent,
+            "admin_fee": admin_fee,  # czynsz nieruchomości odjęty od najmu
+            "admin_fee_estimated": fee_est,
+            "admin_fee_rate_m2": rate,
             "split": None  # CALC-12
-            if not split_applies(cfg, prop)
+            if not split_on
             else {
                 "rent_sample": sorted(split_rents),
+                "rent_sample_estimated": split_est,
                 "rent_median": split_median,
                 "radius_m": split_stats.radius_m,
                 "target_area_m2": inputs.area_m2 / 2,
@@ -240,6 +276,8 @@ def recalc_property(
         loan_monthly_payment=r.loan_monthly_payment,
         annual_cash_flow=r.annual_cash_flow,
         cash_on_cash_pct=r.cash_on_cash_pct,
+        loan_commission=r.loan_commission,
+        own_funds=r.own_funds,
         rent_sample_size=len(sample),
         low_data=len(sample) < cfg.rental_match.min_samples,
         discount_vs_offers_pct=disc_offers,
@@ -254,11 +292,14 @@ def recalc_property(
         opportunity_source=opp.source,
         has_assumptions=bool(assumptions),
         rent_split=split_median,
-        split_sample_size=len(split_rents) if split_applies(cfg, prop) else None,
+        split_sample_size=len(split_rents) if split_on else None,
         split_adaptation_cost=sp.adaptation_cost if sp else None,
         split_total_investment=sp.total_investment if sp else None,
         split_annual_rent_net=sp.annual_rent_net if sp else None,
         roi_split=sp.roi_pct if sp else None,
+        split_own_funds=sp.own_funds if sp else None,  # CALC-13
+        split_annual_cash_flow=sp.annual_cash_flow if sp else None,
+        split_cash_on_cash_pct=sp.cash_on_cash_pct if sp else None,
     )
     session.add(a)
     res.computed += 1
